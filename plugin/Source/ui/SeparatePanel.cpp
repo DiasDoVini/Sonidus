@@ -24,6 +24,14 @@ namespace
     }
 }
 
+std::vector<std::pair<juce::String, juce::String>> SeparatePanel::presetChoices()
+{
+    std::vector<std::pair<juce::String, juce::String>> list;
+    for (auto& p : presets())
+        list.emplace_back (p.id, p.label);
+    return list;
+}
+
 SeparatePanel::SeparatePanel (juce::var& s, HistoryStore& history)
     : settings (s),
       picker (history, "Recentes", [] (const HistoryStore& h)
