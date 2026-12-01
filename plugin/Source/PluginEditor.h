@@ -2,6 +2,8 @@
 
 #include "PluginProcessor.h"
 #include "ui/DrumsPanel.h"
+#include "ui/ClickPanel.h"
+#include "ui/ExportPanel.h"
 #include "ui/NotesPanel.h"
 #include "ui/JobList.h"
 #include "ui/LibraryPanel.h"
@@ -28,13 +30,14 @@ private:
         bool fullPage = false;  // takes the whole area (no results list below)
     };
 
-    static constexpr int firstComingSoon = 5;
+    static constexpr int firstComingSoon = 7;
 
     void timerCallback() override;
     void selectTool (int index);
     void submit (const juce::String& type, const juce::File& input, const juce::var& options);
     void openInStudio (const juce::String& entryId, const juce::File& anyOutput = {});
     void refreshOutputs();
+    void sendExportToLive (const sonidus::JobState&);
 
     SonidusProcessor& sonidusProcessor;
     sonidus::SonidusLookAndFeel lookAndFeel; // declared first: must outlive every child component
@@ -47,6 +50,10 @@ private:
     sonidus::JobList jobList;
     sonidus::LibraryPanel libraryPanel;
     sonidus::StudioView studioView;
+    sonidus::ClickPanel clickPanel;
+    sonidus::ExportPanel exportPanel;
+    juce::SharedResourcePointer<sonidus::LiveBridge> live;
+    std::set<juce::String> runningExports; // Exportar VS jobs with the Live target, seen while running
 
     std::vector<Tool> tools;
     juce::OwnedArray<juce::TextButton> toolButtons;

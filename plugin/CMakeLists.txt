@@ -61,7 +61,10 @@ target_sources(Sonidus PRIVATE
     Source/ui/JobList.cpp
     Source/ui/SeparatePanel.cpp
     Source/ui/DrumsPanel.cpp
-    Source/ui/NotesPanel.cpp)
+    Source/ui/NotesPanel.cpp
+    Source/ui/SectionLane.cpp
+    Source/ui/ClickPanel.cpp
+    Source/ui/ExportPanel.cpp)
 
 target_include_directories(Sonidus PRIVATE Source)
 

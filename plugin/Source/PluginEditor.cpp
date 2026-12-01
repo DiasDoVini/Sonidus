@@ -17,13 +17,26 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
       notesPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
       jobList (p.getSession()),
       libraryPanel (*history),
-      studioView (p.getPlayer(), *history)
+      studioView (p.getPlayer(), *history),
+      clickPanel (p.getUiSettings(), *history),
+      exportPanel (p.getUiSettings(), *history)
 {
     setLookAndFeel (&lookAndFeel);
 
     separatePanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("separate", f, o); };
     drumsPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("drums2midi", f, o); };
     notesPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("notes2midi", f, o); };
+    clickPanel.onProcess = [this] (const juce::File& f, const juce::var& o, const juce::String& songId)
+    {
+        studioView.prepareForRender (songId); // it may be playing this song's Click/Guia
+        submit ("click", f, o);
+    };
+    exportPanel.onProcess = [this] (const juce::File& f, const juce::var& o)
+    {
+        exportPanel.showStatus ({});
+        submit ("vsexport", f, o);
+    };
+    studioView.onRenderGuides = [this] (const juce::File& f, const juce::var& o) { submit ("click", f, o); };
     jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openInStudio (id, f); };
     libraryPanel.onOpen = [this] (const juce::String& id) { openInStudio (id); };
     libraryPanel.onBeforeDelete = [this] (const juce::String& id)
@@ -55,6 +68,8 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     addChildComponent (notesPanel);
     addChildComponent (libraryPanel);
     addChildComponent (studioView);
+    addChildComponent (clickPanel);
+    addChildComponent (exportPanel);
     addAndMakeVisible (jobList);
 
     tools = {
@@ -63,9 +78,9 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
         { "Teclado & Baixo → MIDI"_u, &notesPanel },
         { "Biblioteca", &libraryPanel, true },
         { "Estúdio"_u, &studioView, true },
+        { "Click e guias", &clickPanel },
+        { "Exportar VS", &exportPanel },
         { "BPM e tom", nullptr },
-        { "Click e guias", nullptr },
-        { "Exportar VS", nullptr },
     };
     for (int i = 0; i < (int) tools.size(); ++i)
     {
@@ -196,8 +211,62 @@ void SonidusEditor::selectTool (int index)
     resized();
 }
 
+void SonidusEditor::sendExportToLive (const JobState& job)
+{
+    juce::File manifest;
+    for (auto& o : job.outputs)
+        if (o.kind == "live")
+            manifest = o.file;
+    auto m = juce::JSON::parse (manifest);
+    if (! m.isObject())
+        return;
+    if (live->getStatus() == LiveBridge::Status::unavailable)
+    {
+        exportPanel.showStatus ("Arquivos exportados, mas o Live não respondeu: ative o Control Surface \"Sonidus\""_u, true);
+        return;
+    }
+    juce::Component::SafePointer<SonidusEditor> safe (this);
+    auto tracks = m.getProperty ("tracks", {});
+    auto total = tracks.isArray() ? tracks.size() : 0;
+    auto done = std::make_shared<int> (0);
+    auto failed = std::make_shared<juce::String>();
+    auto report = [safe, done, failed, total] (bool ok, const juce::String& msg)
+    {
+        if (! ok && failed->isEmpty())
+            *failed = msg;
+        if (safe == nullptr)
+            return;
+        ++*done;
+        if (failed->isNotEmpty())
+            safe->exportPanel.showStatus ("Live: " + *failed, true);
+        else if (*done > total)
+            safe->exportPanel.showStatus ("No Live: " + juce::String (total) + " faixas, tempo e marcadores");
+        else
+            safe->exportPanel.showStatus ("Enviando para o Live… "_u + juce::String (*done) + "/" + juce::String (total + 1));
+    };
+    live->setSong ((double) m.getProperty ("tempo", 120.0), (int) m.getProperty ("signature", 4), m.getProperty ("locators", {}), report);
+    for (int i = 0; i < total; ++i)
+    {
+        auto t = tracks[i];
+        live->importAudio (t.getProperty ("name", "").toString(), juce::File (t.getProperty ("path", "").toString()), report,
+                           (bool) t.getProperty ("mute", false));
+    }
+}
+
 void SonidusEditor::timerCallback()
 {
+    // Exportar VS with the Ableton Live target: build the tracks once the files are on disk. Only jobs seen
+    // running in this window, so reopening a set never re-sends an old export.
+    for (auto& j : sonidusProcessor.getSession().snapshot())
+    {
+        if (j.type != "vsexport")
+            continue;
+        if (j.isActive())
+            runningExports.insert (j.localId);
+        else if (runningExports.erase (j.localId) > 0 && j.status == "done")
+            sendExportToLive (j);
+    }
+
     auto& engine = sonidusProcessor.getSession().getEngine();
     auto info = engine.getInfo();
     juce::String text, detail;
@@ -336,11 +405,15 @@ void SonidusEditor::resized()
     jobList.setVisible (true);
     auto panelHeight = tool.panel == &drumsPanel ? DrumsPanel::preferredHeight
                      : tool.panel == &notesPanel ? NotesPanel::preferredHeight
+                     : tool.panel == &clickPanel ? ClickPanel::preferredHeight
+                     : tool.panel == &exportPanel ? ExportPanel::preferredHeight
                                                  : SeparatePanel::preferredHeight;
     auto panelArea = main.removeFromTop (panelHeight);
     separatePanel.setBounds (panelArea);
     drumsPanel.setBounds (panelArea);
     notesPanel.setBounds (panelArea);
+    clickPanel.setBounds (panelArea);
+    exportPanel.setBounds (panelArea);
     main.removeFromTop (12);
     jobList.setBounds (main);
 }

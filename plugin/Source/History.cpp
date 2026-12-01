@@ -11,6 +11,10 @@ juce::String HistoryEntry::typeLabel() const
         return "Bateria → MIDI"_u;
     if (type == "notes2midi")
         return options.getProperty ("instrument", "keys").toString() == "bass" ? "Baixo → MIDI"_u : "Teclado → MIDI"_u;
+    if (type == "click")
+        return "Click e guias";
+    if (type == "vsexport")
+        return "Exportar VS";
     return type;
 }
 
@@ -49,6 +53,10 @@ HistoryStore::~HistoryStore()
 
 juce::File HistoryStore::getFile()
 {
+    // Same override as the engine's DATA_DIR (dev tools and tests use a scratch library).
+    auto dataDir = juce::SystemStats::getEnvironmentVariable ("SONIDUS_DATA_DIR", {});
+    if (dataDir.isNotEmpty())
+        return juce::File (dataDir).getChildFile ("history.json");
    #if JUCE_WINDOWS
     return juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile ("Sonidus/history.json");
    #else
