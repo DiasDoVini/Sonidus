@@ -28,9 +28,12 @@ def registry() -> dict[str, TaskFn]:
     # Imported lazily so the server answers /health before torch finishes loading.
     from .analysis import analyze_task, chords_task
     from .drums import drums_to_midi
+    from .guides import click_and_guides
     from .notes import notes_to_midi
     from .separation import separate
     from .sheet import midi_to_sheet
+    from .vsexport import vs_export
 
     return {"separate": separate, "drums2midi": drums_to_midi, "notes2midi": notes_to_midi,
-            "midi2sheet": midi_to_sheet, "analyze": analyze_task, "chords": chords_task}
+            "midi2sheet": midi_to_sheet, "analyze": analyze_task, "chords": chords_task,
+            "click": click_and_guides, "vsexport": vs_export}

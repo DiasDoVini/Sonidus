@@ -19,6 +19,10 @@ juce::String HistoryEntry::typeLabel() const
         return "BPM e tom";
     if (type == "chords")
         return "BPM, tom e acordes";
+    if (type == "click")
+        return "Click e guias";
+    if (type == "vsexport")
+        return "Exportar VS";
     return type;
 }
 

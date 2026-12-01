@@ -25,7 +25,7 @@ class Clip:
 
 class Track:
     def __init__(self, kind):
-        self.kind, self.name, self.arrangement_clips, self.devices = kind, "", [], []
+        self.kind, self.name, self.arrangement_clips, self.devices, self.mute = kind, "", [], [], False
 
     def create_audio_clip(self, path, pos):
         assert self.kind == "audio"
@@ -45,11 +45,26 @@ class View:
     selected_track = None
 
 
+class CuePoint:
+    def __init__(self, time):
+        self.time, self.name = time, ""
+
+
 class Song:
     tempo = 120.0
+    signature_numerator = 4
+    signature_denominator = 4
+    current_song_time = 0.0
 
     def __init__(self):
-        self.tracks, self.view = [], View()
+        self.tracks, self.view, self.cue_points = [], View(), []
+
+    def set_or_delete_cue(self):
+        for c in self.cue_points:
+            if abs(c.time - self.current_song_time) < 1e-6:
+                self.cue_points.remove(c)
+                return
+        self.cue_points.append(CuePoint(self.current_song_time))
 
     def create_audio_track(self, index):
         self.tracks.append(Track("audio"))
@@ -168,6 +183,15 @@ r = send({"cmd": "import_midi", "name": "Song - Lead Vocals MIDI", "instrument":
 assert r["ok"], r
 assert song.tracks[-1].kind == "midi" and len(song.tracks[-1].arrangement_clips[-1].notes) == 2
 assert song.tracks[-1].devices == ["Drift"], song.tracks[-1].devices  # no voice-like preset here: built-in synth
+r = send({"cmd": "import_audio", "name": "Baixo", "path": "C:/x/Bass.wav", "mute": True})
+assert r["ok"] and song.tracks[-1].mute is True, r
+song.current_song_time = 3.0
+song.cue_points.append(CuePoint(8.0))  # a locator already there is renamed, not toggled away
+r = send({"cmd": "set_song", "tempo": 95.0, "signature": 3,
+          "locators": [{"beat": 8.0, "name": "Intro"}, {"beat": 40.5, "name": "Refrão"}]})
+assert r["ok"] and song.tempo == 95.0 and song.signature_numerator == 3, r
+assert sorted((c.time, c.name) for c in song.cue_points) == [(8.0, "Intro"), (40.5, "Refrão")], song.cue_points
+assert song.current_song_time == 3.0  # playhead restored
 r = send({"cmd": "nope"})
 assert not r["ok"]
 stop.set()

@@ -638,7 +638,7 @@ void SonidusEditor::paint (juce::Graphics& g)
         g.drawText ("O que está processando e tudo o que ficou pronto nesta sessão. Arraste os arquivos direto para o Live."_u,
                     r.removeFromTop (24), juce::Justification::centredLeft, true);
     }
-    if (page == "studio" && studioView.getOpenId().isEmpty())
+    if (page == "studio" && ! studioView.hasContent())
     {
         auto area = main.withTrimmedRight (actionsPanel.getWidth());
         Paint::emptyState (g, area.withTrimmedBottom (60), "studio", "Nenhuma música aberta"_u,
@@ -688,7 +688,7 @@ void SonidusEditor::resized()
             actionsPanel.setCollapsed (collapsed);
         actionsPanel.setBounds (main.removeFromRight (collapsed ? ActionsPanel::collapsedWidth : ActionsPanel::expandedWidth));
         studioView.setBounds (main.reduced (Space::md, Space::sm));
-        studioView.setVisible (studioView.getOpenId().isNotEmpty());
+        studioView.setVisible (studioView.hasContent());
         studioEmptyButton.setBounds (main.withTrimmedBottom (60).withSizeKeepingCentre (220, 38).translated (0, 130));
     }
     else if (page == "tool")
@@ -709,5 +709,5 @@ void SonidusEditor::resized()
             }
         }
     }
-    studioEmptyButton.setVisible (page == "studio" && studioView.getOpenId().isEmpty());
+    studioEmptyButton.setVisible (page == "studio" && ! studioView.hasContent());
 }

@@ -66,7 +66,17 @@ void LiveBridge::enqueue (juce::var message, Callback done)
     notify();
 }
 
-void LiveBridge::importAudio (const juce::String& trackName, const juce::File& file, Callback done)
+void LiveBridge::setSong (double tempo, int signature, const juce::var& locators, Callback done)
+{
+    auto* m = new juce::DynamicObject();
+    m->setProperty ("cmd", "set_song");
+    m->setProperty ("tempo", tempo);
+    m->setProperty ("signature", signature);
+    m->setProperty ("locators", locators);
+    enqueue (juce::var (m), std::move (done));
+}
+
+void LiveBridge::importAudio (const juce::String& trackName, const juce::File& file, Callback done, bool muted)
 {
     auto* m = new juce::DynamicObject();
     m->setProperty ("cmd", "import_audio");
@@ -74,6 +84,8 @@ void LiveBridge::importAudio (const juce::String& trackName, const juce::File& f
     m->setProperty ("path", file.getFullPathName());
     m->setProperty ("position", 0.0);
     m->setProperty ("warp", false);
+    if (muted)
+        m->setProperty ("mute", true);
     enqueue (juce::var (m), std::move (done));
 }
 

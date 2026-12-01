@@ -76,7 +76,10 @@ target_sources(Sonidus PRIVATE
     Source/SongAnalysis.cpp
     Source/ui/ChordLane.cpp
     Source/ui/AnalysisPanel.cpp
-    Source/ui/AnalysisAction.cpp)
+    Source/ui/AnalysisAction.cpp
+    Source/ui/SectionLane.cpp
+    Source/ui/ClickPanel.cpp
+    Source/ui/ExportPanel.cpp)
 
 target_include_directories(Sonidus PRIVATE Source)
 

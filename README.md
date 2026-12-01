@@ -12,10 +12,24 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Notas → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano, baixo, guitarra/violão, outros (synth, pad, cordas) ou voz e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Na guitarra as cordas de uma batida viram um acorde (até 6 notas juntas); em "outros" harmônicos e vazamento fracos são descartados. A voz (principal, backing ou o stem de voz inteiro) vira uma melodia, uma nota por vez: vibrato continua sendo uma nota só, glissandos e "scoops" entram na nota de destino e sílabas repetidas na mesma altura são separadas. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico, baixo, guitarra, outros), pYIN + Basic Pitch (voz) |
 | **MIDI → Partitura** | Converte o MIDI do Sonidus (ou qualquer .mid) em partitura **MusicXML** para MuseScore, Finale, Sibelius ou Dorico: estima o pulso e os compassos a partir das notas (o MIDI transcrito não tem grid), detecta fórmula de compasso, anacruse, swing (escrito reto com a indicação "Swing") e tom, quantiza escolhendo por tempo entre colcheias, semicolcheias e tercinas (tercinas só onde existem de verdade) e escreve cada instrumento na sua pauta: piano em pauta dupla com divisão de mãos, baixo em clave de fá, guitarra/violão em sol 8vb, bateria em pauta de percussão com a notação usual (chimbal em "x", bumbo, caixa, tons, pratos). Pedal de sustain, ligaduras entre compassos, pausas e figuras agrupadas por tempo. Opção **partitura da banda**: uma partitura só com todas as partes da música, nos mesmos compassos. Também no Estúdio (ações da pista MIDI, atalho **P**, e **Partitura da música** nas ações da música) e na Biblioteca. | — (algoritmos próprios, sem dependências novas) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
-| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado, baixo, guitarra, outros e voz (botão **→ MIDI** em cada stem com altura definida), régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
 | **BPM, tom e acordes** | Descobre o BPM, a grade de batidas e compassos, a fórmula de compasso, o tom (com grau de certeza) e os acordes com o tempo de cada um (C, Am7, G/B…, opcionalmente simplificados para maiores/menores). Mostra tudo no painel com a cifra compasso a compasso, e grava `Analise.json`, `Acordes.json`, a cifra `Acordes.txt` e um `Acordes.mid` (acordes em bloco no BPM da música, com os nomes como marcadores) que entra no Estúdio e vai para o Live com **+ Live**. Pode rodar sozinho depois de cada separação; no Estúdio, pela lista Ações (tecla **B**) ou pelo botão na faixa Acordes; com stems, usa o baixo para achar a fundamental. | Basic Pitch (notas) + método próprio de croma/templates com Viterbi; batidas pelo Beat This! (librosa sem internet) |
+| **Click e guias** | Click que segue a grade real de tempos da música (inclusive as variações de andamento da banda), com o 1 do compasso acentuado, colcheias opcionais e contagem. Detecta as partes da música (Intro, Verso, Pré-refrão, Refrão, Ponte, Solo, Interlúdio, Final) e grava uma **voz guia** em português que anuncia cada parte um compasso antes, além da contagem ("um, dois, três, quatro"). As seções aparecem numa faixa no Estúdio, onde dá para arrastar, renomear, apagar, criar e recontar o 1 do compasso antes de **Renderizar guias**. | Rastreador de tempos próprio (librosa) ou `analysis.analyze_rhythm` quando disponível; voz Maria/Daniel do Windows |
+| **Exportar VS** | Junta stems, click e guia num pacote pronto para o palco, tudo alinhado na mesma amostra, com a mesma duração e taxa: **pasta de WAVs** numerada (+ mapa de tempo MIDI com as seções como marcadores e CSV de marcadores), **arquivo L/R** (click e guia num lado, banda em mono no outro), **pacote para apps de playback** (48 kHz/24-bit, nomes em inglês) e/ou **Ableton Live** (cria as faixas, o tempo e um locator por seção). Cada pista pode ser incluída, mutada (exporta o arquivo, mas fica fora do L/R e mutada no Live, ex.: baixista ao vivo) ou deixada de fora, com ganho próprio. A contagem cabe sempre: a exportação começa num início de compasso e adiciona o silêncio necessário antes da música. | — |
+| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado, baixo, guitarra, outros e voz (botão **→ MIDI** em cada stem com altura definida), régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
 
-Em breve: click e guias, exportação de VS.
+### Voz guia
+
+A voz guia usa as vozes em português que vêm com o Windows (**Microsoft Maria** e **Microsoft Daniel**, via SAPI):
+nada para baixar, e qualquer nome de seção funciona, inclusive os renomeados no Estúdio. Para usar a sua própria voz,
+escolha uma pasta com gravações, um arquivo por fala, com o nome da fala: `Intro.wav`, `Verso.wav`, `Refrão.wav`
+(ou `refrao.wav`), `Pré-refrão.wav`, `Ponte.wav`, `Final.wav`… e `1.wav` a `4.wav` (ou `um.wav`, `dois.wav`…) para a
+contagem. Cada gravação substitui a voz do Windows só naquela fala. As falas sintetizadas ficam em cache em
+`%LOCALAPPDATA%\Sonidus\tts`.
+
+O Click e guias grava `<música> - Click.wav`, `<música> - Guia.wav` (alinhados aos stems) e `<música> - Guias.json`
+(tempos, compassos e seções), que o Estúdio edita e o Exportar VS usa. Se o click sair no dobro (ou na metade) do
+andamento que a banda sente, use **Pulso → Metade/Dobro** e gere de novo; se o 1 do compasso estiver deslocado, clique
+com o botão direito na faixa de seções do Estúdio → **Este tempo é o 1 do compasso**.
 
 ### Criar faixas no Live com um clique (+ Live)
 
@@ -100,6 +114,8 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt "parts=Musica - Drums.mid;Musica - Bass.mid"
 .venv\Scripts\python -m sonidus_engine.cli analyze musica.mp3                     # BPM, batidas, compasso, tom
 .venv\Scripts\python -m sonidus_engine.cli chords "Musica - Bass.wav" --opt simplify=true   # + acordes (usa os stems irmãos)
+.venv\Scripts\python -m sonidus_engine.cli click "Musica - Drums.wav" --opt count_in=2 --opt voice=daniel
+.venv\Scripts\python -m sonidus_engine.cli vsexport "Musica - Drums.wav" --opt targets='["folder","lr","playback"]' --opt count_in=1
 .venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # precisão com gabarito
 .venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterar nas heurísticas
 .venv\Scripts\python tests\notes_eval.py synth                                # voz: melodia sintética com gabarito
@@ -114,6 +130,10 @@ Opções do `midi2sheet`: `instrument` (`auto`, `piano`, `keys`, `bass`, `guitar
 O resultado é `<midi>.musicxml` (ou `<música> - Partitura.musicxml` para a banda) ao lado do MIDI.
 
 Log da engine iniciada pelo plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
+
+`SONIDUS_DATA_DIR` troca a pasta de dados (modelos, histórico, cache de voz) da engine **e** do plugin, útil para
+testar com uma biblioteca de rascunho. O renderizador de UI aceita `ui:<chave>=<valor>` para qualquer configuração
+lembrada, por exemplo `SonidusSnapshot.exe out.png page=tool:export_vs ui:vsSong=<id>` (Exportar VS com uma música escolhida).
 
 ## Licenças dos modelos
 

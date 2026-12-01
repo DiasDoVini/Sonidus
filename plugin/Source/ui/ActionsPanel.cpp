@@ -219,13 +219,13 @@ void ActionsPanel::update (const ActionRegistry& registry, const ActionContext& 
     auto newId = s.action != nullptr ? s.action->id : juce::String();
     if (s.action != nullptr)
         suggestion->set (*s.action, s.text);
-    if (newId != suggestionId && newId.isNotEmpty() && ! collapsed)
-    {
-        suggestion->setVisible (true);
-        fadeIn (*suggestion, 220);
-    }
+    const bool appeared = newId != suggestionId && newId.isNotEmpty() && ! collapsed;
     suggestionId = newId;
     layout();
+    // After layout: the animator ends at the bounds the card has when it starts, so fading in before the
+    // card was placed left it at its old (empty) bounds.
+    if (appeared)
+        fadeIn (*suggestion, 220);
     repaint();
 }
 

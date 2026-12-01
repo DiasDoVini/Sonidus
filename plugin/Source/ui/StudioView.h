@@ -6,6 +6,7 @@
 #include "SongAnalysis.h"
 #include "StemPlayer.h"
 #include "SonidusLookAndFeel.h"
+#include "SectionLane.h"
 #include <set>
 
 namespace sonidus
@@ -28,6 +29,10 @@ public:
     void open (const juce::String& entryId);
     void close();
     juce::String getOpenId() const { return openId; }
+    /** A song is open, or one is being re-rendered (Click e guias) and comes back by itself. */
+    bool hasContent() const { return openId.isNotEmpty() || awaitingRender.isNotEmpty(); }
+    /** A Click e guias job is about to rewrite this song's Click/Guia: release them, reopen when it is done. */
+    void prepareForRender (const juce::String& entryId);
 
     /** Asked to transcribe a drum stem (the editor starts the job). */
     std::function<void (const juce::File&)> onConvertDrums;
@@ -40,6 +45,8 @@ public:
     /** Shows "Analisando…" in the chord lane while a job for the open song runs. */
     void setAnalysisPending (bool);
     double getPlayPosition() const { return player.getPosition(); }
+    /** Asked to re-render Click and Guia after the sections were edited (a "click" job with these options). */
+    std::function<void (const juce::File& input, const juce::var& options)> onRenderGuides;
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
@@ -104,6 +111,8 @@ private:
     void togglePlay();
     double visibleSeconds() const;
     void reloadAnalysis();
+    juce::String librarySignature (const juce::String& entryId) const;
+    void renderGuides();
 
     StemPlayer& player;
     HistoryStore& history;
@@ -129,6 +138,11 @@ private:
     juce::OwnedArray<TrackRow> rows;
     std::unique_ptr<Playhead> playhead;
     juce::ScrollBar hScroll { false };
+    GuideGrid guideGrid;
+    bool hasGrid = false;
+    std::unique_ptr<SectionLane> sectionLane;
+    juce::String openSignature, awaitingRender; // re-rendering Click/Guia: reopen this entry when it is done
+    juce::uint32 awaitingSince = 0;
 
     juce::Rectangle<int> titleArea, timeArea, livePillArea;
     juce::String outputInfo;

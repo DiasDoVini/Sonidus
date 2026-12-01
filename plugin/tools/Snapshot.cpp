@@ -62,6 +62,13 @@ public:
             // history=<file>: the library comes from this file, not the user's history.json.
             if (a.startsWith ("history="))
                 sonidus::HistoryStore::fileOverride = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
+            // ui:<key>=<value>: any remembered UI setting (e.g. ui:vsSong=<historyId> for Exportar VS).
+            if (a.startsWith ("ui:") && a.contains ("="))
+                processor->getUiSettings().getDynamicObject()->setProperty (
+                    a.substring (3).upToFirstOccurrenceOf ("=", false, false),
+                    juce::JSON::parse (a.fromFirstOccurrenceOf ("=", false, false)).isVoid()
+                        ? juce::var (a.fromFirstOccurrenceOf ("=", false, false))
+                        : juce::JSON::parse (a.fromFirstOccurrenceOf ("=", false, false)));
         }
         for (auto a : args)
             if ((a = a.unquoted()).startsWith ("file="))

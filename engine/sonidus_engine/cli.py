@@ -9,6 +9,8 @@
     python -m sonidus_engine.cli midi2sheet "Song - Piano.mid" --opt quantize=auto
     python -m sonidus_engine.cli analyze song.mp3              # BPM, beat grid, time signature, key
     python -m sonidus_engine.cli chords "Song - Bass.wav" --opt simplify=true   # + chords (uses the sibling stems)
+    python -m sonidus_engine.cli click "Song - Drums.wav" --opt count_in=2 --opt voice=daniel
+    python -m sonidus_engine.cli vsexport "Song - Drums.wav" --opt targets='["folder","lr","playback"]'         --opt tracks='[{"label":"Bass","mode":"mute"},{"label":"Guia","gain_db":-3}]' --opt count_in=2
 """
 
 import argparse
@@ -32,7 +34,7 @@ def _parse_value(v: str):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi", "midi2sheet", "analyze", "chords"])
+    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi", "midi2sheet", "analyze", "chords", "click", "vsexport"])
     parser.add_argument("input")
     parser.add_argument("--out")
     parser.add_argument("--preset", default=None)

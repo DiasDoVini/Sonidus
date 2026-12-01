@@ -17,6 +17,13 @@ static juce::String titleFor (const juce::String& type, const juce::File& input,
         tool = "BPM e tom";
     else if (type == "chords")
         tool = "BPM, tom e acordes";
+    else if (type == "click")
+        tool = "Click e guias";
+    else if (type == "vsexport")
+        tool = "Exportar VS";
+    auto song = options.getProperty ("title", "").toString();
+    if (song.isNotEmpty())
+        return song + "  ·  "_u + tool;
     return input.getFileNameWithoutExtension() + "  ·  "_u + tool;
 }
 

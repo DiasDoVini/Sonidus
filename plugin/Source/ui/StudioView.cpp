@@ -21,6 +21,8 @@ namespace
         if (n.contains ("guitar"))   return juce::Colour (0xfffacc15);
         if (n.contains ("piano"))    return juce::Colour (0xff38bdf8);
         if (n.contains ("instrumental")) return juce::Colour (0xffa78bfa);
+        if (n == "click")            return juce::Colour (0xffd7dce4);
+        if (n == "guia")             return juce::Colour (0xff2dd4a7);
         return juce::Colour (0xffa78bfa);
     }
 
@@ -481,6 +483,13 @@ StudioView::StudioView (StemPlayer& p, HistoryStore& h) : player (p), history (h
         }
     };
     addAndMakeVisible (*chordLane);
+    sectionLane = std::make_unique<SectionLane> (SectionLane::Mapping { [this] (double t) { return timeToX (t); },
+                                                                        [this] (double x) { return xToTime (x); },
+                                                                        [this] (double t) { seek (t); } },
+                                                 headerWidth);
+    sectionLane->onRender = [this] { renderGuides(); };
+    sectionLane->onMessage = [this] (const juce::String& m, bool err) { notify (m, err); };
+    addChildComponent (*sectionLane);
 
     viewport.setViewedComponent (&stack, false);
     viewport.setScrollBarsShown (true, false);
@@ -534,6 +543,9 @@ StudioView::~StudioView()
 
 void StudioView::close()
 {
+    sectionLane->setGrid (nullptr);
+    hasGrid = false;
+    guideGrid.clickEntryId.clear();
     player.unload();
     rows.clear();
     tracks.clear();
@@ -588,15 +600,18 @@ void StudioView::open (const juce::String& requestedId)
 
     auto addOutput = [this] (const JobOutput& o, bool derived)
     {
-        if (! o.file.existsAsFile() || (o.kind != "audio" && o.kind != "midi")) // analysis JSON, chord chart
-            return;
+        if (o.kind == "grid" && o.file.existsAsFile() && ! hasGrid)
+            hasGrid = guideGrid.load (o.file);
+        if (! o.file.existsAsFile() || (o.kind != "audio" && o.kind != "midi"))
+            return; // folders, the guide's sections file...
         auto t = std::make_unique<Track>();
         t->name = o.kind == "midi" ? midiLaneName (o.name) : o.name;
         t->file = o.file;
         t->isMidi = o.kind == "midi";
         t->midiKind = t->isMidi ? midiKindOf (o.name) : juce::String();
         t->derived = derived && ! t->isMidi;
-        t->mute = t->derived; // kit pieces sum to the Drums stem: muted, so the mix doesn't double them
+        // Kit pieces sum to the Drums stem: muted, so the mix doesn't double them. Click and guide play.
+        t->mute = t->derived && o.name != "Click" && o.name != "Guia";
         t->colour = colourForStem (o.name, t->isMidi);
         tracks.push_back (std::move (t));
     };
@@ -610,8 +625,18 @@ void StudioView::open (const juce::String& requestedId)
     // A transcription of an imported file: show the original audio as reference.
     if (entry->isTranscription() && juce::File (entry->source).existsAsFile())
         addOutput ({ "audio", "Original", juce::File (entry->source) }, false);
+    bool seenClick = false;
     for (auto* child : history.childrenOf (entry->id))
     {
+        if (child->type == "vsexport")
+            continue; // exported copies (with a lead-in): not part of the song's timeline
+        if (child->type == "click")
+        {
+            if (seenClick)
+                continue; // an older run: it wrote the same Click/Guia files
+            seenClick = true;
+            guideGrid.clickEntryId = child->id;
+        }
         for (auto& o : child->outputs)
             if (o.kind == "midi")
                 addOutput (o, true);
@@ -656,6 +681,9 @@ void StudioView::open (const juce::String& requestedId)
         t->thumbnail->setSource (new juce::FileInputSource (t->file));
         t->thumbnail->addChangeListener (this);
     }
+
+    sectionLane->setGrid (hasGrid ? &guideGrid : nullptr);
+    openSignature = librarySignature (openId);
 
     if (! audioFiles.isEmpty() && ! player.load (audioFiles))
         notify ("Não consegui abrir os áudios deste processamento"_u, true);
@@ -711,6 +739,21 @@ void StudioView::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
     if (source == &history)
     {
+        if (openId.isEmpty() && awaitingRender.isNotEmpty())
+        {
+            // The re-render is done when a Click e guias entry newer than the request shows up.
+            const auto requested = (double) juce::Time::currentTimeMillis()
+                                   - (double) (juce::Time::getMillisecondCounter() - awaitingSince) - 2000.0;
+            for (auto* c : history.childrenOf (awaitingRender))
+                if (c->type == "click" && c->finished * 1000.0 > requested)
+                {
+                    auto id = awaitingRender;
+                    awaitingRender.clear();
+                    open (id);
+                    notify ("Click e guia renderizados com as seções novas"_u);
+                    return;
+                }
+        }
         if (openId.isEmpty())
             return;
         if (history.find (openId) == nullptr)
@@ -719,20 +762,8 @@ void StudioView::changeListenerCallback (juce::ChangeBroadcaster* source)
             notify ("O processamento aberto foi removido da biblioteca"_u);
             return;
         }
-        // A new derived job (e.g. Drums -> MIDI just finished) adds lanes.
-        size_t expected = 0;
-        auto isLane = [] (const JobOutput& o) { return (o.kind == "audio" || o.kind == "midi") && o.file.existsAsFile(); };
-        if (auto* e = history.find (openId))
-        {
-            for (auto& o : e->outputs)
-                expected += isLane (o) ? 1 : 0;
-            if (e->isTranscription() && juce::File (e->source).existsAsFile())
-                ++expected;
-            for (auto* c : history.childrenOf (openId))
-                for (auto& o : c->outputs)
-                    expected += isLane (o) ? 1 : 0;
-        }
-        if (expected != tracks.size())
+        // A new derived job (e.g. Drums -> MIDI just finished) adds lanes; a re-render replaces some.
+        if (librarySignature (openId) != openSignature)
             open (openId);
         else if (auto* e = history.find (openId))
         {
@@ -746,6 +777,55 @@ void StudioView::changeListenerCallback (juce::ChangeBroadcaster* source)
     // A thumbnail finished loading more of its file.
     for (auto* r : rows)
         r->repaint();
+}
+
+juce::String StudioView::librarySignature (const juce::String& entryId) const
+{
+    juce::String sig;
+    if (auto* e = history.find (entryId))
+    {
+        for (auto& o : e->outputs)
+            sig << (o.file.existsAsFile() ? 1 : 0);
+        for (auto* c : history.childrenOf (entryId))
+        {
+            sig << "|" << c->id << ":";
+            for (auto& o : c->outputs)
+                sig << (o.file.existsAsFile() ? 1 : 0);
+        }
+    }
+    return sig;
+}
+
+void StudioView::renderGuides()
+{
+    if (! hasGrid || ! onRenderGuides)
+        return;
+    auto input = guideGrid.input();
+    if (! input.existsAsFile())
+    {
+        notify ("O arquivo usado para gerar as guias não existe mais"_u, true);
+        return;
+    }
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("grid_file", guideGrid.file.getFullPathName());
+    if (guideGrid.clickEntryId.isNotEmpty())
+        o->setProperty ("replaces", guideGrid.clickEntryId);
+    o->setProperty ("title", title);
+    prepareForRender (openId);
+    onRenderGuides (input, juce::var (o));
+}
+
+void StudioView::prepareForRender (const juce::String& requestedId)
+{
+    // Windows can't replace files that are open for playback: let go of them until the job is done.
+    const auto entryId = requestedId; // a copy: callers may pass openId itself, which close() clears
+    if (openId.isEmpty() || openId != entryId)
+        return;
+    close();
+    awaitingRender = entryId;
+    awaitingSince = juce::Time::getMillisecondCounter();
+    resized();
+    repaint();
 }
 
 void StudioView::seek (double seconds)
@@ -775,6 +855,7 @@ void StudioView::scrollBy (double seconds)
     updateScrollBar();
     ruler->repaint();
     chordLane->repaint();
+    sectionLane->repaint();
     playhead->repaint();
     for (auto* r : rows)
         r->repaint();
@@ -791,6 +872,7 @@ void StudioView::scrollBarMoved (juce::ScrollBar*, double newRangeStart)
     viewStart = newRangeStart;
     ruler->repaint();
     chordLane->repaint();
+    sectionLane->repaint();
     playhead->repaint();
     for (auto* r : rows)
         r->repaint();
@@ -912,6 +994,12 @@ void StudioView::sendAllToLive()
 
 void StudioView::timerCallback()
 {
+    if (openId.isEmpty() && awaitingRender.isNotEmpty() && juce::Time::getMillisecondCounter() - awaitingSince > 60000)
+    {
+        auto id = awaitingRender; // the job failed or is stuck: show the song again anyway
+        awaitingRender.clear();
+        open (id);
+    }
     if (openId.isEmpty())
         return;
 
@@ -948,6 +1036,12 @@ void StudioView::paint (juce::Graphics& g)
         g.drawText ("Estúdio"_u, getLocalBounds().removeFromTop (40), juce::Justification::centredLeft);
         g.setColour (Colours::textDim);
         g.setFont (juce::FontOptions (14.0f));
+        if (awaitingRender.isNotEmpty())
+        {
+            g.drawFittedText ("Renderizando o click e a guia com as seções editadas… a música volta aqui em seguida."_u,
+                              getLocalBounds().reduced (40), juce::Justification::centred, 2);
+            return;
+        }
         g.drawFittedText ("Abra um processamento na Biblioteca (ou em Resultados) para ver as pistas, ouvir os stems "
                           "juntos ou separados e mandar cada um para o Live."_u,
                           getLocalBounds().reduced (40), juce::Justification::centred, 3);
@@ -1035,6 +1129,7 @@ void StudioView::resized()
                                 (juce::Component*) &viewport, (juce::Component*) playhead.get(),
                                 (juce::Component*) &hScroll })
         c->setVisible (hasContent);
+    sectionLane->setVisible (hasContent && hasGrid);
     if (! hasContent)
         return;
 
@@ -1061,6 +1156,8 @@ void StudioView::resized()
     auto rulerRow = r.removeFromTop (rulerHeight);
     ruler->setBounds (rulerRow.withTrimmedLeft (headerWidth));
     chordLane->setBounds (r.removeFromTop (ChordLane::height).withTrimmedLeft (headerWidth));
+    if (hasGrid)
+        sectionLane->setBounds (r.removeFromTop (SectionLane::height).withTrimmedRight (viewport.getScrollBarThickness()));
     hScroll.setBounds (r.removeFromBottom (10).withTrimmedLeft (headerWidth));
     viewport.setBounds (r);
     playhead->setBounds (r.withTrimmedLeft (headerWidth).withTrimmedRight (viewport.getScrollBarThickness()));

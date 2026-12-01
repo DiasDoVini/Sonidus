@@ -131,6 +131,8 @@ class SonidusBridge(ControlSurface):
                 return self._import_audio(msg)
             if cmd == "import_midi":
                 return self._import_midi(msg)
+            if cmd == "set_song":
+                return self._set_song(msg)
             return {"ok": False, "error": "comando desconhecido: %s" % cmd}
         except Exception as e:
             self.log_message("Sonidus: falha em %r: %r" % (line[:200], e))
@@ -159,7 +161,39 @@ class SonidusBridge(ControlSurface):
         if clips:
             # Unwarped, the stem plays exactly as rendered, so every stem stays sample-aligned.
             clips[-1].warping = bool(msg.get("warp", False))
+        if msg.get("mute"):
+            track.mute = True
         return {"ok": True, "message": "Faixa \"%s\" criada" % track.name}
+
+    def _set_song(self, msg):
+        """Tempo, time signature and one named locator per section (Exportar VS)."""
+        song = self.song
+        if msg.get("tempo"):
+            song.tempo = max(20.0, min(999.0, float(msg["tempo"])))
+        if msg.get("signature"):
+            song.signature_numerator = int(msg["signature"])
+            song.signature_denominator = 4
+        keep = song.current_song_time
+        added = 0
+        for loc in msg.get("locators", []):
+            beat = max(0.0, float(loc["beat"]))
+            cue = self._cue_at(beat)
+            if cue is None:
+                # The API only toggles a locator at the playhead.
+                song.current_song_time = beat
+                song.set_or_delete_cue()
+                cue = self._cue_at(beat)
+            if cue is not None:
+                cue.name = loc.get("name", "")
+                added += 1
+        song.current_song_time = keep
+        return {"ok": True, "message": "Tempo %.1f BPM e %d marcadores no Live" % (song.tempo, added)}
+
+    def _cue_at(self, beat):
+        for cue in self.song.cue_points:
+            if abs(cue.time - beat) < 0.01:
+                return cue
+        return None
 
     def _import_midi(self, msg):
         track = self._new_track(True, msg.get("name") or "Sonidus MIDI")

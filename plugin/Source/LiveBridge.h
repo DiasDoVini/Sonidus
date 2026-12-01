@@ -28,7 +28,10 @@ public:
     juce::String getLiveVersion() const;
 
     /** New audio track at the end of the set, clip at bar 1 of the Arrangement, warping off. */
-    void importAudio (const juce::String& trackName, const juce::File& file, Callback done);
+    void importAudio (const juce::String& trackName, const juce::File& file, Callback done, bool muted = false);
+
+    /** Song tempo, time signature and a named locator per section (`locators`: [{ "beat", "name" }]). */
+    void setSong (double tempo, int signature, const juce::var& locators, Callback done);
 
     /** New MIDI track, notes read from the .mid file (its ticks become beats), with an instrument for `kind`:
         "drums" (a Drum Rack kit), "keys" (a piano) or "bass". For keys the sustain pedal (CC64) is baked into the
