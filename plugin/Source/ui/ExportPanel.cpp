@@ -1,4 +1,5 @@
 #include "ExportPanel.h"
+#include "Actions.h"
 #include <map>
 
 namespace sonidus
@@ -92,8 +93,8 @@ void ExportPanel::TrackRow::resized()
 }
 
 //==============================================================================
-ExportPanel::ExportPanel (juce::var& s, HistoryStore& h)
-    : settings (s), history (h),
+ExportPanel::ExportPanel (juce::var& s, HistoryStore& h, Session& se)
+    : settings (s), history (h), session (se),
       picker (h, "Música"_u, [] (const HistoryStore& hs) { return librarySongs (hs); })
 {
     picker.onPick = [this] (const juce::File& f)
@@ -214,6 +215,75 @@ ExportPanel::ExportPanel (juce::var& s, HistoryStore& h)
 
     history.addChangeListener (this);
     setSong (settings.getProperty ("vsSong", "").toString());
+    startTimer (500);
+}
+
+void ExportPanel::setSongFile (const juce::File& f)
+{
+    auto* e = history.findByOutput (f);
+    if (e == nullptr)
+        for (auto* entry : history.getEntries())
+            if (! entry->isDerived() && entry->source.isNotEmpty() && juce::File (entry->source) == f)
+                e = entry;
+    if (e != nullptr)
+        setSong (e->isDerived() ? e->parent : e->id);
+}
+
+void ExportPanel::timerCallback()
+{
+    // Exportar VS with the Ableton Live target: build the tracks once the files are on disk. Only jobs seen
+    // running in this window, so reopening a set never re-sends an old export.
+    for (auto& j : session.snapshot())
+    {
+        if (j.type != "vsexport")
+            continue;
+        if (j.isActive())
+            runningExports.insert (j.localId);
+        else if (runningExports.erase (j.localId) > 0 && j.status == "done")
+            sendToLive (j);
+    }
+}
+
+void ExportPanel::sendToLive (const JobState& job)
+{
+    juce::File manifest;
+    for (auto& o : job.outputs)
+        if (o.kind == "live")
+            manifest = o.file;
+    auto m = juce::JSON::parse (manifest);
+    if (! m.isObject())
+        return;
+    if (live->getStatus() == LiveBridge::Status::unavailable)
+    {
+        showStatus ("Arquivos exportados, mas o Live não respondeu: ative o Control Surface \"Sonidus\""_u, true);
+        return;
+    }
+    juce::Component::SafePointer<ExportPanel> safe (this);
+    auto tracks = m.getProperty ("tracks", {});
+    auto total = tracks.isArray() ? tracks.size() : 0;
+    auto done = std::make_shared<int> (0);
+    auto failed = std::make_shared<juce::String>();
+    auto report = [safe, done, failed, total] (bool ok, const juce::String& msg)
+    {
+        if (! ok && failed->isEmpty())
+            *failed = msg;
+        if (safe == nullptr)
+            return;
+        ++*done;
+        if (failed->isNotEmpty())
+            safe->showStatus ("Live: " + *failed, true);
+        else if (*done > total)
+            safe->showStatus ("No Live: " + juce::String (total) + " faixas, tempo e marcadores");
+        else
+            safe->showStatus ("Enviando para o Live… "_u + juce::String (*done) + "/" + juce::String (total + 1));
+    };
+    live->setSong ((double) m.getProperty ("tempo", 120.0), (int) m.getProperty ("signature", 4), m.getProperty ("locators", {}), report);
+    for (int i = 0; i < total; ++i)
+    {
+        auto t = tracks[i];
+        live->importAudio (t.getProperty ("name", "").toString(), juce::File (t.getProperty ("path", "").toString()), report,
+                           (bool) t.getProperty ("mute", false));
+    }
 }
 
 ExportPanel::~ExportPanel()
@@ -407,5 +477,40 @@ void ExportPanel::resized()
     rb.removeFromLeft (14);
     status.setBounds (rb);
 }
+
+//==============================================================================
+// "Exportar VS" in the action registry: tool page, Estúdio (Música) and the suggestion once the click exists.
+static ActionRegistry::Registration registration ([] (ActionRegistry& registry, ActionHost& host)
+{
+    auto page = std::make_unique<ExportPanel> (host.getSettings(), host.getHistory(), host.getSession());
+    auto* panel = page.get();
+    auto* h = &host;
+
+    panel->onProcess = [h, panel] (const juce::File& f, const juce::var& options)
+    {
+        panel->showStatus ({});
+        h->submit ("vsexport", f, options);
+    };
+
+    Action a;
+    a.id = "export_vs";
+    a.label = "Exportar VS";
+    a.description = "Stems, click e guia alinhados: pasta de WAVs, arquivo L/R, apps de playback ou Live"_u;
+    a.icon = "export";
+    a.colour = Colours::accent;
+    a.group = "Montar o VS";
+    a.order = 140;
+    a.pageHeight = ExportPanel::preferredHeight;
+    a.setPageFile = [panel] (const juce::File& f) { panel->setSongFile (f); };
+    a.forSong = [] (const ActionContext& c) { return preferredStem (*c.song).existsAsFile(); };
+    a.run = [h] (const ActionContext& c) { h->openPage ("export_vs", preferredStem (*c.song)); };
+    a.suggest = [] (const ActionContext& c) -> juce::String
+    {
+        if (c.hasDerived ("click") && ! c.hasDerived ("vsexport") && preferredStem (*c.song).existsAsFile())
+            return "Click e guias prontos. Exportar o VS com stems, click e guia alinhados?"_u;
+        return {};
+    };
+    registry.add (std::move (a), std::move (page));
+});
 
 } // namespace sonidus

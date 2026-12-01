@@ -44,6 +44,19 @@ O Estúdio mostra "Live conectado". Cada **+ Live** cria uma faixa no fim do set
 sem warp (todos os stems ficam alinhados sample a sample); o MIDI de bateria vira uma faixa MIDI com um kit de bateria, o de teclado com um piano e o de baixo com um baixo
 (o pedal de sustain é aplicado à duração das notas).
 
+## Interface
+
+Tudo gira em torno da **música**:
+
+- **Início**: solte um arquivo (ou **Ctrl+O**) e escolha o preset. As músicas recentes aparecem como cartões com forma de onda, stems, MIDI e o progresso do que está rodando.
+- **Estúdio**: a música aberta. Selecione uma pista (clique, ↑/↓) e o painel **Ações** mostra o que dá para fazer com ela (→ MIDI, criar no Live, abrir o arquivo) e com a música inteira. O cartão **Próximo passo sugerido** propõe o passo seguinte, por exemplo a bateria em MIDI depois da separação. O `⋯` de cada pista (ou o clique direito) abre as mesmas ações.
+- **Fila**: a barra de baixo sempre mostra o job atual, quantos estão na fila e o último resultado (clique para abrir). A página Fila tem a lista completa.
+- **Ferramentas**: todas as ferramentas, incluindo as que estão por vir.
+- **Ctrl+K** busca músicas, ferramentas e ações. **?** mostra os atalhos.
+- A janela se adapta a tamanhos pequenos: o painel de ações vira uma coluna de ícones (**A** alterna).
+
+Design system, atalhos e como uma nova feature se registra (sem editar o editor): [docs/ui-redesign/README.md](docs/ui-redesign/README.md).
+
 ## Arquitetura
 
 ```
@@ -104,7 +117,7 @@ Log da engine iniciada pelo plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
 
 `SONIDUS_DATA_DIR` troca a pasta de dados (modelos, histórico, cache de voz) da engine **e** do plugin, útil para
 testar com uma biblioteca de rascunho. O renderizador de UI aceita `ui:<chave>=<valor>` para qualquer configuração
-lembrada, por exemplo `SonidusSnapshot.exe out.png tool=6 ui:vsSong=<id>` (Exportar VS com uma música escolhida).
+lembrada, por exemplo `SonidusSnapshot.exe out.png page=tool:export_vs ui:vsSong=<id>` (Exportar VS com uma música escolhida).
 
 ## Licenças dos modelos
 

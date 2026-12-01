@@ -62,6 +62,15 @@ target_sources(Sonidus PRIVATE
     Source/ui/SeparatePanel.cpp
     Source/ui/DrumsPanel.cpp
     Source/ui/NotesPanel.cpp
+    Source/ui/Icons.cpp
+    Source/ui/Widgets.cpp
+    Source/ui/Actions.cpp
+    Source/ui/ActionsPanel.cpp
+    Source/ui/CommandPalette.cpp
+    Source/ui/HomeView.cpp
+    Source/ui/NavRail.cpp
+    Source/ui/QueueDock.cpp
+    Source/ui/ToolsView.cpp
     Source/ui/SectionLane.cpp
     Source/ui/ClickPanel.cpp
     Source/ui/ExportPanel.cpp)
@@ -104,3 +113,11 @@ target_link_libraries(Sonidus
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# Feature .cpp files register their actions with a static ActionRegistry::Registration and are
+# referenced by nothing else; without this the linker drops them from Sonidus_SharedCode.lib.
+if(MSVC)
+    foreach(_fmt Sonidus_VST3 Sonidus_Standalone)
+        target_link_options(${_fmt} PRIVATE "/WHOLEARCHIVE:$<TARGET_FILE:Sonidus>")
+    endforeach()
+endif()

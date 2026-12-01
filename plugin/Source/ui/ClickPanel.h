@@ -27,6 +27,11 @@ public:
 
     static constexpr int preferredHeight = 470;
 
+    /** Preselects a file (a stem of a library song, or any audio file). */
+    void setFile (const juce::File&);
+    /** The engine options for `song` with the choices currently on the page (remembered settings). */
+    juce::var buildOptions (const HistoryEntry* song) const;
+
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -34,7 +39,6 @@ private:
     void save (const juce::Identifier& key, const juce::var& value);
     void updateState();
     void chooseRecordings();
-    juce::var buildOptions (const HistoryEntry* song) const;
 
     juce::var& settings;
     HistoryStore& history;

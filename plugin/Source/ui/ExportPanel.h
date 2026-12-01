@@ -1,16 +1,20 @@
 #pragma once
 
 #include "ClickPanel.h"
+#include "LiveBridge.h"
+#include "Session.h"
+#include <set>
 
 namespace sonidus
 {
 
 /** Tool: the song's stems + click + guide as a ready-to-play VS (folder of WAVs, L/R file, playback-app
     package and/or tracks and locators in Ableton Live). */
-class ExportPanel : public juce::Component, private juce::ChangeListener
+class ExportPanel : public juce::Component, private juce::ChangeListener, private juce::Timer
 {
 public:
-    ExportPanel (juce::var& settings, HistoryStore& history);
+    /** With the "Ableton Live" target, a finished export of `session` is sent to Live (tracks, tempo, locators). */
+    ExportPanel (juce::var& settings, HistoryStore& history, Session& session);
     ~ExportPanel() override;
 
     std::function<void (const juce::File&, const juce::var&)> onProcess;
@@ -19,6 +23,9 @@ public:
 
     /** Progress of the "Ableton Live" target (shown next to the Exportar button). */
     void showStatus (const juce::String& text, bool isError = false);
+
+    /** Selects the library song this file belongs to (a stem, a lane or the original mix). */
+    void setSongFile (const juce::File&);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -39,6 +46,8 @@ private:
     };
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void timerCallback() override;
+    void sendToLive (const JobState&);
     void setSong (const juce::String& entryId);
     void rebuildTracks();
     void save (const juce::Identifier& key, const juce::var& value);
@@ -49,6 +58,9 @@ private:
 
     juce::var& settings;
     HistoryStore& history;
+    Session& session;
+    juce::SharedResourcePointer<LiveBridge> live;
+    std::set<juce::String> runningExports; // exports with the Live target, seen while running
     juce::String songId;
 
     HistoryPicker picker;

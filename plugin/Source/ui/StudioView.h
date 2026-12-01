@@ -26,6 +26,8 @@ public:
     void open (const juce::String& entryId);
     void close();
     juce::String getOpenId() const { return openId; }
+    /** A song is open, or one is being re-rendered (Click e guias) and comes back by itself. */
+    bool hasContent() const { return openId.isNotEmpty() || awaitingRender.isNotEmpty(); }
     /** A Click e guias job is about to rewrite this song's Click/Guia: release them, reopen when it is done. */
     void prepareForRender (const juce::String& entryId);
 
@@ -72,6 +74,16 @@ public:
     void notify (const juce::String& message, bool isError = false);
     /** Standalone: which device the preview plays on (shown under the title). */
     void setOutputInfo (const juce::String& info) { outputInfo = info; repaint(); }
+    void sendAllToLive();
+
+    // Lane selection and the lane menu (the editor fills both from the action registry).
+    int getNumTracks() const { return (int) tracks.size(); }
+    const Track* getTrack (int index) const { return juce::isPositiveAndBelow (index, (int) tracks.size()) ? tracks[(size_t) index].get() : nullptr; }
+    int getSelectedTrack() const { return selectedTrack; }
+    void selectTrack (int index);
+    std::function<void()> onSelectionChanged;
+    /** The lane's "more" button (or a right-click on its header) asks for its actions. */
+    std::function<void (int trackIndex, juce::Component* anchor)> onLaneMenu;
 
     static constexpr int headerWidth = 270;
     static constexpr int rulerHeight = 26;
@@ -87,7 +99,6 @@ private:
     void rebuildRows();
     void updateScrollBar();
     void togglePlay();
-    void sendAllToLive();
     double visibleSeconds() const;
     juce::String librarySignature (const juce::String& entryId) const;
     void renderGuides();
@@ -103,6 +114,7 @@ private:
     std::vector<std::unique_ptr<Track>> tracks;
     double length = 0.0, viewStart = 0.0, pixelsPerSecond = 20.0;
     bool fitPending = true;
+    int selectedTrack = -1;
 
     juce::TextButton playButton, stopButton, zoomInButton { "+" }, zoomOutButton { "-" }, fitButton { "Ajustar" },
         allToLiveButton { "Todas para o Live" };

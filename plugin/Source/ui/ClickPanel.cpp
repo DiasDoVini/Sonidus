@@ -1,4 +1,5 @@
 #include "ClickPanel.h"
+#include "Actions.h"
 
 namespace sonidus
 {
@@ -135,6 +136,15 @@ ClickPanel::ClickPanel (juce::var& s, HistoryStore& h)
     updateState();
 }
 
+void ClickPanel::setFile (const juce::File& f)
+{
+    if (! DropZone::isAudioFile (f))
+        return;
+    drop.setFile (f);
+    save ("lastClickFile", f.getFullPathName());
+    updateState();
+}
+
 juce::var ClickPanel::buildOptions (const HistoryEntry* song) const
 {
     auto* o = new juce::DynamicObject();
@@ -249,5 +259,55 @@ void ClickPanel::resized()
     r.removeFromTop (6);
     process.setBounds (r.removeFromTop (34).withTrimmedLeft (captionW).withWidth (200));
 }
+
+//==============================================================================
+// "Click e guias" in the action registry: tool page, Estúdio (Música), suggestion, and the Estúdio's
+// "Renderizar guias" button.
+static ActionRegistry::Registration registration ([] (ActionRegistry& registry, ActionHost& host)
+{
+    auto page = std::make_unique<ClickPanel> (host.getSettings(), host.getHistory());
+    auto* panel = page.get();
+    auto* h = &host;
+
+    panel->onProcess = [h] (const juce::File& f, const juce::var& options, const juce::String& songId)
+    {
+        h->getStudio().prepareForRender (songId); // it may be playing this song's Click/Guia
+        h->submit ("click", f, options);
+    };
+    host.getStudio().onRenderGuides = [h] (const juce::File& f, const juce::var& options) { h->submit ("click", f, options); };
+
+    Action a;
+    a.id = "click_guides";
+    a.label = "Click e guias";
+    a.description = "Click no tempo real da música e voz guia anunciando as partes"_u;
+    a.icon = "metronome";
+    a.colour = Colours::warn;
+    a.group = "Montar o VS";
+    a.order = 120;
+    a.pageHeight = ClickPanel::preferredHeight;
+    a.setPageFile = [panel] (const juce::File& f) { panel->setFile (f); };
+    a.forSong = [] (const ActionContext& c) { return preferredStem (*c.song).existsAsFile(); };
+    a.contextLabel = "Gerar click e guias";
+    a.run = [h, panel] (const ActionContext& c)
+    {
+        auto file = preferredStem (*c.song);
+        if (! file.existsAsFile())
+            return;
+        const auto songId = c.song->id;
+        auto options = panel->buildOptions (c.song);
+        if (c.hasDerived ("click"))
+            h->getStudio().prepareForRender (songId); // the new run rewrites the Click/Guia files it is playing
+        h->submit ("click", file, options);
+        h->notify ("Gerando click e guias: as pistas Click e Guia e as seções aparecem aqui quando terminar"_u);
+    };
+    a.suggest = [] (const ActionContext& c) -> juce::String
+    {
+        if (preferredStem (*c.song).existsAsFile() && ! c.hasDerived ("click"))
+            return "Gerar um click no tempo real da música e uma voz guia que anuncia cada parte?"_u;
+        return {};
+    };
+    a.suggestLabel = "Gerar click e guias";
+    registry.add (std::move (a), std::move (page));
+});
 
 } // namespace sonidus

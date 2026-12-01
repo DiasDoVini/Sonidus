@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.rail{width:64px;background:var(--s1);border-right:1px solid var(--line);padding:14px 0;gap:6px;align-items:center}
+.ri{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--dim);position:relative}
+.ri.on{background:var(--accentBg);color:var(--accent2)}
+.ri .badge{position:absolute;top:2px;right:0}
+.songbar{height:64px;border-bottom:1px solid var(--line);padding:0 18px;gap:12px}
+.tp{width:36px;height:36px;border-radius:50%;background:var(--accent);display:grid;place-items:center;color:#fff}
+.tb{width:32px;height:32px;border-radius:8px;background:var(--s3);display:grid;place-items:center;color:var(--dim)}
+.time{font:600 16px Consolas,monospace}
+.lanes{flex:1;min-width:0}
+.ruler{height:26px;border-bottom:1px solid var(--line);background:var(--s1);font-size:11px;color:var(--faint)}
+.lane{height:62px;border-bottom:1px solid var(--line);display:flex}
+.lh{width:210px;background:var(--s1);border-right:1px solid var(--line);padding:8px 10px 8px 12px;position:relative;gap:6px}
+.lh .stripe{position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px}
+.lh.sel{background:#1e2230;box-shadow:inset 0 0 0 1px rgba(139,108,255,.55)}
+.ms{width:22px;height:20px;border-radius:5px;background:var(--s3);font-size:10.5px;font-weight:700;display:grid;place-items:center;color:var(--dim)}
+.ms.on{background:#a07a1d;color:#fff}
+.vol{height:4px;border-radius:2px;background:var(--s3);flex:1;position:relative}
+.vol i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--dim)}
+.lw{flex:1;position:relative;background:#12151a}
+.more{color:var(--faint);font-size:15px;line-height:1}
+.inspector{width:272px;border-left:1px solid var(--line);background:var(--s1);padding:16px;gap:10px;overflow:hidden}
+.act{height:38px;border-radius:10px;padding:0 10px;gap:10px;font-size:13px}
+.act:hover,.act.hl{background:var(--s2)}
+.act .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:13px;flex:none}
+.sugg{border-radius:12px;padding:12px;background:linear-gradient(135deg,rgba(139,108,255,.16),rgba(76,195,255,.08));border:1px solid rgba(139,108,255,.35);gap:8px}
+.dock{height:44px;border-top:1px solid var(--line);background:var(--s1);padding:0 16px;gap:14px;font-size:12.5px}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:540px;opacity:.85}
+</style></head><body class="row" style="align-items:stretch">
+<div class="rail col">
+  <div class="logo" style="margin-bottom:12px">S</div>
+  <div class="ri"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>
+  <div class="ri"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+  <div class="ri on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9v6M11 7v10M15 10v4M19 8v8"/></svg></div>
+  <div class="ri"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span class="badge">1</span></div>
+  <div class="grow"></div>
+</div>
+<div class="grow col" style="min-width:0">
+  <div class="songbar row">
+    <div class="col" style="min-width:0"><div class="h2">Linha do Equador</div><div class="small dim">Claudio Zoli · 13 pistas</div></div>
+    <span class="chip">116 BPM</span><span class="chip">Tom G</span><span class="chip">4:05</span>
+    <div class="grow"></div>
+    <div class="tb">⏮</div><div class="tp">▶</div><div class="tb">■</div>
+    <div class="time">1:24.6 <span class="faint">/ 4:05</span></div>
+    <div class="tb">−</div><div class="tb">＋</div>
+    <div class="btn">＋ Live <span class="faint">(todas)</span></div>
+  </div>
+  <div class="row grow" style="align-items:stretch;min-height:0">
+    <div class="lanes col">
+      <div class="ruler row"><div style="width:210px;padding-left:12px" class="cap">Pistas</div><div class="grow row" style="justify-content:space-between;padding:0 10px"><span>0:00</span><span>0:30</span><span>1:00</span><span>1:30</span><span>2:00</span><span>2:30</span><span>3:00</span><span>3:30</span><span>4:00</span></div></div>
+      <div class="col" style="position:relative">
+        <div class="lane"><div class="lh col"><span class="stripe" style="background:var(--midi)"></span><div class="row"><b class="small">MIDI Bateria</b><span class="grow"></span><span class="more">⋯</span></div><div class="row small faint">9 peças · 2669 notas</div></div><div class="lw" data-wave="#4cc3ff" data-kind="midi" data-rows="7"></div></div>
+        <div class="lane"><div class="lh col"><span class="stripe" style="background:var(--vox)"></span><div class="row"><b class="small">Lead Vocals</b><span class="grow"></span><span class="more">⋯</span></div><div class="row" style="gap:4px"><span class="ms">M</span><span class="ms">S</span><div class="vol" style="margin-left:6px"><i style="width:70%"></i></div></div></div><div class="lw" data-wave="#ff5f9e" data-sparse=".25"></div></div>
+        <div class="lane"><div class="lh col"><span class="stripe" style="background:var(--bv)"></span><div class="row"><b class="small">Backing Vocals</b><span class="grow"></span><span class="more">⋯</span></div><div class="row" style="gap:4px"><span class="ms">M</span><span class="ms">S</span><div class="vol" style="margin-left:6px"><i style="width:60%"></i></div></div></div><div class="lw" data-wave="#f47fb0" data-sparse=".6"></div></div>
+        <div class="lane"><div class="lh col sel"><span class="stripe" style="background:var(--drums)"></span><div class="row"><b class="small">Drums</b><span class="grow"></span><span class="more">⋯</span></div><div class="row" style="gap:4px"><span class="ms">M</span><span class="ms">S</span><div class="vol" style="margin-left:6px"><i style="width:75%"></i></div></div></div><div class="lw" data-wave="#ff8a3d"></div></div>
+        <div class="lane"><div class="lh col"><span class="stripe" style="background:var(--bass)"></span><div class="row"><b class="small">Bass</b><span class="grow"></span><span class="more">⋯</span></div><div class="row" style="gap:4px"><span class="ms">M</span><span class="ms">S</span><div class="vol" style="margin-left:6px"><i style="width:70%"></i></div></div></div><div class="lw" data-wave="#34d399"></div></div>
+        <div class="lane"><div class="lh col"><span class="stripe" style="background:var(--gtr)"></span><div class="row"><b class="small">Guitar</b><span class="grow"></span><span class="more">⋯</span></div><div class="row" style="gap:4px"><span class="ms on">M</span><span class="ms">S</span><div class="vol" style="margin-left:6px"><i style="width:70%"></i></div></div></div><div class="lw" data-wave="#facc15" style="opacity:.4"></div></div>
+        <div class="lane"><div class="lh col"><span class="stripe" style="background:var(--piano)"></span><div class="row"><b class="small">Piano</b><span class="grow"></span><span class="more">⋯</span></div><div class="row" style="gap:4px"><span class="ms">M</span><span class="ms">S</span><div class="vol" style="margin-left:6px"><i style="width:70%"></i></div></div></div><div class="lw" data-wave="#38bdf8" data-sparse=".3"></div></div>
+        <div class="lane"><div class="lh col"><span class="stripe" style="background:var(--other)"></span><div class="row"><b class="small">Other</b><span class="grow"></span><span class="more">⋯</span></div><div class="row" style="gap:4px"><span class="ms">M</span><span class="ms">S</span><div class="vol" style="margin-left:6px"><i style="width:70%"></i></div></div></div><div class="lw" data-wave="#a78bfa"></div></div>
+        <div class="lane" style="border-bottom:none"><div class="lh col"><span class="stripe" style="background:var(--drums)"></span><div class="row"><b class="small">Kick</b><span class="grow"></span><span class="more">⋯</span></div><div class="row small faint">derivado · mudo</div></div><div class="lw" data-wave="#ffb35c" style="opacity:.4" data-sparse=".5"></div></div>
+        <div class="ph" style="left:470px"></div>
+      </div>
+    </div>
+    <div class="inspector col">
+      <div class="sugg col">
+        <div class="cap" style="color:var(--accent2)">Próximo passo sugerido</div>
+        <div class="small">MIDI da bateria pronto. Gerar click e guias em 116 BPM, alinhados com ele?</div>
+        <div class="row" style="gap:6px"><span class="btn primary sm">Gerar click e guias</span><span class="btn sm ghost">Agora não</span></div>
+      </div>
+      <div class="cap" style="margin-top:6px">Pista selecionada · Drums</div>
+      <div class="act row hl"><span class="ic" style="background:rgba(76,195,255,.14);color:var(--midi)">♪</span>Converter para MIDI<span class="grow"></span><span class="kbd">M</span></div>
+      <div class="act row"><span class="ic" style="background:rgba(45,212,167,.14);color:var(--ok)">≈</span>Tratar áudio (EQ, ruído)</div>
+      <div class="act row"><span class="ic" style="background:var(--accentBg);color:var(--accent2)">↗</span>Criar faixa no Live<span class="grow"></span><span class="kbd">L</span></div>
+      <div class="act row"><span class="ic" style="background:var(--s3);color:var(--dim)">⤓</span>Arrastar / mostrar arquivo</div>
+      <div class="cap" style="margin-top:6px">Música</div>
+      <div class="act row"><span class="ic" style="background:rgba(245,185,66,.14);color:var(--warn)">♯</span>BPM, tom e acordes</div>
+      <div class="act row"><span class="ic" style="background:rgba(245,185,66,.14);color:var(--warn)">◷</span>Click e guias</div>
+      <div class="act row"><span class="ic" style="background:rgba(255,95,158,.14);color:var(--vox)">𝄞</span>Partitura</div>
+      <div class="act row"><span class="ic" style="background:var(--accentBg);color:var(--accent2)">⇪</span>Exportar VS</div>
+      <div class="act row"><span class="ic" style="background:var(--s3);color:var(--dim)">⟲</span>Separar de novo (outro modelo)</div>
+    </div>
+  </div>
+  <div class="dock row">
+    <span class="cap">Fila</span>
+    <span class="row" style="gap:8px"><span class="dot" style="background:var(--accent)"></span>Asa Morena · Separando stems</span>
+    <div class="bar" style="width:220px"><i style="width:42%"></i></div><span class="dim">42% · ~1 min</span>
+    <span class="faint">· 1 aguardando</span>
+    <div class="grow"></div>
+    <span class="chip ok">✓ Linha do Equador · Bateria → MIDI · abrir</span>
+    <span class="dim">Mostrar fila ▴</span>
+  </div>
+</div>
+<script src="wave.js"></script></body></html>
