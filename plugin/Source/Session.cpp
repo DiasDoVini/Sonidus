@@ -21,6 +21,10 @@ static juce::String titleFor (const juce::String& type, const juce::File& input,
         tool = "Click e guias";
     else if (type == "vsexport")
         tool = "Exportar VS";
+    else if (type == "enhance")
+        tool = "Tratamento de áudio"_u;
+    else if (type == "fx")
+        tool = "Efeitos: "_u + options.getProperty ("preset", "").toString().upToFirstOccurrenceOf (" *", false, false);
     auto song = options.getProperty ("title", "").toString();
     if (song.isNotEmpty())
         return song + "  ·  "_u + tool;

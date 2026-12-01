@@ -53,6 +53,7 @@ target_sources(Sonidus PRIVATE
     Source/Batch.cpp
     Source/History.cpp
     Source/StemPlayer.cpp
+    Source/LaneFx.cpp
     Source/LiveBridge.cpp
     Source/ui/SonidusLookAndFeel.cpp
     Source/ui/HistoryPicker.cpp
@@ -63,6 +64,9 @@ target_sources(Sonidus PRIVATE
     Source/ui/SeparatePanel.cpp
     Source/ui/DrumsPanel.cpp
     Source/ui/NotesPanel.cpp
+    Source/ui/LaneFxEditor.cpp
+    Source/ui/EnhancePanel.cpp
+    Source/ui/AudioFxActions.cpp
     Source/ui/Icons.cpp
     Source/ui/Widgets.cpp
     Source/ui/Actions.cpp
@@ -110,13 +114,24 @@ if(SONIDUS_BUILD_TOOLS)
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JucePlugin_Name="Sonidus"
         SONIDUS_ENGINE_DIR="${SONIDUS_ENGINE_DIR}")
-    target_link_libraries(SonidusSnapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+    target_link_libraries(SonidusSnapshot PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
+
+    # Renders a file through a lane FX preset, like "Aplicar" in the Estúdio (to check presets numerically).
+    juce_add_console_app(SonidusFxRender PRODUCT_NAME "SonidusFxRender")
+    target_sources(SonidusFxRender PRIVATE tools/FxRender.cpp Source/LaneFx.cpp Source/StemPlayer.cpp)
+    target_include_directories(SonidusFxRender PRIVATE Source)
+    if(MSVC)
+        target_compile_options(SonidusFxRender PRIVATE /utf-8)
+    endif()
+    target_compile_definitions(SonidusFxRender PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 SONIDUS_ENGINE_DIR="${SONIDUS_ENGINE_DIR}")
+    target_link_libraries(SonidusFxRender PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
 endif()
 
 target_link_libraries(Sonidus
     PRIVATE
         juce::juce_audio_utils
         juce::juce_audio_formats
+        juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags

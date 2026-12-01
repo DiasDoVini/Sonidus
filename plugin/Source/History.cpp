@@ -23,6 +23,10 @@ juce::String HistoryEntry::typeLabel() const
         return "Click e guias";
     if (type == "vsexport")
         return "Exportar VS";
+    if (type == "enhance")
+        return "Tratamento de áudio"_u;
+    if (type == "fx")
+        return "Efeitos"_u;
     return type;
 }
 

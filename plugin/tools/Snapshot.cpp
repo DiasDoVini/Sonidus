@@ -9,6 +9,7 @@
 // queuestate=<json>: restores a saved queue ({"songs": [...]}) for a static snapshot.
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "LaneFx.h"
 
 class SnapshotApp : public juce::JUCEApplication, private juce::Timer
 {
@@ -114,6 +115,22 @@ public:
         for (auto a : args)
             if ((a = a.unquoted()).startsWith ("queuestate="))
                 processor->getSession().restoreBatch (juce::JSON::parse (juce::File (a.fromFirstOccurrenceOf ("=", false, false))));
+
+        // fx=<preset index>: puts that lane-FX preset on every audio lane of the studio entry (in memory only).
+        sonidus::LaneFxStore::persist = false;
+        for (auto a : args)
+            if ((a = a.unquoted()).startsWith ("fx="))
+            {
+                auto& presets = sonidus::FxSettings::presets();
+                auto idx = juce::jlimit (0, (int) presets.size() - 1, a.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+                juce::SharedResourcePointer<sonidus::HistoryStore> history;
+                auto id = processor->getUiSettings().getProperty ("studioEntry", "").toString();
+                if (auto* e = history->find (id))
+                    for (auto& o : e->outputs)
+                        if (o.kind == "audio")
+                            fxStore->set (o.file, presets[(size_t) idx].second);
+                juce::Logger::writeToLog ("fx preset " + presets[(size_t) idx].first + " on entry " + id);
+            }
         if (queueFiles.isEmpty())
             processor->getSession().submit ("separate", juce::File ("C:/Musicas/Ao Vivo - Ensaio.wav"), juce::var (new juce::DynamicObject()));
 
@@ -403,6 +420,7 @@ private:
     double queueTimeoutS = 3600;
     bool closeEditor = false, cancelSecond = false, midTaken = false, queueFinalWait = false;
     juce::int64 queueStartMs = 0;
+    juce::SharedResourcePointer<sonidus::LaneFxStore> fxStore; // keeps fx= settings alive until the Studio holds them
     std::unique_ptr<SonidusProcessor> processor;
     std::unique_ptr<juce::AudioProcessorEditor> editor;
     std::unique_ptr<juce::DocumentWindow> window;

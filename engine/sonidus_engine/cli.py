@@ -11,6 +11,7 @@
     python -m sonidus_engine.cli chords "Song - Bass.wav" --opt simplify=true   # + chords (uses the sibling stems)
     python -m sonidus_engine.cli click "Song - Drums.wav" --opt count_in=2 --opt voice=daniel
     python -m sonidus_engine.cli vsexport "Song - Drums.wav" --opt targets='["folder","lr","playback"]'         --opt tracks='[{"label":"Bass","mode":"mute"},{"label":"Guia","gain_db":-3}]' --opt count_in=2
+    python -m sonidus_engine.cli enhance "Song - Vocals.wav" --opt denoise=true --opt dereverb=true --opt strength=0.65
 """
 
 import argparse
@@ -34,7 +35,7 @@ def _parse_value(v: str):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi", "midi2sheet", "analyze", "chords", "click", "vsexport"])
+    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi", "midi2sheet", "analyze", "chords", "click", "vsexport", "enhance", "fx"])
     parser.add_argument("input")
     parser.add_argument("--out")
     parser.add_argument("--preset", default=None)

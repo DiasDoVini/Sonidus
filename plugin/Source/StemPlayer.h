@@ -33,6 +33,18 @@ public:
     void setStemMute (int index, bool muted);
     void setStemSolo (int index, bool soloed);
 
+    /** An effect on one stem (the Studio's lane FX), run at the files' sample rate before the stem's gain. */
+    struct Insert
+    {
+        virtual ~Insert() = default;
+        /** Message thread, before the insert is handed to the audio thread. */
+        virtual void prepare (double sampleRate, int maxBlockSize) = 0;
+        /** Audio thread: processes the first numSamples of a stereo buffer in place. */
+        virtual void process (juce::AudioBuffer<float>& buffer, int numSamples) = 0;
+    };
+    /** Message thread; nullptr removes it. load()/unload() clear every insert. */
+    void setStemInsert (int index, std::shared_ptr<Insert> insert);
+
     bool isPlaying() const { return playing.load(); }
     double getPosition() const;
     double getLength() const { return fileRate > 0 ? (double) lengthSamples.load() / fileRate : 0.0; }
@@ -64,6 +76,7 @@ private:
     juce::CriticalSection lock; // guards stems/mix/resampler swaps against the audio thread
     std::vector<std::unique_ptr<Stem>> stems;
     std::array<Controls, maxStems> controls;
+    std::array<std::shared_ptr<Insert>, maxStems> inserts;
     std::unique_ptr<Mix> mix;
     std::unique_ptr<juce::ResamplingAudioSource> resampler;
     juce::AudioBuffer<float> scratch;

@@ -17,6 +17,7 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Click e guias** | Click que segue a grade real de tempos da música (inclusive as variações de andamento da banda), com o 1 do compasso acentuado, colcheias opcionais e contagem. Detecta as partes da música (Intro, Verso, Pré-refrão, Refrão, Ponte, Solo, Interlúdio, Final) e grava uma **voz guia** em português que anuncia cada parte um compasso antes, além da contagem ("um, dois, três, quatro"). As seções aparecem numa faixa no Estúdio, onde dá para arrastar, renomear, apagar, criar e recontar o 1 do compasso antes de **Renderizar guias**. | Rastreador de tempos próprio (librosa) ou `analysis.analyze_rhythm` quando disponível; voz Maria/Daniel do Windows |
 | **Exportar VS** | Junta stems, click e guia num pacote pronto para o palco, tudo alinhado na mesma amostra, com a mesma duração e taxa: **pasta de WAVs** numerada (+ mapa de tempo MIDI com as seções como marcadores e CSV de marcadores), **arquivo L/R** (click e guia num lado, banda em mono no outro), **pacote para apps de playback** (48 kHz/24-bit, nomes em inglês) e/ou **Ableton Live** (cria as faixas, o tempo e um locator por seção). Cada pista pode ser incluída, mutada (exporta o arquivo, mas fica fora do L/R e mutada no Live, ex.: baixista ao vivo) ou deixada de fora, com ganho próprio. A contagem cabe sempre: a exportação começa num início de compasso e adiciona o silêncio necessário antes da música. | — |
 | **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado, baixo, guitarra, outros e voz (botão **→ MIDI** em cada stem com altura definida), régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
+| **Tratar áudio** (Ferramentas, ou "Limpar áudio" nas Ações de uma pista) | Limpa um stem ou uma gravação (arrastado, da Biblioteca ou da pista selecionada): remove ruído (por IA em vozes, espectral nos instrumentos), reduz reverb/eco da sala, reduz vazamento de outros instrumentos, remove cliques e normaliza o loudness (BS.1770, sem passar de −1 dBFS). Três intensidades. O resultado é um arquivo novo; vindo da Biblioteca, aparece no Estúdio como pista derivada da música. | DeepFilterNet3 (ONNX, 8 MB, baixado no primeiro uso) para ruído em vozes; o resto é DSP (numpy/scipy) — veja "Licenças" |
 
 ### Voz guia
 
@@ -54,6 +55,19 @@ de uma música da fila só aparecem quando terminam (enquanto rodam, a linha da 
 
 Novas ferramentas entram na fila com uma linha em `followUpSteps()` (`plugin/Source/Batch.cpp`): tipo do job,
 opções e o stem de entrada (vazio = a música original; `"Piano|Keys"` = alternativas).
+
+### Efeitos nas pistas do Estúdio (FX)
+
+O botão **FX** de uma pista de áudio abre um editor compacto com passa-altas/baixas, EQ de 4 bandas, compressor,
+saturação, delay, reverb, largura estéreo, ganho e limitador (teto −1 dB), tudo com `juce::dsp`. O efeito é ouvido
+na hora, durante o play; **Ouvir original (A/B)** liga o bypass. **Igualar volume ao original** mede a música inteira
+pela cadeia (BS.1770) e compensa o ganho, para a pista tratada manter o loudness e o equilíbrio da mix.
+Presets: Voz guia limpa, Voz principal, Bateria punch, Baixo firme, Ambiência de igreja, Teclado aberto,
+Violão brilhante, Efeito rádio. Os ajustes de cada pista ficam salvos em `%LOCALAPPDATA%\Sonidus\lane-fx.json`.
+
+**Aplicar e criar nova pista** renderiza o stem pela mesma cadeia (mesmo código do tempo real, mesmo sample rate
+e tamanho exato) e a engine registra o arquivo na Biblioteca como derivado da música (job `fx`): ele aparece como
+nova pista no Estúdio, pronto para **+ Live**.
 
 ### Criar faixas no Live com um clique (+ Live)
 
@@ -140,6 +154,8 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli chords "Musica - Bass.wav" --opt simplify=true   # + acordes (usa os stems irmãos)
 .venv\Scripts\python -m sonidus_engine.cli click "Musica - Drums.wav" --opt count_in=2 --opt voice=daniel
 .venv\Scripts\python -m sonidus_engine.cli vsexport "Musica - Drums.wav" --opt targets='["folder","lr","playback"]' --opt count_in=1
+.venv\Scripts\python -m sonidus_engine.cli enhance "Musica - Vocals.wav" --opt denoise=true --opt debleed=true --opt strength=0.65
+# denoise_engine: auto (IA em arquivos de voz), ai (DeepFilterNet) ou dsp (espectral)
 .venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # precisão com gabarito
 .venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterar nas heurísticas
 .venv\Scripts\python tests\notes_eval.py synth                                # voz: melodia sintética com gabarito
@@ -167,6 +183,9 @@ $env:SONIDUS_OUTPUT_DIR = "C:\tmp\out"; $env:SONIDUS_HISTORY_FILE = "C:\tmp\hist
 $env:SONIDUS_ENGINE_PORT = "47911"
 ..\plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\fila.png page=queue "queue=a.wav|b.mp3|c.wav" steps=drums,keys,bass model=full6 closeeditor
 ```
+Com `-DSONIDUS_BUILD_TOOLS=ON`, `SonidusFxRender.exe <in.wav> <out.wav> <preset> [--live]` renderiza um arquivo com um
+preset de FX e mostra pico/RMS antes e depois (`--live` compara com o processamento em tempo real em blocos);
+`SonidusSnapshot.exe ... fx=<preset>` põe um preset em todas as pistas do Estúdio (só em memória).
 
 ## Licenças dos modelos
 
@@ -191,3 +210,15 @@ de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e 
   Os modelos do madmom e o Chordino (NNLS) foram descartados (não comercial / GPL).
 - Funções para outras ferramentas: `analysis.analyze_rhythm(path)` → `{bpm, beats, downbeats, time_signature}` e
   `analysis.analyze_key(path)` → `{key, mode, confidence}`.
+- **Tratamento de áudio**: os modelos de restauração que o `audio-separator` baixa foram avaliados e **não** são usados:
+  de-reverb do anvuew (GPL-3.0), de-reverb/eco do Sucial (CC BY-NC-SA), e denoise do aufr33, modelos VR do FoxJoy
+  (UVR-DeNoise/De-Echo) e de vazamento (Gabox, unwa) publicados sem licença. Por isso de-reverb, vazamento,
+  cliques e loudness são DSP próprio.
+- **DeepFilterNet3** (Hendrik Schröter et al., [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet)),
+  MIT **ou** Apache-2.0, à escolha (código e pesos): remove ruído em vozes. O export ONNX oficial
+  (`models/DeepFilterNet3_onnx.tar.gz`, 8 MB, conferido por SHA-256) é baixado para `%LOCALAPPDATA%\Sonidus\models\DeepFilterNet3`
+  no primeiro uso; o pré/pós-processamento do libDF foi reimplementado em numpy (`engine/sonidus_engine/dfn.py`) porque
+  o pacote `deepfilternet` não instala no Python 3.12. Sem internet, o denoise usa o método espectral.
+  Copyright Hendrik Schröter; textos das licenças em
+  [LICENSE-MIT](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-MIT) e
+  [LICENSE-APACHE](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-APACHE).
