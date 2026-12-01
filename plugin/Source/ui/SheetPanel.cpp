@@ -78,6 +78,21 @@ juce::Array<juce::File> SheetPanel::songMidis (const juce::File& midi)
     return out;
 }
 
+juce::File SheetPanel::bandScoreFor (const juce::File& midi)
+{
+    auto base = splitName (midi).first;
+    return midi.getSiblingFile (base + " - Partitura.musicxml");
+}
+
+void SheetPanel::setFile (const juce::File& f)
+{
+    if (! drop.accepts (f))
+        return;
+    drop.setFile (f);
+    save ("lastSheetFile", f.getFullPathName());
+    updateState();
+}
+
 void SheetPanel::openScore (const juce::File& score)
 {
     if (score.existsAsFile() && ! score.startAsProcess())

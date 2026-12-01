@@ -1,5 +1,6 @@
 // Dev tool: renders the plugin editor to a PNG without a host, to check the UI.
-//   SonidusSnapshot.exe <out.png> [drums]
+//   SonidusSnapshot.exe <out.png> [page=home|library|studio|queue|tools|tool:<id>] [tool=<n>] [studio=<historyId>]
+//                       [select=<lane>] [size=<w>x<h>] [click=<button text>#<n>] [session=<jobs.json>] [file=<path>]
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 
@@ -29,10 +30,17 @@ public:
             a = a.unquoted();
             if (a.startsWith ("tool="))
                 processor->getUiSettings().getDynamicObject()->setProperty ("tool", a.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+            if (a.startsWith ("page=")) // home | library | studio | queue | tools | tool:<action id>
+                processor->getUiSettings().getDynamicObject()->setProperty ("page", a.fromFirstOccurrenceOf ("=", false, false));
+            if (a.startsWith ("size=")) // e.g. size=760x520, to check small plugin windows
+                snapshotSize = { a.fromFirstOccurrenceOf ("=", false, false).upToFirstOccurrenceOf ("x", false, true).getIntValue(),
+                                 a.fromFirstOccurrenceOf ("x", false, true).getIntValue() };
+            if (a.startsWith ("select=")) // select=<lane index> in the Estudio
+                selectLane = a.fromFirstOccurrenceOf ("=", false, false).getIntValue();
             if (a.startsWith ("studio="))
             {
                 processor->getUiSettings().getDynamicObject()->setProperty ("studioEntry", a.fromFirstOccurrenceOf ("=", false, false));
-                processor->getUiSettings().getDynamicObject()->setProperty ("toolName", juce::String::fromUTF8 ("Estúdio")); // index shifts as tools are added
+                processor->getUiSettings().getDynamicObject()->setProperty ("tool", 4);
             }
             if (a == "audiotest")
                 audioTest = true;
@@ -68,7 +76,7 @@ public:
         processor->getSession().submit ("separate", juce::File ("C:/Musicas/Ao Vivo - Ensaio.wav"), juce::var (new juce::DynamicObject()));
 
         editor.reset (processor->createEditor());
-        editor->setSize (1200, 800);
+        editor->setSize (snapshotSize.x, snapshotSize.y);
         if (playAt >= 0)
             processor->getPlayer().setPosition (playAt);
         window = std::make_unique<juce::DocumentWindow> ("snap", juce::Colours::black, 0);
@@ -95,6 +103,14 @@ public:
         juce::Logger::writeToLog ("buttons found: " + juce::String ((int) found.size()));
         if (juce::isPositiveAndBelow (n, (int) found.size()))
             found[(size_t) n]->triggerClick();
+    }
+
+    void walkStudio (juce::Component& c)
+    {
+        if (auto* studio = dynamic_cast<sonidus::StudioView*> (&c))
+            studio->selectTrack (selectLane);
+        for (auto* child : c.getChildren())
+            walkStudio (*child);
     }
 
     // Drives the processor like an audio device would and reports what the Studio player outputs.
@@ -164,12 +180,33 @@ public:
             playTest = false;
             runPlayTest();
         }
+        if (selectLane >= 0)
+        {
+            walkStudio (*editor);
+            selectLane = -1;
+            startTimer (800);
+            return;
+        }
         if (clickButton.isNotEmpty() && ! clicked)
         {
             clicked = true;
             clickNamedButton();
             startTimer (2500);
             return;
+        }
+        // Debug aid: SONIDUS_PROBE=x,y logs every visible component under that editor pixel
+        // (handy for finding which component paints a stray mark in a render).
+        if (auto probe = juce::SystemStats::getEnvironmentVariable ("SONIDUS_PROBE", ""); probe.isNotEmpty())
+        {
+            juce::Point<int> pt (probe.upToFirstOccurrenceOf (",", false, false).getIntValue(), probe.fromFirstOccurrenceOf (",", false, false).getIntValue());
+            std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+            {
+                if (c.isShowing() && editor->getLocalArea (&c, c.getLocalBounds()).contains (pt))
+                    juce::Logger::writeToLog ("probe: " + juce::String (typeid (c).name()) + " '" + c.getName() + "' " + editor->getLocalArea (&c, c.getLocalBounds()).toString());
+                for (auto* child : c.getChildren())
+                    walk (*child);
+            };
+            walk (*editor);
         }
         auto img = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
         out.deleteFile();
@@ -191,6 +228,8 @@ private:
     juce::File out;
     std::unique_ptr<juce::FileLogger> logger;
     double playAt = -1.0;
+    juce::Point<int> snapshotSize { 1200, 800 };
+    int selectLane = -1;
     juce::String clickButton;
     bool clicked = false;
     bool playTest = false;

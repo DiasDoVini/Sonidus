@@ -30,10 +30,6 @@ public:
     std::function<void (const juce::File&)> onConvertDrums;
     /** Asked to transcribe a pitched stem; instrument is "keys" or "bass". */
     std::function<void (const juce::File&, const juce::String& instrument)> onConvertNotes;
-    /** "Partitura" on a MIDI lane: make sheet music of this file (kind: "drums" | "keys" | "bass")... */
-    std::function<void (const juce::File& midi, const juce::String& kind)> onMakeScore;
-    /** ...or open the one made before. */
-    std::function<void (const juce::File& score)> onOpenScore;
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
@@ -71,6 +67,16 @@ public:
     void notify (const juce::String& message, bool isError = false);
     /** Standalone: which device the preview plays on (shown under the title). */
     void setOutputInfo (const juce::String& info) { outputInfo = info; repaint(); }
+    void sendAllToLive();
+
+    // Lane selection and the lane menu (the editor fills both from the action registry).
+    int getNumTracks() const { return (int) tracks.size(); }
+    const Track* getTrack (int index) const { return juce::isPositiveAndBelow (index, (int) tracks.size()) ? tracks[(size_t) index].get() : nullptr; }
+    int getSelectedTrack() const { return selectedTrack; }
+    void selectTrack (int index);
+    std::function<void()> onSelectionChanged;
+    /** The lane's "more" button (or a right-click on its header) asks for its actions. */
+    std::function<void (int trackIndex, juce::Component* anchor)> onLaneMenu;
 
     static constexpr int headerWidth = 270;
     static constexpr int rulerHeight = 26;
@@ -86,7 +92,6 @@ private:
     void rebuildRows();
     void updateScrollBar();
     void togglePlay();
-    void sendAllToLive();
     double visibleSeconds() const;
 
     StemPlayer& player;
@@ -100,6 +105,7 @@ private:
     std::vector<std::unique_ptr<Track>> tracks;
     double length = 0.0, viewStart = 0.0, pixelsPerSecond = 20.0;
     bool fitPending = true;
+    int selectedTrack = -1;
 
     juce::TextButton playButton, stopButton, zoomInButton { "+" }, zoomOutButton { "-" }, fitButton { "Ajustar" },
         allToLiveButton { "Todas para o Live" };

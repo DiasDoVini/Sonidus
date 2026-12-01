@@ -1,12 +1,24 @@
 #include "PluginEditor.h"
 #include "StandaloneAudio.h"
+#include "ui/SheetPanel.h"
 
 using namespace sonidus;
 
 namespace
 {
-    constexpr int headerHeight = 58;
-    constexpr int sidebarWidth = 196;
+    constexpr int pagePadding = Space::xxl - 4;
+    constexpr int autoCollapseWidth = 1060; // below this the Ações panel shrinks to icons
+
+    juce::String pageForLegacyTool (const juce::String& name, int index)
+    {
+        // Settings saved by the previous UI (a list of tools in a sidebar).
+        if (name == "Separar stems" || (name.isEmpty() && index == 0)) return "tool:separate";
+        if (name == "Bateria → MIDI"_u || (name.isEmpty() && index == 1)) return "tool:drums2midi";
+        if (name == "Teclado & Baixo → MIDI"_u || (name.isEmpty() && index == 2)) return "tool:notes2midi";
+        if (name == "Biblioteca" || (name.isEmpty() && index == 3)) return "library";
+        if (name == "Estúdio"_u || (name.isEmpty() && index == 4)) return "studio";
+        return "home";
+    }
 }
 
 SonidusEditor::SonidusEditor (SonidusProcessor& p)
@@ -15,27 +27,44 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
       separatePanel (p.getUiSettings(), *history),
       drumsPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
       notesPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
-      sheetPanel (p.getUiSettings(), *history),
       jobList (p.getSession()),
       libraryPanel (*history),
-      studioView (p.getPlayer(), *history)
+      studioView (p.getPlayer(), *history),
+      home (*history, p.getSession(), p.getUiSettings()),
+      toolsView (actions),
+      dock (p.getSession())
 {
+    SonidusLookAndFeel::installDefaultFont();
     setLookAndFeel (&lookAndFeel);
+
+    // --- Actions: the built-in ones, then whatever feature code registered (ActionRegistry::Registration).
+    {
+        BuiltInPages pages;
+        pages.separate = &separatePanel;
+        pages.separateHeight = SeparatePanel::preferredHeight;
+        pages.separateSetFile = [this] (const juce::File& f) { separatePanel.setFile (f); };
+        pages.drums = &drumsPanel;
+        pages.drumsHeight = DrumsPanel::preferredHeight;
+        pages.drumsSetFile = [this] (const juce::File& f) { drumsPanel.setFile (f); };
+        pages.notes = &notesPanel;
+        pages.notesHeight = NotesPanel::preferredHeight;
+        pages.notesSetFile = [this] (const juce::File& f) { notesPanel.setFile (f); };
+        registerBuiltInActions (actions, *this, pages);
+        for (auto& factory : ActionRegistry::factories())
+            factory (actions, *this);
+        for (auto& a : actions.all())
+            if (a.page != nullptr)
+                addChildComponent (a.page);
+        toolsView.refresh();
+    }
 
     separatePanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("separate", f, o); };
     drumsPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("drums2midi", f, o); };
     notesPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("notes2midi", f, o); };
-    sheetPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("midi2sheet", f, o); };
-    jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f)
-    {
-        if (f.hasFileExtension (".musicxml"))
-            openScore (f);
-        else
-            openInStudio (id, f);
-    };
-    libraryPanel.onOpen = [this] (const juce::String& id) { openInStudio (id); };
-    libraryPanel.onMakeScore = [this] (const juce::String& id) { makeScoreOfEntry (id); };
-    libraryPanel.onOpenScore = [this] (const juce::File& f) { openScore (f); };
+    jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openResult (id, f); };
+    libraryPanel.onOpen = [this] (const juce::String& id) { openSong (id); };
+    libraryPanel.onMakeScore = [this] (const juce::String& id) { SheetPanel::scoreOfEntry (*this, id); };
+    libraryPanel.onOpenScore = [] (const juce::File& f) { SheetPanel::openScore (f); };
     libraryPanel.onBeforeDelete = [this] (const juce::String& id)
     {
         // Windows won't delete files that are open for playback.
@@ -43,74 +72,108 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
         if (studioView.getOpenId() == id || (e != nullptr && e->parent == studioView.getOpenId()))
             studioView.close();
     };
-    studioView.onConvertDrums = [this] (const juce::File& f)
+
+    // The lanes' own "→ MIDI" buttons run the same actions as the Ações panel.
+    auto selectLaneWithFile = [this] (const juce::File& f)
     {
-        auto& ui = sonidusProcessor.getUiSettings();
+        for (int i = 0; i < studioView.getNumTracks(); ++i)
+            if (studioView.getTrack (i)->file == f)
+                studioView.selectTrack (i);
+    };
+    studioView.onConvertDrums = [this, selectLaneWithFile] (const juce::File& f) { selectLaneWithFile (f); runAction ("drums2midi"); };
+    studioView.onConvertNotes = [this, selectLaneWithFile] (const juce::File& f, const juce::String&) { selectLaneWithFile (f); runAction ("notes2midi"); };
+    studioView.onSelectionChanged = [this] { triggerAsyncUpdate(); };
+    studioView.onLaneMenu = [this] (int track, juce::Component* anchor) { showLaneMenu (track, anchor); };
+
+    // --- Shell.
+    rail.setItems ({
+        { "home", "Início"_u, "home", "Início: soltar uma música, músicas recentes (Ctrl+1)"_u },
+        { "library", "Biblioteca", "library", "Todas as músicas processadas (Ctrl+2)"_u },
+        { "studio", "Estúdio"_u, "studio", "A música aberta: pistas, ações e Live (Ctrl+3)"_u },
+        { "queue", "Fila", "queue", "Processamentos e resultados (Ctrl+4)" },
+        { "tools", "Ferramentas", "tools", "Todas as ferramentas (Ctrl+5)" },
+    });
+    rail.onSelect = [this] (const juce::String& id) { selectPage (id); };
+    rail.onSettings = [this] (juce::Component* anchor) { showSettingsMenu (anchor); };
+    addAndMakeVisible (rail);
+
+    home.onNewSong = [this] (const juce::File& f, const juce::String& preset)
+    {
         auto* opts = new juce::DynamicObject();
-        opts->setProperty ("source", "drums");
-        opts->setProperty ("sensitivity", ui.getProperty ("drumsSensitivity", 0.5));
-        opts->setProperty ("export_pieces", ui.getProperty ("drumsExportPieces", true));
-        opts->setProperty ("bpm", (bool) ui.getProperty ("drumsUseHostBpm", true) ? sonidusProcessor.getHostBpm() : 0.0);
-        submit ("drums2midi", f, juce::var (opts));
-        studioView.notify ("Transcrição iniciada — o MIDI aparece aqui como nova pista quando terminar"_u);
+        opts->setProperty ("preset", preset);
+        submit ("separate", f, juce::var (opts));
+        notify ("Separando \"" + f.getFileNameWithoutExtension() + "\" — acompanhe na barra de baixo"_u);
     };
-    studioView.onConvertNotes = [this] (const juce::File& f, const juce::String& instrument)
+    home.onOpenSong = [this] (const juce::String& id) { openSong (id); };
+    home.onOpenTool = [this] (const juce::String& id, const juce::File& f) { openPage (id, f); };
+    home.onOpenLibrary = [this] { selectPage ("library"); };
+    home.onOpenQueue = [this] { selectPage ("queue"); };
+    home.onSearch = [this] { openPalette(); };
+    home.onSongMenu = [this] (const juce::String& id, juce::Component* anchor) { showSongMenu (id, anchor); };
+    addChildComponent (home);
+
+    toolsView.onOpen = [this] (const juce::String& id) { openPage (id); };
+    addChildComponent (toolsView);
+
+    actionsPanel.onRun = [this] (const juce::String& id) { runAction (id); };
+    actionsPanel.onAcceptSuggestion = [this] (const juce::String& id) { runAction (id, true); };
+    actionsPanel.onDismiss = [this] (const juce::String& id)
     {
-        submit ("notes2midi", f, NotesPanel::optionsFor (sonidusProcessor.getUiSettings(), instrument,
-                                                        sonidusProcessor.getHostBpm()));
-        studioView.notify ("Transcrição iniciada — o MIDI aparece aqui como nova pista quando terminar"_u);
+        dismissedSuggestions.add (studioView.getOpenId() + "/" + id);
+        triggerAsyncUpdate();
     };
-    studioView.onMakeScore = [this] (const juce::File& midi, const juce::String& kind)
+    actionsPanel.onCollapsedChanged = [this] (bool c)
     {
-        auto instrument = kind == "drums" ? "drums" : kind == "bass" ? "bass" : "auto";
-        submit ("midi2sheet", midi, SheetPanel::optionsFor (sonidusProcessor.getUiSettings(), instrument));
-        studioView.notify ("Gerando a partitura — quando terminar, \"Partitura\" abre o arquivo"_u);
+        inspectorPreference = c ? 1 : 0;
+        if (auto* o = getSettings().getDynamicObject())
+            o->setProperty ("inspector", inspectorPreference);
+        resized();
     };
-    studioView.onOpenScore = [this] (const juce::File& f) { openScore (f); };
-    addChildComponent (separatePanel);
-    addChildComponent (drumsPanel);
-    addChildComponent (notesPanel);
-    addChildComponent (sheetPanel);
+    inspectorPreference = (int) getSettings().getProperty ("inspector", -1);
+    addChildComponent (actionsPanel);
+
+    dock.onOpenQueue = [this] { selectPage ("queue"); };
+    dock.onOpenResult = [this] (const juce::String& id, const juce::File& f) { openResult (id, f); };
+    dock.onActiveCountChanged = [this] { rail.setBadge ("queue", dock.getActiveCount()); };
+    rail.setBadge ("queue", dock.getActiveCount());
+    addAndMakeVisible (dock);
+
+    backButton.setButtonText ("Voltar");
+    backButton.getProperties().set ("icon", "left");
+    backButton.getProperties().set ("variant", "subtle");
+    backButton.setTooltip ("Esc");
+    backButton.onClick = [this] { goBack(); };
+    addChildComponent (backButton);
+
+    studioEmptyButton.setButtonText ("Ver músicas recentes"_u);
+    studioEmptyButton.getProperties().set ("variant", "primary");
+    studioEmptyButton.getProperties().set ("icon", "home");
+    studioEmptyButton.onClick = [this] { selectPage ("home"); };
+    addChildComponent (studioEmptyButton);
+
+    addChildComponent (jobList);
     addChildComponent (libraryPanel);
     addChildComponent (studioView);
-    addAndMakeVisible (jobList);
+    addChildComponent (palette);
+    addChildComponent (shortcutsSheet);
 
-    tools = {
-        { "Separar stems", &separatePanel },
-        { "Bateria → MIDI"_u, &drumsPanel },
-        { "Teclado & Baixo → MIDI"_u, &notesPanel },
-        { "MIDI → Partitura"_u, &sheetPanel },
-        { "Biblioteca", &libraryPanel, true },
-        { "Estúdio"_u, &studioView, true },
-        { "BPM e tom", nullptr },
-        { "Click e guias", nullptr },
-        { "Exportar VS", nullptr },
-    };
-    for (int i = 0; i < (int) tools.size(); ++i)
-    {
-        auto* b = toolButtons.add (new juce::TextButton (tools[(size_t) i].name));
-        b->setClickingTogglesState (true);
-        b->setRadioGroupId (1);
-        b->setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
-        b->setColour (juce::TextButton::buttonOnColourId, Colours::accentDim);
-        b->setEnabled (tools[(size_t) i].panel != nullptr);
-        if (tools[(size_t) i].panel == nullptr)
-            b->setTooltip ("Em breve");
-        b->onClick = [this, i] { selectTool (i); };
-        addAndMakeVisible (b);
-    }
+    history->addChangeListener (this);
 
     auto lastStudio = p.getUiSettings().getProperty ("studioEntry", "").toString();
     if (lastStudio.isNotEmpty() && history->find (lastStudio) != nullptr)
         studioView.open (lastStudio);
 
-    // Saved by name: indices shift when a tool is added. Older settings only have the index.
-    auto saved = (int) p.getUiSettings().getProperty ("tool", 0);
-    auto savedName = p.getUiSettings().getProperty ("toolName", "").toString();
-    for (size_t i = 0; i < tools.size(); ++i)
-        if (savedName.isNotEmpty() && tools[i].name == savedName)
-            saved = (int) i;
-    selectTool (juce::isPositiveAndBelow (saved, (int) tools.size()) && tools[(size_t) saved].panel ? saved : 0);
+    // Where the user was. Older settings remember a tool of the previous sidebar instead.
+    auto& ui = p.getUiSettings();
+    auto saved = ui.getProperty ("page", "").toString();
+    if (saved.isEmpty() && (ui.hasProperty ("toolName") || ui.hasProperty ("tool")))
+        saved = pageForLegacyTool (ui.getProperty ("toolName", "").toString(), (int) ui.getProperty ("tool", 0));
+    if (saved.startsWith ("tool:"))
+    {
+        toolId = saved.fromFirstOccurrenceOf (":", false, false);
+        saved = actions.find (toolId) != nullptr && actions.find (toolId)->page != nullptr ? "tool" : "home";
+    }
+    selectPage (saved.isNotEmpty() ? saved : juce::String ("home"), false);
 
     if (p.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
     {
@@ -123,285 +186,527 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
             juce::String problem;
             ensureStandaloneAudioOutput (problem);
             if (problem.isNotEmpty())
-                safe->studioView.notify (problem, true);
+                safe->notify (problem, true);
             safe->refreshOutputs();
         });
     }
 
-    outputSelector.setTooltip ("Onde o Estúdio toca (só no app standalone)"_u);
-    outputSelector.onChange = [this]
-    {
-        auto idx = outputSelector.getSelectedItemIndex();
-        if (! juce::isPositiveAndBelow (idx, (int) outputChoices.size()))
-            return;
-        juce::String error;
-        if (! selectStandaloneOutput (outputChoices[(size_t) idx], error))
-            studioView.notify ("Não consegui abrir essa saída: "_u + error, true);
-        refreshOutputs();
-    };
-    if (p.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
-        addAndMakeVisible (outputSelector);
-
     // Opening the window is the signal that the user wants to work: warm the engine up now.
     p.getSession().getEngine().ensureRunning();
-    timerCallback();
-    startTimerHz (2);
+    setWantsKeyboardFocus (true);
+    startTimerHz (4);
 
     setResizable (true, true);
-    setResizeLimits (980, 680, 2400, 1600);
+    setResizeLimits (720, 500, 2600, 1800);
     setSize (1200, 800);
 }
 
 SonidusEditor::~SonidusEditor()
 {
+    history->removeChangeListener (this);
+    cancelPendingUpdate();
+    for (auto& a : actions.all())
+        if (a.page != nullptr)
+            removeChildComponent (a.page);
     setLookAndFeel (nullptr);
 }
 
+//==============================================================================
 void SonidusEditor::submit (const juce::String& type, const juce::File& input, const juce::var& options)
 {
     sonidusProcessor.getSession().submit (type, input, options);
+}
+
+void SonidusEditor::notify (const juce::String& message, bool isError)
+{
+    if (page == "studio" && studioView.getOpenId().isNotEmpty())
+    {
+        studioView.notify (message, isError);
+        return;
+    }
+    toast = message;
+    toastIsError = isError;
+    toastUntil = juce::Time::getMillisecondCounter() + 6000;
+    repaint();
+}
+
+void SonidusEditor::openSong (const juce::String& entryId)
+{
+    openResult (entryId);
+}
+
+void SonidusEditor::openResult (const juce::String& entryId, const juce::File& anyOutput)
+{
+    if (anyOutput.hasFileExtension (".musicxml")) // sheet music opens in its own app, not in the Estúdio
+        return SheetPanel::openScore (anyOutput);
+    history->reload(); // the job may have finished a moment ago
+    auto id = entryId;
+    if (history->find (id) == nullptr && anyOutput != juce::File())
+        if (auto* e = history->findByOutput (anyOutput))
+            id = e->id;
+    studioView.open (id);
+    if (auto* o = getSettings().getDynamicObject())
+        o->setProperty ("studioEntry", studioView.getOpenId());
+    selectPage ("studio");
+    studioView.grabKeyboardFocus();
+}
+
+void SonidusEditor::openPage (const juce::String& actionId, const juce::File& file)
+{
+    auto* a = actions.find (actionId);
+    if (a == nullptr || a->page == nullptr)
+    {
+        if (a != nullptr && a->comingSoon)
+            notify ("\"" + a->label + "\" chega em breve"_u);
+        return;
+    }
+    if (file != juce::File() && a->setPageFile)
+        a->setPageFile (file);
+    toolId = actionId;
+    selectPage ("tool");
+}
+
+void SonidusEditor::goBack()
+{
+    selectPage (previousPage.isNotEmpty() && previousPage != "tool" ? previousPage : juce::String ("tools"));
+}
+
+void SonidusEditor::selectPage (const juce::String& newPage, bool remember)
+{
+    if (newPage != page && page.isNotEmpty())
+        previousPage = page;
+    page = newPage;
+    const auto* tool = page == "tool" ? actions.find (toolId) : nullptr;
+    if (page == "tool" && (tool == nullptr || tool->page == nullptr))
+        page = "tools";
+
+    juce::Component* shown = nullptr;
+    auto show = [&shown] (juce::Component& c, bool visible)
+    {
+        if (visible && ! c.isVisible())
+            shown = &c;
+        c.setVisible (visible);
+    };
+    show (home, page == "home");
+    show (libraryPanel, page == "library");
+    show (studioView, page == "studio");
+    show (toolsView, page == "tools");
+    for (auto& a : actions.all())
+        if (a.page != nullptr)
+            show (*a.page, page == "tool" && a.id == toolId);
+    actionsPanel.setVisible (page == "studio");
+    backButton.setVisible (page == "tool");
+    jobList.setVisible (page == "queue" || (page == "tool" && tool != nullptr && tool->pageHeight > 0));
+    rail.setSelected (page == "tool" ? juce::String ("tools") : page);
+
+    if (remember)
+        if (auto* o = getSettings().getDynamicObject())
+            o->setProperty ("page", page == "tool" ? "tool:" + toolId : page);
+
+    resized();
+    repaint();
+    if (shown != nullptr && isShowing())
+        fadeIn (*shown);
+    if (page == "studio")
+    {
+        triggerAsyncUpdate();
+        studioView.grabKeyboardFocus();
+    }
+    else if (isShowing())
+    {
+        grabKeyboardFocus();
+    }
 }
 
 void SonidusEditor::refreshOutputs()
 {
     outputChoices = listStandaloneOutputs();
     auto current = currentStandaloneOutput();
-    outputSelector.clear (juce::dontSendNotification);
-    for (int i = 0; i < (int) outputChoices.size(); ++i)
-    {
-        outputSelector.addItem (outputChoices[(size_t) i].name + (outputChoices[(size_t) i].type == "Windows Audio" ? juce::String()
-                                                              : "  [" + outputChoices[(size_t) i].type + "]"), i + 1);
-        if (outputChoices[(size_t) i].type == current.type && outputChoices[(size_t) i].name == current.name)
-            outputSelector.setSelectedItemIndex (i, juce::dontSendNotification);
-    }
-    outputSelector.setTextWhenNothingSelected ("Nenhuma saída"_u);
     studioView.setOutputInfo (current.name.isNotEmpty() ? current.name : juce::String ("nenhuma"));
+}
+
+//==============================================================================
+ActionContext SonidusEditor::currentContext() const
+{
+    ActionContext ctx;
+    ctx.song = history->find (studioView.getOpenId());
+    if (ctx.song != nullptr)
+        ctx.derived = history->childrenOf (ctx.song->id);
+    ctx.laneIndex = studioView.getSelectedTrack();
+    ctx.lane = studioView.getTrack (ctx.laneIndex);
+    if (ctx.lane == nullptr)
+        ctx.laneIndex = -1;
+    return ctx;
+}
+
+juce::StringArray SonidusEditor::dismissedForOpenSong() const
+{
+    juce::StringArray ids;
+    auto prefix = studioView.getOpenId() + "/";
+    for (auto& d : dismissedSuggestions)
+        if (d.startsWith (prefix))
+            ids.add (d.fromFirstOccurrenceOf ("/", false, false));
+    return ids;
+}
+
+void SonidusEditor::runAction (const juce::String& id, bool asSuggestion)
+{
+    auto* a = actions.find (id);
+    if (a == nullptr)
+        return;
+    if (a->comingSoon)
+    {
+        notify ("\"" + a->label + "\" chega em breve"_u);
+        return;
+    }
+    auto ctx = currentContext();
+    if (asSuggestion)
+    {
+        ctx.lane = nullptr;
+        ctx.laneIndex = -1;
+    }
+    if (a->run && ctx.song != nullptr)
+    {
+        a->run (ctx);
+        if (asSuggestion)
+            dismissedSuggestions.add (studioView.getOpenId() + "/" + id); // done: don't offer it again
+        triggerAsyncUpdate();
+        return;
+    }
+    if (a->page != nullptr)
+        openPage (id, ctx.lane != nullptr ? ctx.lane->file : juce::File());
+}
+
+void SonidusEditor::handleAsyncUpdate()
+{
+    auto ctx = currentContext();
+    auto suggestion = actions.suggestionFor (ctx, dismissedForOpenSong());
+    actionsPanel.update (actions, ctx, suggestion);
+}
+
+void SonidusEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    // A job finished (new lanes / new suggestions) or something was deleted.
+    triggerAsyncUpdate();
     repaint();
 }
 
-void SonidusEditor::makeScoreOfEntry (const juce::String& entryId)
+void SonidusEditor::showLaneMenu (int track, juce::Component* anchor)
 {
-    auto* entry = history->find (entryId);
-    if (entry == nullptr)
+    studioView.selectTrack (track);
+    auto ctx = currentContext();
+    if (ctx.lane == nullptr)
         return;
-    // The entry's own MIDI files plus those of its transcriptions (a song): one score, a staff per part.
-    juce::Array<juce::File> midis;
-    auto collect = [&midis] (const HistoryEntry& e)
+    juce::PopupMenu menu;
+    menu.addSectionHeader (ctx.lane->name);
+    auto list = actions.forLane (ctx);
+    for (int i = 0; i < (int) list.size(); ++i)
     {
-        for (auto& o : e.outputs)
-            if (o.kind == "midi" && o.file.existsAsFile())
-                midis.addIfNotAlreadyThere (o.file);
+        auto* a = list[(size_t) i];
+        juce::PopupMenu::Item item (a->contextLabel.isNotEmpty() ? a->contextLabel : a->label);
+        item.itemID = i + 1;
+        item.isEnabled = ! a->comingSoon;
+        item.shortcutKeyDescription = a->comingSoon ? juce::String ("em breve") : ActionsPanel::shortcutText (a->key);
+        menu.addItem (item);
+    }
+    std::vector<juce::String> ids;
+    for (auto* a : list)
+        ids.push_back (a->id);
+    juce::Component::SafePointer<SonidusEditor> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [safe, ids] (int r)
+    {
+        if (safe != nullptr && juce::isPositiveAndBelow (r - 1, (int) ids.size()))
+            safe->runAction (ids[(size_t) r - 1]);
+    });
+}
+
+void SonidusEditor::showSongMenu (const juce::String& entryId, juce::Component* anchor)
+{
+    auto* e = history->find (entryId);
+    if (e == nullptr)
+        return;
+    juce::PopupMenu menu;
+    menu.addItem (1, "Abrir no Estúdio"_u);
+    menu.addItem (2, "Abrir pasta", e->folder().isDirectory());
+    menu.addItem (3, "Separar de novo (outro modelo)…"_u, juce::File (e->source).existsAsFile());
+    menu.addSeparator();
+    menu.addItem (4, "Gerenciar na Biblioteca…"_u);
+    auto id = e->id;
+    auto folder = e->folder();
+    auto source = juce::File (e->source);
+    juce::Component::SafePointer<SonidusEditor> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [safe, id, folder, source] (int r)
+    {
+        if (safe == nullptr)
+            return;
+        if (r == 1) safe->openSong (id);
+        if (r == 2) folder.startAsProcess();
+        if (r == 3) safe->openPage ("separate", source);
+        if (r == 4) safe->selectPage ("library");
+    });
+}
+
+void SonidusEditor::showSettingsMenu (juce::Component* anchor)
+{
+    juce::PopupMenu menu;
+    if (sonidusProcessor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+    {
+        refreshOutputs();
+        auto current = currentStandaloneOutput();
+        menu.addSectionHeader ("Saída de áudio do Estúdio"_u);
+        for (int i = 0; i < (int) outputChoices.size(); ++i)
+        {
+            auto& c = outputChoices[(size_t) i];
+            menu.addItem (100 + i, c.name + (c.type == "Windows Audio" ? juce::String() : "  [" + c.type + "]"), true,
+                          c.type == current.type && c.name == current.name);
+        }
+        if (outputChoices.empty())
+            menu.addItem (99, "Nenhuma saída encontrada"_u, false);
+        menu.addSeparator();
+    }
+    menu.addItem (1, "Atalhos de teclado", true, false);
+    menu.addItem (2, "Buscar (Ctrl+K)", true, false);
+    menu.addSeparator();
+    menu.addItem (3, "Sonidus  ·  100% local, offline"_u, false);
+    juce::Component::SafePointer<SonidusEditor> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [safe] (int r)
+    {
+        if (safe == nullptr)
+            return;
+        if (r == 1)
+        {
+            safe->shortcutsSheet.setVisible (true);
+            safe->shortcutsSheet.toFront (true);
+            safe->shortcutsSheet.grabKeyboardFocus();
+        }
+        if (r == 2)
+            safe->openPalette();
+        auto idx = r - 100;
+        if (juce::isPositiveAndBelow (idx, (int) safe->outputChoices.size()))
+        {
+            juce::String error;
+            if (! selectStandaloneOutput (safe->outputChoices[(size_t) idx], error))
+                safe->notify ("Não consegui abrir essa saída: "_u + error, true);
+            safe->refreshOutputs();
+        }
+    });
+}
+
+void SonidusEditor::openPalette()
+{
+    std::vector<CommandPalette::Item> items;
+    auto add = [&items] (juce::String section, juce::String label, juce::String detail, juce::String icon, juce::Colour colour,
+                         juce::String shortcut, bool enabled, std::function<void()> run)
+    {
+        items.push_back ({ std::move (section), std::move (label), std::move (detail), std::move (icon), std::move (shortcut),
+                           colour, enabled, std::move (run) });
     };
-    collect (*entry);
-    for (auto* child : history->childrenOf (entry->id))
-        collect (*child);
-    if (midis.isEmpty())
-        return;
 
-    auto main = midis.getFirst();
-    juce::Array<juce::File> parts;
-    if (midis.size() > 1)
+    auto ctx = currentContext();
+    if (ctx.song != nullptr)
     {
-        // Newest file per part (a song transcribed twice has "Piano.mid" and "Piano (2).mid").
-        auto siblings = SheetPanel::songMidis (main);
-        for (auto& f : midis)
-            if (f != main && siblings.contains (f))
-                parts.add (f);
+        // Coming-soon actions are listed once, under Ferramentas.
+        for (auto* a : actions.forLane (ctx))
+            if (! a->comingSoon)
+            add ("Pista", a->contextLabel.isNotEmpty() ? a->contextLabel : a->label, ctx.lane->name, a->icon, a->colour,
+                 ActionsPanel::shortcutText (a->key), ! a->comingSoon, [this, id = a->id] { selectPage ("studio"); runAction (id); });
+        for (auto* a : actions.forSong (ctx))
+            if (! a->comingSoon)
+            add ("Música"_u, a->contextLabel.isNotEmpty() ? a->contextLabel : a->label, ctx.song->title, a->icon, a->colour,
+                 ActionsPanel::shortcutText (a->key), ! a->comingSoon, [this, id = a->id] { selectPage ("studio"); runAction (id); });
     }
-    submit ("midi2sheet", main, SheetPanel::optionsFor (sonidusProcessor.getUiSettings(), "auto", parts));
-    for (size_t i = 0; i < tools.size(); ++i) // the progress shows in the tool's results list
-        if (tools[i].panel == &sheetPanel)
-            selectTool ((int) i);
-}
+    add ("Ir para", "Início"_u, {}, "home", Colours::textDim, "Ctrl+1", true, [this] { selectPage ("home"); });
+    add ("Ir para", "Biblioteca", {}, "library", Colours::textDim, "Ctrl+2", true, [this] { selectPage ("library"); });
+    add ("Ir para", "Estúdio"_u, ctx.song != nullptr ? ctx.song->title : juce::String(), "studio", Colours::textDim, "Ctrl+3", true,
+         [this] { selectPage ("studio"); });
+    add ("Ir para", "Fila", {}, "queue", Colours::textDim, "Ctrl+4", true, [this] { selectPage ("queue"); });
+    add ("Ir para", "Ferramentas", {}, "tools", Colours::textDim, "Ctrl+5", true, [this] { selectPage ("tools"); });
+    add ("Ir para", "Escolher uma música para separar…"_u, {}, "upload", Colours::accent, "Ctrl+O", true,
+         [this] { selectPage ("home"); home.chooseFile(); });
+    for (auto* a : actions.tools())
+        add ("Ferramentas", a->label, a->comingSoon ? juce::String ("em breve") : a->description, a->icon, a->colour, {},
+             ! a->comingSoon, [this, id = a->id] { openPage (id); });
 
-void SonidusEditor::openScore (const juce::File& score)
-{
-    SheetPanel::openScore (score);
-}
-
-void SonidusEditor::openInStudio (const juce::String& entryId, const juce::File& anyOutput)
-{
-    history->reload(); // the job may have finished a moment ago
-    auto id = entryId;
-    if (history->find (id) == nullptr && anyOutput != juce::File())
-        if (auto* e = history->findByOutput (anyOutput))
-            id = e->id;
-    juce::Logger::writeToLog ("openInStudio id=" + entryId + " file=" + anyOutput.getFullPathName() + " -> " + id
-                              + " found=" + juce::String (history->find (id) != nullptr ? 1 : 0)
-                              + " entries=" + juce::String ((int) history->getEntries().size()));
-    studioView.open (id);
-    if (auto* o = sonidusProcessor.getUiSettings().getDynamicObject())
-        o->setProperty ("studioEntry", studioView.getOpenId());
-    for (size_t i = 0; i < tools.size(); ++i)
-        if (tools[i].panel == &studioView)
-            selectTool ((int) i);
-    studioView.grabKeyboardFocus();
-}
-
-void SonidusEditor::selectTool (int index)
-{
-    currentTool = index;
-    for (int i = 0; i < (int) tools.size(); ++i)
+    juce::StringArray seen;
+    for (auto* e : history->getEntries())
     {
-        toolButtons[i]->setToggleState (i == index, juce::dontSendNotification);
-        if (auto* panel = tools[(size_t) i].panel)
-            panel->setVisible (i == index);
+        if ((e->isDerived() && history->find (e->parent) != nullptr) || seen.contains (e->title))
+            continue;
+        seen.add (e->title);
+        add ("Músicas"_u, e->title, friendlyDate (e->finished), "studio", Colours::accent, {}, true,
+             [this, id = e->id] { openSong (id); });
     }
-    if (auto* o = sonidusProcessor.getUiSettings().getDynamicObject())
+    add ("Ajuda", "Atalhos de teclado", {}, "keyboard", Colours::textDim, "?", true, [this]
     {
-        o->setProperty ("tool", index);
-        o->setProperty ("toolName", tools[(size_t) index].name);
-    }
-    resized();
+        shortcutsSheet.setVisible (true);
+        shortcutsSheet.toFront (true);
+        shortcutsSheet.grabKeyboardFocus();
+    });
+    palette.open (std::move (items));
 }
 
+//==============================================================================
+bool SonidusEditor::keyPressed (const juce::KeyPress& k)
+{
+    auto mods = k.getModifiers();
+    auto code = k.getKeyCode();
+    if (mods.isCommandDown() && ! mods.isShiftDown())
+    {
+        if (code == 'K') { openPalette(); return true; }
+        if (code == 'O') { selectPage ("home"); home.chooseFile(); return true; }
+        static const char* pages[] = { "home", "library", "studio", "queue", "tools" };
+        if (code >= '1' && code <= '5')
+        {
+            selectPage (pages[code - '1']);
+            return true;
+        }
+        return false;
+    }
+    if (k.getTextCharacter() == '?' || code == juce::KeyPress::F1Key)
+    {
+        shortcutsSheet.setVisible (true);
+        shortcutsSheet.toFront (true);
+        shortcutsSheet.grabKeyboardFocus();
+        return true;
+    }
+    if (code == juce::KeyPress::escapeKey && page == "tool")
+    {
+        goBack();
+        return true;
+    }
+    if (page == "studio" && ! mods.isCommandDown() && ! mods.isAltDown())
+    {
+        if (code == 'A' && ! mods.isShiftDown())
+        {
+            actionsPanel.setCollapsed (! inspectorCollapsed());
+            actionsPanel.onCollapsedChanged (actionsPanel.isCollapsed());
+            return true;
+        }
+        auto ctx = currentContext();
+        auto matches = [&k] (const Action* a)
+        {
+            return a->key.isValid() && ! a->comingSoon
+                   && juce::CharacterFunctions::toUpperCase (a->key.getTextCharacter() != 0 ? a->key.getTextCharacter() : (juce::juce_wchar) a->key.getKeyCode())
+                          == juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) k.getKeyCode())
+                   && a->key.getModifiers().isShiftDown() == k.getModifiers().isShiftDown();
+        };
+        for (auto* a : actions.forLane (ctx))
+            if (matches (a))
+            {
+                runAction (a->id);
+                return true;
+            }
+        for (auto* a : actions.forSong (ctx))
+            if (matches (a))
+            {
+                runAction (a->id);
+                return true;
+            }
+    }
+    return false;
+}
+
+bool SonidusEditor::inspectorCollapsed() const
+{
+    return inspectorPreference == 1 || (inspectorPreference == -1 && getWidth() < autoCollapseWidth);
+}
+
+//==============================================================================
 void SonidusEditor::timerCallback()
 {
-    auto& engine = sonidusProcessor.getSession().getEngine();
-    auto info = engine.getInfo();
-    juce::String text, detail;
-    juce::Colour colour;
-
-    switch (engine.getStatus())
+    if (toastUntil != 0 && juce::Time::getMillisecondCounter() > toastUntil)
     {
-        case EngineManager::Status::online:
-            text = "IA local  ·  "_u + (info.device == "cuda" ? info.deviceName : juce::String ("CPU"));
-            detail = "Engine " + info.version + " em 127.0.0.1:" + juce::String (engine.getClient().getPort());
-            colour = Colours::ok;
-            break;
-        case EngineManager::Status::starting:
-            text = "Iniciando engine de IA…"_u;
-            detail = "Carregando PyTorch/CUDA (alguns segundos)";
-            colour = Colours::warn;
-            break;
-        case EngineManager::Status::failed:
-            text = "Engine com erro (clique para tentar de novo)";
-            detail = engine.getLastError();
-            colour = Colours::error;
-            break;
-        case EngineManager::Status::idle:
-        default:
-            text = "Engine em espera";
-            detail = "Inicia sozinha ao processar";
-            colour = Colours::textDim;
-            break;
+        toastUntil = 0;
+        repaint();
     }
-
-    if (text != statusText || detail != statusDetail || colour != statusColour)
-    {
-        statusText = text;
-        statusDetail = detail;
-        statusColour = colour;
-        repaint (0, 0, getWidth(), headerHeight);
-    }
-}
-
-void SonidusEditor::mouseUp (const juce::MouseEvent& e)
-{
-    if (statusArea.contains (e.getPosition()))
-        sonidusProcessor.getSession().getEngine().ensureRunning();
 }
 
 void SonidusEditor::paint (juce::Graphics& g)
 {
     g.fillAll (Colours::background);
+    auto main = getLocalBounds().withTrimmedLeft (NavRail::width).withTrimmedBottom (QueueDock::height);
 
-    auto bounds = getLocalBounds();
-    auto header = bounds.removeFromTop (headerHeight);
-    g.setColour (Colours::sidebar);
-    g.fillRect (header);
-    g.setColour (Colours::outline);
-    g.fillRect (header.removeFromBottom (1));
-
-    // Wordmark.
-    auto logo = header.reduced (20, 0).removeFromLeft (300);
-    g.setColour (Colours::accent);
-    g.fillEllipse (logo.removeFromLeft (16).withSizeKeepingCentre (12, 12).toFloat());
-    logo.removeFromLeft (10);
-    g.setColour (Colours::text);
-    g.setFont (juce::FontOptions (21.0f).withStyle ("Bold"));
-    g.drawText ("SONIDUS", logo.removeFromLeft (110), juce::Justification::centredLeft);
-    g.setColour (Colours::textDim);
-    g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("canivete suíço para VS"_u, logo, juce::Justification::centredLeft);
-
-    // Engine status pill.
-    g.setFont (juce::FontOptions (13.0f));
-    juce::GlyphArrangement ga;
-    ga.addLineOfText (juce::FontOptions (13.0f), statusText, 0, 0);
-    auto textW = (int) std::ceil (ga.getBoundingBox (0, -1, true).getWidth());
-    statusArea = juce::Rectangle<int> (getWidth() - 20 - (textW + 40), (headerHeight - 30) / 2, textW + 40, 30);
-    g.setColour (Colours::panelHi);
-    g.fillRoundedRectangle (statusArea.toFloat(), 15.0f);
-    g.setColour (statusColour);
-    g.fillEllipse (statusArea.toFloat().removeFromLeft (30).withSizeKeepingCentre (9, 9));
-    g.setColour (Colours::text);
-    g.drawText (statusText, statusArea.withTrimmedLeft (28).withTrimmedRight (12), juce::Justification::centredLeft);
-
-    // Sidebar.
-    auto side = bounds.removeFromLeft (sidebarWidth);
-    g.setColour (Colours::sidebar);
-    g.fillRect (side);
-    g.setColour (Colours::outline);
-    g.fillRect (side.removeFromRight (1));
-    g.setColour (Colours::textDim);
-    g.setFont (juce::FontOptions (11.5f).withStyle ("Bold"));
-    g.drawText ("FERRAMENTAS", side.reduced (18, 0).removeFromTop (44), juce::Justification::bottomLeft);
-    g.drawText ("EM BREVE", juce::Rectangle<int> (18, toolButtons[firstComingSoon]->getY() - 28, sidebarWidth - 36, 22),
-                juce::Justification::bottomLeft);
-
-    if (outputSelector.isVisible())
+    if (page == "queue")
     {
+        auto r = main.reduced (pagePadding, 0);
+        g.setColour (Colours::text);
+        g.setFont (Type::headline());
+        g.drawText ("Fila e resultados", r.removeFromTop (Space::xl + 40).withTrimmedTop (Space::xl), juce::Justification::centredLeft);
         g.setColour (Colours::textDim);
-        g.setFont (juce::FontOptions (11.5f).withStyle ("Bold"));
-        g.drawText ("SAÍDA DE ÁUDIO"_u, outputSelector.getBounds().translated (0, -24).withHeight (20).withTrimmedLeft (6),
-                    juce::Justification::bottomLeft);
+        g.setFont (Type::body());
+        g.drawText ("O que está processando e tudo o que ficou pronto nesta sessão. Arraste os arquivos direto para o Live."_u,
+                    r.removeFromTop (24), juce::Justification::centredLeft, true);
     }
+    if (page == "studio" && studioView.getOpenId().isEmpty())
+    {
+        auto area = main.withTrimmedRight (actionsPanel.getWidth());
+        Paint::emptyState (g, area.withTrimmedBottom (60), "studio", "Nenhuma música aberta"_u,
+                           "Abra uma música no Início ou na Biblioteca para ver as pistas, ouvir os stems juntos ou separados e "
+                           "aplicar as ferramentas a ela."_u);
+    }
+}
 
-    auto foot = getLocalBounds().removeFromBottom (36).removeFromLeft (sidebarWidth).reduced (18, 0);
-    g.setFont (juce::FontOptions (11.5f));
-    g.drawText ("100% local  ·  offline"_u, foot, juce::Justification::centredLeft);
+void SonidusEditor::paintOverChildren (juce::Graphics& g)
+{
+    if (toastUntil == 0 || toast.isEmpty())
+        return;
+    auto main = getLocalBounds().withTrimmedLeft (NavRail::width).withTrimmedBottom (QueueDock::height);
+    auto w = juce::jmin (main.getWidth() - 40, Paint::textWidth (toast, Type::body()) + 44);
+    auto r = juce::Rectangle<int> (main.getCentreX() - w / 2, main.getBottom() - 56, w, 38);
+    juce::DropShadow (juce::Colours::black.withAlpha (0.5f), 16, { 0, 4 }).drawForRectangle (g, r);
+    g.setColour (toastIsError ? Colours::error.darker (0.6f) : Colours::panelHi);
+    g.fillRoundedRectangle (r.toFloat(), Radius::lg);
+    g.setColour (toastIsError ? Colours::error : Colours::accent.withAlpha (0.7f));
+    g.drawRoundedRectangle (r.toFloat().reduced (0.5f), Radius::lg, 1.0f);
+    g.setColour (Colours::text);
+    g.setFont (Type::body());
+    g.drawText (toast, r.reduced (16, 0), juce::Justification::centred, true);
 }
 
 void SonidusEditor::resized()
 {
     auto bounds = getLocalBounds();
-    bounds.removeFromTop (headerHeight);
+    palette.setBounds (bounds);
+    shortcutsSheet.setBounds (bounds);
+    rail.setBounds (bounds.removeFromLeft (NavRail::width));
+    dock.setBounds (bounds.removeFromBottom (QueueDock::height));
+    auto main = bounds;
 
-    auto side = bounds.removeFromLeft (sidebarWidth).reduced (12, 0);
-    outputSelector.setBounds (side.getX(), side.getBottom() - 36 - 32, side.getWidth(), 30);
-    side.removeFromTop (52);
-    for (int i = 0; i < toolButtons.size(); ++i)
+    if (page == "home")
+        home.setBounds (main);
+    else if (page == "tools")
+        toolsView.setBounds (main);
+    else if (page == "library")
+        libraryPanel.setBounds (main.reduced (pagePadding, 0).withTrimmedTop (Space::xl).withTrimmedBottom (Space::lg));
+    else if (page == "queue")
+        jobList.setBounds (main.reduced (pagePadding, 0).withTrimmedTop (Space::xl + 40 + 24 + Space::md).withTrimmedBottom (Space::lg));
+    else if (page == "studio")
     {
-        if (i == firstComingSoon)
-            side.removeFromTop (40);
-        toolButtons[i]->setBounds (side.removeFromTop (38));
-        side.removeFromTop (4);
+        auto collapsed = inspectorCollapsed();
+        if (actionsPanel.isCollapsed() != collapsed)
+            actionsPanel.setCollapsed (collapsed);
+        actionsPanel.setBounds (main.removeFromRight (collapsed ? ActionsPanel::collapsedWidth : ActionsPanel::expandedWidth));
+        studioView.setBounds (main.reduced (Space::md, Space::sm));
+        studioView.setVisible (studioView.getOpenId().isNotEmpty());
+        studioEmptyButton.setBounds (main.withTrimmedBottom (60).withSizeKeepingCentre (220, 38).translated (0, 130));
     }
-
-    auto main = bounds.reduced (28, 22);
-    auto& tool = tools[(size_t) currentTool];
-    if (tool.fullPage)
+    else if (page == "tool")
     {
-        jobList.setVisible (false);
-        if (tool.panel == &studioView)
-            studioView.setBounds (bounds.reduced (16, 10)); // lanes want every pixel
-        else
-            tool.panel->setBounds (main);
-        return;
+        if (auto* a = actions.find (toolId); a != nullptr && a->page != nullptr)
+        {
+            auto r = main.reduced (pagePadding, 0);
+            backButton.setBounds (r.removeFromTop (48).removeFromLeft (96).withSizeKeepingCentre (96, 30).withX (r.getX() - 10));
+            if (a->pageHeight > 0)
+            {
+                a->page->setBounds (r.removeFromTop (juce::jmin (a->pageHeight, r.getHeight() - 140)));
+                r.removeFromTop (Space::md);
+                jobList.setBounds (r.withTrimmedBottom (Space::lg));
+            }
+            else
+            {
+                a->page->setBounds (r.withTrimmedBottom (Space::lg));
+            }
+        }
     }
-
-    // Each tool gets exactly the height its controls need; the results list takes the rest.
-    jobList.setVisible (true);
-    auto panelHeight = tool.panel == &drumsPanel ? DrumsPanel::preferredHeight
-                     : tool.panel == &notesPanel ? NotesPanel::preferredHeight
-                     : tool.panel == &sheetPanel ? SheetPanel::preferredHeight
-                                                 : SeparatePanel::preferredHeight;
-    auto panelArea = main.removeFromTop (panelHeight);
-    separatePanel.setBounds (panelArea);
-    drumsPanel.setBounds (panelArea);
-    notesPanel.setBounds (panelArea);
-    sheetPanel.setBounds (panelArea);
-    main.removeFromTop (12);
-    jobList.setBounds (main);
+    studioEmptyButton.setVisible (page == "studio" && studioView.getOpenId().isEmpty());
 }
