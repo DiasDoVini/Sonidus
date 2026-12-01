@@ -35,7 +35,7 @@ def _parse_value(v: str):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi", "midi2sheet", "analyze", "chords", "click", "vsexport", "enhance", "fx"])
+    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi", "midi2sheet", "analyze", "chords", "click", "vsexport", "enhance", "fx", "transpose"])
     parser.add_argument("input")
     parser.add_argument("--out")
     parser.add_argument("--preset", default=None)

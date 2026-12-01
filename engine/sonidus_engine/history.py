@@ -64,7 +64,7 @@ def add_job(job) -> dict[str, Any] | None:
         rewritten = {_norm(o["path"]) for o in job.outputs}
         entries = [e for e in entries
                    if not e.get("outputs") or not all(_norm(o["path"]) in rewritten for o in e["outputs"])]
-        parent = _parent_of(entries, job.input)
+        parent = None if job.options.get("as_song") else _parent_of(entries, job.input)
         # Derived from a derived track (e.g. FX on a denoised vocal): attach to the song itself, since the
         # Studio shows one song with all of its derived tracks.
         seen = set()
@@ -74,7 +74,7 @@ def add_job(job) -> dict[str, Any] | None:
         entry = {
             "id": job.id,
             "type": job.type,
-            "title": parent["title"] if parent else Path(job.input).stem,
+            "title": parent["title"] if parent else (job.options.get("title") or Path(job.input).stem),
             "source": job.input,
             "parent": parent["id"] if parent else None,
             "created": job.created,

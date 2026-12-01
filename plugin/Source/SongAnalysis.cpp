@@ -137,8 +137,7 @@ SongAnalysis SongAnalysis::loadFor (const HistoryStore& history, const HistoryEn
     for (auto* c : history.childrenOf (entry.id))
         if (isAnalysisType (c->type))
             candidates.push_back (c);
-    if (isAnalysisType (entry.type))
-        candidates.push_back (&entry);
+    candidates.push_back (&entry); // an analysis job, or a song that carries its own (a transposed copy)
 
     SongAnalysis result;
     for (auto* c : candidates)

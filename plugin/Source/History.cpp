@@ -27,6 +27,11 @@ juce::String HistoryEntry::typeLabel() const
         return "Tratamento de áudio"_u;
     if (type == "fx")
         return "Efeitos"_u;
+    if (type == "transpose")
+    {
+        const int n = (int) options.getProperty ("semitones", 0);
+        return "Transposta ("_u + (n > 0 ? "+" : "") + juce::String (n) + ")";
+    }
     return type;
 }
 

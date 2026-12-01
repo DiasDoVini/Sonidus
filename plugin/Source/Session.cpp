@@ -25,6 +25,13 @@ static juce::String titleFor (const juce::String& type, const juce::File& input,
         tool = "Tratamento de áudio"_u;
     else if (type == "fx")
         tool = "Efeitos: "_u + options.getProperty ("preset", "").toString().upToFirstOccurrenceOf (" *", false, false);
+    else if (type == "transpose")
+    {
+        const int n = (int) options.getProperty ("semitones", 0);
+        tool = "Transpor ("_u + (n > 0 ? "+" : "") + juce::String (n) + ")";
+        if (options.hasProperty ("base"))
+            return options.getProperty ("base", "").toString() + "  ·  "_u + tool;
+    }
     auto song = options.getProperty ("title", "").toString();
     if (song.isNotEmpty())
         return song + "  ·  "_u + tool;

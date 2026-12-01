@@ -67,6 +67,7 @@ target_sources(Sonidus PRIVATE
     Source/ui/NotesPanel.cpp
     Source/ui/LaneFxEditor.cpp
     Source/ui/EnhancePanel.cpp
+    Source/ui/TransposePanel.cpp
     Source/ui/AudioFxActions.cpp
     Source/ui/Icons.cpp
     Source/ui/Widgets.cpp

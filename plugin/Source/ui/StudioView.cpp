@@ -58,7 +58,9 @@ namespace
         auto label = outputName.upToFirstOccurrenceOf (" MIDI", false, true).trim();
         if (midiKindOf (outputName) == "drums")
             return "MIDI Bateria";
-        return noteinstruments::laneName (label);
+        // A transposed copy keeps its tag ("Bass MIDI [Tom D]" -> "MIDI Baixo [Tom D]").
+        auto tag = outputName.fromFirstOccurrenceOf (" [", true, false);
+        return noteinstruments::laneName (label) + tag;
     }
 
     /** "→ MIDI" on an audio lane: which transcription fits this stem, if any. */

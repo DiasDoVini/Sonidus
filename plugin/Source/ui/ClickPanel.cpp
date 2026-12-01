@@ -16,7 +16,8 @@ std::vector<HistoryPicker::Item> librarySongs (const HistoryStore& h)
     std::vector<HistoryPicker::Item> items;
     for (auto* e : h.getEntries())
     {
-        if (e->type != "separate")
+        // Separations, and songs made from them (a transposed copy is a song of its own).
+        if (e->isDerived() || (e->type != "separate" && e->type != "transpose"))
             continue;
         auto f = preferredStem (*e);
         if (f.existsAsFile())

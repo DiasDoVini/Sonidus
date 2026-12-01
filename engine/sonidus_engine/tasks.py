@@ -33,9 +33,10 @@ def registry() -> dict[str, TaskFn]:
     from .notes import notes_to_midi
     from .separation import separate
     from .sheet import midi_to_sheet
+    from .transpose import transpose
     from .vsexport import vs_export
 
     return {"separate": separate, "drums2midi": drums_to_midi, "notes2midi": notes_to_midi,
             "midi2sheet": midi_to_sheet, "analyze": analyze_task, "chords": chords_task,
             "click": click_and_guides, "vsexport": vs_export,
-            "enhance": enhance, "fx": apply_fx}
+            "enhance": enhance, "fx": apply_fx, "transpose": transpose}
