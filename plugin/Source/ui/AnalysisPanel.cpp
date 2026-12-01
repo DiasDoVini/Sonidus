@@ -13,9 +13,17 @@ juce::var AnalysisPanel::optionsFor (const juce::var& s, const HistoryEntry& e)
     return SongAnalysis::optionsForEntry (e, jobTypeFor (s) == "chords", (bool) s.getProperty ("analysisSimplify", false));
 }
 
-AnalysisPanel::AnalysisPanel (juce::var& s, HistoryStore& h, Session& sess)
-    : settings (s), history (h), session (sess),
-      picker (h, "Do histórico"_u, [] (const HistoryStore& store)
+void AnalysisPanel::analyzeEntry (ActionHost& host, const HistoryEntry& e)
+{
+    auto& s = host.getSettings();
+    host.submit (jobTypeFor (s), SongAnalysis::inputForEntry (e), optionsFor (s, e));
+    if (host.getStudio().getOpenId() == e.id)
+        host.getStudio().setAnalysisPending (true);
+}
+
+AnalysisPanel::AnalysisPanel (ActionHost& h)
+    : host (h), settings (h.getSettings()), history (h.getHistory()), session (h.getSession()),
+      picker (h.getHistory(), "Do histórico"_u, [] (const HistoryStore& store)
       {
           // Songs already separated: their stems help (the Bass stem gives the chord roots).
           std::vector<HistoryPicker::Item> items;
@@ -60,7 +68,7 @@ AnalysisPanel::AnalysisPanel (juce::var& s, HistoryStore& h, Session& sess)
     process.onClick = [this]
     {
         auto f = drop.getFile();
-        if (! onProcess || ! DropZone::isAudioFile (f))
+        if (! DropZone::isAudioFile (f))
             return;
         juce::var opts;
         if (auto* e = history.find (pickedEntryId))
@@ -72,7 +80,7 @@ AnalysisPanel::AnalysisPanel (juce::var& s, HistoryStore& h, Session& sess)
                 o->setProperty ("simplify", (bool) settings.getProperty ("analysisSimplify", false));
             opts = juce::var (o);
         }
-        onProcess (jobTypeFor (settings), f, opts);
+        host.submit (jobTypeFor (settings), f, opts);
         updateStatus();
     };
     addAndMakeVisible (process);
@@ -85,8 +93,8 @@ AnalysisPanel::AnalysisPanel (juce::var& s, HistoryStore& h, Session& sess)
     openStudio.onClick = [this]
     {
         auto id = result.chordsId.isNotEmpty() ? result.chordsId : result.entryId;
-        if (onOpenStudio && id.isNotEmpty())
-            onOpenStudio (id);
+        if (id.isNotEmpty())
+            host.openSong (id);
     };
     openChart.onClick = [this] { if (result.chartFile.existsAsFile()) result.chartFile.startAsProcess(); };
     revealButton.onClick = [this]
@@ -117,6 +125,7 @@ AnalysisPanel::AnalysisPanel (juce::var& s, HistoryStore& h, Session& sess)
 
     history.addChangeListener (this);
     reloadResult();
+    autoAnalyzeSeparations(); // seeds: what is already finished is not analysed again
     updateStatus();
     startTimerHz (2);
 }
@@ -130,6 +139,43 @@ void AnalysisPanel::save (const juce::Identifier& key, const juce::var& value)
 {
     if (auto* o = settings.getDynamicObject())
         o->setProperty (key, value);
+}
+
+void AnalysisPanel::setFile (const juce::File& f)
+{
+    if (! DropZone::isAudioFile (f))
+        return;
+    drop.setFile (f);
+    setInput (f, {});
+}
+
+void AnalysisPanel::autoAnalyzeSeparations()
+{
+    auto jobs = session.snapshot();
+    if (! separationsSeeded)
+    {
+        for (auto& j : jobs)
+            if (j.type == "separate" && ! j.isActive())
+                separationsSeen.insert (j.localId);
+        separationsSeeded = true;
+        return;
+    }
+    for (auto& j : jobs)
+    {
+        if (j.type != "separate" || j.isActive() || separationsSeen.count (j.localId) > 0)
+            continue;
+        if (j.status != "done" || j.outputs.empty() || ! autoAnalyzeEnabled (settings))
+        {
+            separationsSeen.insert (j.localId);
+            continue;
+        }
+        history.reload();
+        auto* e = history.find (j.engineId);
+        if (e == nullptr)
+            continue; // the engine hasn't written the library yet: next tick
+        separationsSeen.insert (j.localId);
+        analyzeEntry (host, *e);
+    }
 }
 
 void AnalysisPanel::setInput (const juce::File& f, const juce::String& entryId)
@@ -244,6 +290,7 @@ juce::String AnalysisPanel::formatChart (const SongAnalysis& a, int columns)
 
 void AnalysisPanel::timerCallback()
 {
+    autoAnalyzeSeparations();
     updateStatus();
 }
 

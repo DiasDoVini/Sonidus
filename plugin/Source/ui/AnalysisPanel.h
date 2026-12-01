@@ -1,9 +1,9 @@
 #pragma once
 
+#include "Actions.h"
 #include "DropZone.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
-#include "../Session.h"
 #include "../SongAnalysis.h"
 
 namespace sonidus
@@ -14,12 +14,13 @@ namespace sonidus
 class AnalysisPanel : public juce::Component, private juce::Timer, private juce::ChangeListener
 {
 public:
-    AnalysisPanel (juce::var& settings, HistoryStore& history, Session& session);
+    explicit AnalysisPanel (ActionHost&);
     ~AnalysisPanel() override;
 
-    /** (job type, input, options) */
-    std::function<void (const juce::String&, const juce::File&, const juce::var&)> onProcess;
-    std::function<void (const juce::String& entryId)> onOpenStudio;
+    /** Preselects a song (a mix or one of a separation's stems), e.g. when opened from the Estúdio. */
+    void setFile (const juce::File&);
+    /** Starts the analysis of a library entry (a separation) with the settings last used here. */
+    static void analyzeEntry (ActionHost&, const HistoryEntry&);
 
     /** Whether every finished separation should be analysed right away (setting shown in this panel). */
     static bool autoAnalyzeEnabled (const juce::var& settings) { return (bool) settings.getProperty ("analysisAuto", true); }
@@ -38,9 +39,13 @@ private:
     void reloadResult();
     void updateStatus();
     void updateChart();
+    /** "Analisar automaticamente cada música separada": a separation that finishes while the window is open
+        gets its BPM, key and chords right away (separations finished before are left alone). */
+    void autoAnalyzeSeparations();
     /** Bar-by-bar chord chart ("| D7M . . . | Am7 . . . |") as wide as `columns` characters allow. */
     static juce::String formatChart (const SongAnalysis&, int columns);
 
+    ActionHost& host;
     juce::var& settings;
     HistoryStore& history;
     Session& session;
@@ -54,6 +59,8 @@ private:
         revealButton { "Mostrar arquivos" };
     juce::TextEditor chart;
 
+    std::set<juce::String> separationsSeen;
+    bool separationsSeeded = false;
     juce::String pickedEntryId; // input chosen from the library: its stems go along
     SongAnalysis result;
     juce::String status;

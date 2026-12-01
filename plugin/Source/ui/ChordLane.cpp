@@ -61,8 +61,8 @@ void ChordLane::paint (juce::Graphics& g)
     for (size_t i = 0; i < a.downbeats.size(); ++i)
     {
         auto x = (float) view.timeToX (a.downbeats[i]);
-        if (x < -40 || x >= (float) getWidth())
-            continue;
+        if (x < -40 || x >= (float) getWidth() || (barPx < 6.0 && a.hasChords()))
+            continue; // zoomed far out, bar lines would only hide the chord blocks
         g.setColour (Colours::outline.brighter (0.4f));
         g.drawVerticalLine ((int) x, h - 9.0f, h - 1.0f);
         if (! a.hasChords() && i % (size_t) labelEvery == 0)
@@ -82,18 +82,24 @@ void ChordLane::paint (juce::Graphics& g)
         auto x0 = (float) view.timeToX (c.start), x1 = (float) view.timeToX (c.end);
         if (x1 < 0 || x0 > (float) getWidth())
             continue;
-        auto box = juce::Rectangle<float> (x0 + 1.0f, 3.0f, juce::jmax (1.0f, x1 - x0 - 2.0f), h - 8.0f);
+        const float gap = x1 - x0 >= 6.0f ? 1.0f : 0.0f;
+        auto box = juce::Rectangle<float> (x0 + gap, 3.0f, juce::jmax (1.0f, x1 - x0 - 2.0f * gap), h - 8.0f);
         const bool now = i == current;
         // Alternating shades: chord changes stay visible when zoomed out too far to read the names.
         g.setColour (now ? Colours::accent : (i % 2 == 0 ? Colours::panelHi : Colours::panelHi.brighter (0.18f)));
-        g.fillRoundedRectangle (box, 4.0f);
-        if (box.getWidth() >= 14.0f)
+        g.fillRoundedRectangle (box, juce::jmin (4.0f, box.getWidth() * 0.5f));
+        // Keep the name visible while the chord's start is scrolled off to the left. A name that doesn't fit
+        // loses its bass ("Em/G" -> "Em"), then is left out: an ellipsis says nothing about a chord.
+        auto textBox = box.withLeft (juce::jmax (box.getX(), 0.0f)).reduced (juce::jmin (5.0f, box.getWidth() * 0.15f), 0.0f);
+        const juce::Font font (juce::FontOptions (12.5f).withStyle ("Bold"));
+        auto name = c.label;
+        if (juce::GlyphArrangement::getStringWidth (font, name) > textBox.getWidth())
+            name = name.upToFirstOccurrenceOf ("/", false, false);
+        if (juce::GlyphArrangement::getStringWidth (font, name) <= textBox.getWidth())
         {
             g.setColour (now ? juce::Colours::white : Colours::text);
-            g.setFont (juce::FontOptions (12.5f).withStyle ("Bold"));
-            // Keep the name visible while the chord's start is scrolled off to the left.
-            auto textBox = box.withLeft (juce::jmax (box.getX(), 0.0f)).reduced (5.0f, 0.0f);
-            g.drawText (c.label, textBox, juce::Justification::centredLeft, true);
+            g.setFont (font);
+            g.drawText (name, textBox, juce::Justification::centredLeft, false);
         }
     }
 }

@@ -207,6 +207,17 @@ public:
         gain.setTooltip ("Volume (duplo clique volta a 100%)");
         gain.onValueChange = [this] { view.setTrackGain (index, (float) gain.getValue()); };
 
+        moreButton.getProperties().set ("icon", "more");
+        moreButton.getProperties().set ("variant", "subtle");
+        moreButton.setTooltip ("Ações desta pista"_u);
+        moreButton.onClick = [this]
+        {
+            view.selectTrack (index);
+            if (view.onLaneMenu)
+                view.onLaneMenu (index, &moreButton);
+        };
+        addAndMakeVisible (moreButton);
+
         liveButton.setColour (juce::TextButton::buttonColourId, Colours::accentDim);
         liveButton.setTooltip ("Cria uma faixa no Ableton com este arquivo, no compasso 1"_u);
         liveButton.onClick = [this] { view.sendToLive (index); };
@@ -255,18 +266,24 @@ public:
         auto bounds = getLocalBounds();
         auto header = bounds.removeFromLeft (headerWidth);
 
-        g.setColour (Colours::panel);
+        const bool selected = view.selectedTrack == index;
+        g.setColour (selected ? Colours::selection : Colours::panel);
         g.fillRect (header);
+        if (selected)
+        {
+            g.setColour (Colours::accent.withAlpha (0.6f));
+            g.drawRect (header.reduced (1, 1), 1);
+        }
         g.setColour (t.colour);
-        g.fillRect (header.removeFromLeft (4).reduced (0, 1));
+        g.fillRoundedRectangle (header.removeFromLeft (4).reduced (0, 5).toFloat(), 1.5f);
         g.setColour (t.mute ? Colours::textDim : Colours::text);
         g.setFont (juce::FontOptions (14.0f).withStyle ("Bold"));
-        g.drawText (t.name, 30, 6, headerWidth - 120, 20, juce::Justification::centredLeft, true);
+        g.drawText (t.name, 30, 6, headerWidth - 130, 20, juce::Justification::centredLeft, true);
         if (t.derived)
         {
             g.setColour (Colours::textDim);
             g.setFont (juce::FontOptions (11.0f));
-            g.drawText ("derivado", headerWidth - 92, 6, 60, 20, juce::Justification::centredLeft);
+            g.drawText ("derivado", headerWidth - 100, 6, 60, 20, juce::Justification::centredLeft);
         }
 
         // Lane.
@@ -339,6 +356,8 @@ public:
     {
         if (t.pitches.empty())
             return;
+        juce::Graphics::ScopedSaveState clip (g);
+        g.reduceClipRegion (lane); // a note held from before the scroll position would spill into the header
         int hi = t.pitches.front() + 1, lo = t.pitches.back() - 1;
         if (hi - lo < 12)
         {
@@ -389,6 +408,7 @@ public:
         auto top = r.removeFromTop (22);
         grip.setBounds (top.removeFromLeft (18).translated (-2, 0));
         top.removeFromLeft (4);
+        moreButton.setBounds (top.removeFromRight (28).translated (2, 0));
         auto bottom = r.removeFromBottom (24);
         muteButton.setBounds (bottom.removeFromLeft (26));
         bottom.removeFromLeft (4);
@@ -408,9 +428,17 @@ public:
     {
         if (e.x > headerWidth)
             view.seek (view.xToTime (e.position.x - (float) headerWidth));
+        else
+            view.selectTrack (index);
+        if (e.mods.isPopupMenu() && view.onLaneMenu)
+            view.onLaneMenu (index, this);
     }
 
-    void mouseDrag (const juce::MouseEvent& e) override { mouseDown (e); }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (e.mouseDownPosition.x > headerWidth)
+            view.seek (view.xToTime (e.position.x - (float) headerWidth));
+    }
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
@@ -430,7 +458,7 @@ private:
     StudioView& view;
     int index;
     DragGrip grip;
-    juce::TextButton muteButton { "M" }, soloButton { "S" }, liveButton { "+ Live" }, midiButton { "→ MIDI"_u };
+    juce::TextButton muteButton { "M" }, soloButton { "S" }, liveButton { "+ Live" }, midiButton { "→ MIDI"_u }, moreButton;
     juce::Slider gain;
 };
 
@@ -480,6 +508,20 @@ StudioView::StudioView (StemPlayer& p, HistoryStore& h) : player (p), history (h
         addAndMakeVisible (b);
     for (auto* b : { &stopButton, &zoomInButton, &zoomOutButton, &fitButton })
         b->setColour (juce::TextButton::buttonColourId, Colours::panelHi);
+    playButton.getProperties().set ("icon", "play");
+    stopButton.getProperties().set ("icon", "stop");
+    zoomInButton.getProperties().set ("icon", "plus");
+    zoomOutButton.getProperties().set ("icon", "minus");
+    fitButton.getProperties().set ("icon", "fit");
+    allToLiveButton.getProperties().set ("icon", "live");
+    zoomInButton.setButtonText ({});
+    zoomOutButton.setButtonText ({});
+    stopButton.setButtonText ({});
+    fitButton.setButtonText ({});
+    stopButton.setTooltip ("Parar e voltar ao começo");
+    zoomInButton.setTooltip ("Aproximar (Ctrl + roda do mouse)");
+    zoomOutButton.setTooltip ("Afastar");
+    fitButton.setTooltip ("Mostrar a música inteira"_u);
 
     history.addChangeListener (this);
     startTimerHz (30);
@@ -497,6 +539,7 @@ void StudioView::close()
     rows.clear();
     tracks.clear();
     openId.clear();
+    selectedTrack = -1;
     analysis = {};
     chordLane->setPending (false);
     length = 0.0;
@@ -535,6 +578,7 @@ void StudioView::open (const juce::String& requestedId)
     }
 
     const bool reopening = entry->id == openId;
+    const auto keepSelection = selectedTrack;
     const auto keepPosition = player.getPosition();
     const bool wasPlaying = player.isPlaying();
     close();
@@ -623,6 +667,7 @@ void StudioView::open (const juce::String& requestedId)
 
     if (reopening)
     {
+        selectedTrack = keepSelection < (int) tracks.size() ? keepSelection : -1;
         player.setPosition (keepPosition);
         if (wasPlaying)
             player.play();
@@ -634,6 +679,24 @@ void StudioView::open (const juce::String& requestedId)
     }
     reloadAnalysis();
     rebuildRows();
+    if (onSelectionChanged)
+        onSelectionChanged();
+}
+
+void StudioView::selectTrack (int index)
+{
+    index = juce::isPositiveAndBelow (index, (int) tracks.size()) ? index : -1;
+    if (index == selectedTrack)
+        return;
+    selectedTrack = index;
+    for (auto* r : rows)
+        r->repaint (0, 0, headerWidth, r->getHeight());
+    if (index >= 0)
+        if (auto* row = rows[index])
+            viewport.setViewPosition (0, juce::jlimit (row->getBottom() - viewport.getMaximumVisibleHeight(), row->getY(),
+                                                       viewport.getViewPositionY()));
+    if (onSelectionChanged)
+        onSelectionChanged();
 }
 
 void StudioView::rebuildRows()
@@ -756,6 +819,19 @@ bool StudioView::keyPressed (const juce::KeyPress& k)
         scrollBy (-viewStart);
         return true;
     }
+    if (k == juce::KeyPress::upKey || k == juce::KeyPress::downKey)
+    {
+        if (tracks.empty())
+            return false;
+        auto next = selectedTrack < 0 ? 0 : selectedTrack + (k == juce::KeyPress::upKey ? -1 : 1);
+        selectTrack (juce::jlimit (0, (int) tracks.size() - 1, next));
+        return true;
+    }
+    if (k == juce::KeyPress::escapeKey && selectedTrack >= 0)
+    {
+        selectTrack (-1);
+        return true;
+    }
     return false;
 }
 
@@ -849,6 +925,7 @@ void StudioView::timerCallback()
     }
 
     playButton.setButtonText (player.isPlaying() ? "Pause" : "Play");
+    playButton.getProperties().set ("icon", player.isPlaying() ? "pause" : "play");
     playhead->repaint();
     if (player.isPlaying() && analysis.hasChords())
         chordLane->repaint(); // the current chord is highlighted
@@ -892,18 +969,21 @@ void StudioView::paint (juce::Graphics& g)
     g.drawText (formatTime (player.getPosition(), true) + " / " + formatTime (length, false),
                 timeArea.withTrimmedLeft (10), juce::Justification::centredLeft);
 
-    // Live connection pill.
-    auto status = live->getStatus();
-    auto pill = livePillArea;
-    g.setColour (Colours::panelHi);
-    g.fillRoundedRectangle (pill.toFloat(), 13.0f);
-    g.setColour (status == LiveBridge::Status::connected ? Colours::ok : Colours::textDim);
-    g.fillEllipse (pill.toFloat().removeFromLeft (24).withSizeKeepingCentre (8, 8));
-    g.setColour (Colours::text);
-    g.setFont (juce::FontOptions (12.5f));
-    g.drawText (status == LiveBridge::Status::connected ? juce::String ("Live conectado")
-                                                        : "Live desconectado"_u,
-                pill.withTrimmedLeft (22), juce::Justification::centredLeft);
+    // Live connection pill (hidden when the bar is too narrow).
+    if (! livePillArea.isEmpty())
+    {
+        auto status = live->getStatus();
+        auto pill = livePillArea;
+        g.setColour (Colours::panelHi);
+        g.fillRoundedRectangle (pill.toFloat(), 13.0f);
+        g.setColour (status == LiveBridge::Status::connected ? Colours::ok : Colours::textDim);
+        g.fillEllipse (pill.toFloat().removeFromLeft (24).withSizeKeepingCentre (8, 8));
+        g.setColour (Colours::text);
+        g.setFont (juce::FontOptions (12.5f));
+        g.drawText (status == LiveBridge::Status::connected ? juce::String ("Live conectado")
+                                                            : "Live desconectado"_u,
+                    pill.withTrimmedLeft (22), juce::Justification::centredLeft);
+    }
 
     // Header column background above the lanes.
     g.setColour (Colours::sidebar);
