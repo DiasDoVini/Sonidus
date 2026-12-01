@@ -47,6 +47,7 @@ void SonidusProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto* root = new juce::DynamicObject();
     root->setProperty ("version", 1);
     root->setProperty ("jobs", session.toVar());
+    root->setProperty ("queue", session.batchToVar()); // unfinished queue steps resume when the set is reopened
     root->setProperty ("ui", uiSettings);
     auto json = juce::JSON::toString (juce::var (root), true);
     destData.replaceAll (json.toRawUTF8(), json.getNumBytesAsUTF8());
@@ -59,6 +60,7 @@ void SonidusProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (! v.isObject())
         return;
     session.restore (v.getProperty ("jobs", {}));
+    session.restoreBatch (v.getProperty ("queue", {}));
     auto ui = v.getProperty ("ui", {});
     if (ui.isObject())
         uiSettings = ui;

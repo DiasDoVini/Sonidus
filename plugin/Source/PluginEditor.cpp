@@ -15,6 +15,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
       separatePanel (p.getUiSettings(), *history),
       drumsPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
       notesPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
+      queuePanel (p.getSession(), p.getUiSettings()),
       jobList (p.getSession()),
       libraryPanel (*history),
       studioView (p.getPlayer(), *history)
@@ -25,6 +26,14 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     drumsPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("drums2midi", f, o); };
     notesPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("notes2midi", f, o); };
     jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openInStudio (id, f); };
+    queuePanel.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openInStudio (id, f); };
+    separatePanel.onManyFiles = [this] (const juce::Array<juce::File>& files)
+    {
+        queuePanel.addFiles (files);
+        for (size_t i = 0; i < tools.size(); ++i)
+            if (tools[i].panel == &queuePanel)
+                selectTool ((int) i);
+    };
     libraryPanel.onOpen = [this] (const juce::String& id) { openInStudio (id); };
     libraryPanel.onBeforeDelete = [this] (const juce::String& id)
     {
@@ -53,6 +62,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     addChildComponent (separatePanel);
     addChildComponent (drumsPanel);
     addChildComponent (notesPanel);
+    addChildComponent (queuePanel);
     addChildComponent (libraryPanel);
     addChildComponent (studioView);
     addAndMakeVisible (jobList);
@@ -61,6 +71,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
         { "Separar stems", &separatePanel },
         { "Bateria → MIDI"_u, &drumsPanel },
         { "Teclado & Baixo → MIDI"_u, &notesPanel },
+        { "Fila (várias músicas)"_u, &queuePanel, true },
         { "Biblioteca", &libraryPanel, true },
         { "Estúdio"_u, &studioView, true },
         { "BPM e tom", nullptr },

@@ -50,6 +50,7 @@ target_sources(Sonidus PRIVATE
     Source/EngineProcess.cpp
     Source/StandaloneAudio.cpp
     Source/Session.cpp
+    Source/Batch.cpp
     Source/History.cpp
     Source/StemPlayer.cpp
     Source/LiveBridge.cpp
@@ -61,7 +62,8 @@ target_sources(Sonidus PRIVATE
     Source/ui/JobList.cpp
     Source/ui/SeparatePanel.cpp
     Source/ui/DrumsPanel.cpp
-    Source/ui/NotesPanel.cpp)
+    Source/ui/NotesPanel.cpp
+    Source/ui/QueuePanel.cpp)
 
 target_include_directories(Sonidus PRIVATE Source)
 

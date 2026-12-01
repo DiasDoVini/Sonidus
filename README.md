@@ -10,10 +10,30 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Separar stems** | Divide uma música em faixas por instrumento, todas com o mesmo sample rate e o mesmo tamanho exato da original (somadas, reconstroem a música). Stems vazios são descartados. | BS-Roformer SW (6 stems), Mel-Roformer Karaoke (voz principal × backing vocals), Demucs v4 ft (4 stems, rápido), BS-Roformer (voz/playback) |
 | **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
 | **Teclado & Baixo → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano ou baixo e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico e baixo) |
+| **Fila (várias músicas)** | Processa várias músicas de uma vez: escolha várias (seleção múltipla), uma pasta inteira, ou arraste várias para a ferramenta de separação. Reordene ou tire da lista, escolha o modelo e as etapas (presets como *Separar + MIDI de tudo*) e cada música é separada e depois passa pelas etapas seguintes nos próprios stems. Progresso por música, tempo restante da fila, cancelar uma música ou tudo, tentar de novo o que falhou. | — (usa as ferramentas acima) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
 | **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
 
 Em breve: BPM e tom, click e guias, exportação de VS.
+
+### Fila de processamento
+
+Cada música tem uma cadeia de etapas: a primeira separa a música e as seguintes rodam nos stems que ela gerou
+(Bateria → MIDI no stem *Drums*, Teclado no *Piano*, Baixo no *Bass*). Uma etapa cujo stem não existe (a separação
+descarta stems vazios, e o modelo de 4 stems não tem piano) é **pulada**, não dá erro. As músicas andam em ordem,
+um job por vez na engine, então a primeira fica pronta enquanto as outras ainda rodam.
+
+A fila vive na sessão do plugin (no processador, não na janela) e não na engine:
+- **fechar a janela do plugin não para nada**: a sessão continua enviando as etapas e cada resultado entra na Biblioteca
+  (é a engine que grava o histórico, com as transcrições aninhadas sob a separação);
+- se a engine reiniciar (atualização, crash) e perder o job em andamento, a etapa é enviada de novo;
+- a fila é salva no set do Live / no estado do standalone: ao reabrir, o que faltava continua (um job que terminou
+  enquanto o set estava fechado é reaproveitado se a engine ainda o tiver);
+- se a instância do plugin for removida, o job que já estava na engine termina e vai para a Biblioteca; as etapas
+  seguintes daquela música não rodam.
+
+Novas ferramentas entram na fila com uma linha em `followUpSteps()` (`plugin/Source/Batch.cpp`): tipo do job,
+opções e o stem de entrada (vazio = a música original; `"Piano|Keys"` = alternativas).
 
 ### Criar faixas no Live com um clique (+ Live)
 
@@ -83,6 +103,16 @@ cd engine
 ```
 
 Log da engine iniciada pelo plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
+
+Engine de teste ao lado da do usuário (sem tocar em `Documentos\Sonidus` nem no histórico) e a fila de ponta a ponta
+pelo plugin real (a ferramenta de snapshot fecha a janela durante a primeira música e grava o estado no fim):
+
+```powershell
+$env:SONIDUS_OUTPUT_DIR = "C:\tmp\out"; $env:SONIDUS_HISTORY_FILE = "C:\tmp\history.json"
+.venv\Scripts\python -m sonidus_engine.server --port 47911
+$env:SONIDUS_ENGINE_PORT = "47911"
+..\plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\fila.png tool=3 "queue=a.wav|b.mp3|c.wav" steps=drums,keys,bass model=full6 closeeditor
+```
 
 ## Licenças dos modelos
 

@@ -9,7 +9,8 @@ DATA_DIR = Path(os.environ.get("SONIDUS_DATA_DIR", Path(os.environ.get("LOCALAPP
 MODELS_DIR = DATA_DIR / "models"
 WORK_DIR = DATA_DIR / "work"
 
-DEFAULT_OUTPUT_DIR = Path.home() / "Documents" / "Sonidus"
+# SONIDUS_OUTPUT_DIR / SONIDUS_HISTORY_FILE let a test engine run next to the user's without touching their files.
+DEFAULT_OUTPUT_DIR = Path(os.environ.get("SONIDUS_OUTPUT_DIR", Path.home() / "Documents" / "Sonidus"))
 
 # Most separation models are trained at 44.1 kHz; we separate at this rate and
 # resample results back to the source rate so stems stay sample-aligned.

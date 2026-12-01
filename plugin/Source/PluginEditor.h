@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "ui/DrumsPanel.h"
 #include "ui/NotesPanel.h"
+#include "ui/QueuePanel.h"
 #include "ui/JobList.h"
 #include "ui/LibraryPanel.h"
 #include "ui/StudioView.h"
@@ -28,7 +29,7 @@ private:
         bool fullPage = false;  // takes the whole area (no results list below)
     };
 
-    static constexpr int firstComingSoon = 5;
+    static constexpr int firstComingSoon = 6;
 
     void timerCallback() override;
     void selectTool (int index);
@@ -44,6 +45,7 @@ private:
     sonidus::SeparatePanel separatePanel;
     sonidus::DrumsPanel drumsPanel;
     sonidus::NotesPanel notesPanel;
+    sonidus::QueuePanel queuePanel;
     sonidus::JobList jobList;
     sonidus::LibraryPanel libraryPanel;
     sonidus::StudioView studioView;

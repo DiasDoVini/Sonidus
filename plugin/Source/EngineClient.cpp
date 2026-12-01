@@ -43,6 +43,8 @@ juce::var JobState::toVar() const
     obj->setProperty ("message", message);
     obj->setProperty ("error", error);
     obj->setProperty ("progress", progress);
+    if (group.isNotEmpty())
+        obj->setProperty ("group", group);
 
     juce::Array<juce::var> outs;
     for (auto& o : outputs)
@@ -70,6 +72,7 @@ JobState JobState::fromVar (const juce::var& v)
     j.message  = v.getProperty ("message", "").toString();
     j.error    = v.getProperty ("error", "").toString();
     j.progress = (float) (double) v.getProperty ("progress", 0.0);
+    j.group    = v.getProperty ("group", "").toString();
 
     if (auto* arr = v.getProperty ("outputs", {}).getArray())
         for (auto& o : *arr)
@@ -167,7 +170,14 @@ void EngineClient::cancel (const juce::String& engineId) const
 }
 
 //==============================================================================
-EngineManager::EngineManager() : juce::Thread ("Sonidus engine monitor")
+static int enginePort()
+{
+    // Dev/testing only: talk to a test engine on another port instead of the user's.
+    auto env = juce::SystemStats::getEnvironmentVariable ("SONIDUS_ENGINE_PORT", {}).getIntValue();
+    return env > 0 ? env : EngineClient::defaultPort;
+}
+
+EngineManager::EngineManager() : juce::Thread ("Sonidus engine monitor"), client (enginePort())
 {
     startThread (juce::Thread::Priority::low);
 }
