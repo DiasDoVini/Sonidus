@@ -11,7 +11,7 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
 | **Teclado & Baixo → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano ou baixo e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico e baixo) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
-| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
+| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). As pistas MIDI também tocam, no mesmo tempo dos stems, cada uma com um instrumento escolhido numa lista por categoria (pianos, órgãos, violões e guitarras, baixos, cordas, metais, vozes, synths, pads, baterias); o padrão segue o tipo (bateria GM, piano, baixo elétrico, guitarra, pad, lead de voz). Respeita velocity, duração, pedal de sustain (CC64) e o mapa de tempo do arquivo. Começam mudas (dobram o stem de onde vieram); instrumento, mudo e volume ficam salvos com a música em `sonidus-studio.json`. Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | TinySoundFont + banco GM GeneralUser GS (sem o banco, um sintetizador interno simples) |
 
 Em breve: BPM e tom, click e guias, exportação de VS.
 
@@ -56,7 +56,11 @@ Requisitos: Windows 10/11, GPU NVIDIA recomendada (roda em CPU, bem mais lento),
 ```powershell
 scripts\setup-engine.ps1      # Python + PyTorch CUDA + bibliotecas (≈4 GB)
 scripts\build-plugin.ps1      # compila VST3 + Standalone
+scripts\get-soundfont.ps1     # banco General MIDI das pistas MIDI do Estúdio (≈31 MB, opcional)
 ```
+
+O banco vai para `engine\data\soundfonts` (o plugin também procura em `%APPDATA%\Sonidus\soundfonts` ou no
+caminho `"soundFont"` de `%APPDATA%\Sonidus\settings.json`). Sem ele as pistas MIDI tocam com um sintetizador interno.
 
 Os modelos (≈0,7–1,6 GB cada) são baixados na primeira vez que cada ferramenta é usada, em `%LOCALAPPDATA%\Sonidus\models`.
 
@@ -84,6 +88,14 @@ cd engine
 
 Log da engine iniciada pelo plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
 
+Instrumentos das pistas MIDI, sem host (renderiza o que o Estúdio tocaria e mede a CPU por bloco):
+
+```powershell
+plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\pt.png playtest `
+    "midi=Musica - Drums.mid" "midi=Musica - Piano.mid|gm:4" "audio=Musica - Drums.wav" mutestems `
+    from=30 seconds=20 wav=C:\tmp\drums.wav       # seconds=all = música inteira; log em C:\tmp\pt.log
+```
+
 ## Licenças dos modelos
 
 Os pesos são baixados pelo `audio-separator` dos repositórios dos autores; verifique a licença de cada modelo antes
@@ -94,3 +106,7 @@ de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e 
   embutidos em `engine/sonidus_engine/vendor/basic_pitch/` (com `LICENSE` e `NOTICE`), porque o pacote oficial
   não instala no Python 3.12 por depender do TensorFlow.
 - MuScriptor foi avaliado e **não** foi incluído por ter licença não comercial.
+- **TinySoundFont** (toca as pistas MIDI do Estúdio): MIT, embutido em `plugin/Source/third_party/tsf/` (com `LICENSE`).
+- **GeneralUser GS** v2.0.3 (S. Christian Collins, banco GM das pistas MIDI): uso livre, inclusive comercial e em
+  software; não vai no git, é baixado por `scripts\get-soundfont.ps1` junto com a licença. O autor pede que sites não
+  apontem direto para os arquivos dele: um instalador público deve levar ou hospedar a própria cópia.

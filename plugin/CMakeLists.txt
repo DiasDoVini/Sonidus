@@ -52,6 +52,7 @@ target_sources(Sonidus PRIVATE
     Source/Session.cpp
     Source/History.cpp
     Source/StemPlayer.cpp
+    Source/MidiInstruments.cpp
     Source/LiveBridge.cpp
     Source/ui/SonidusLookAndFeel.cpp
     Source/ui/HistoryPicker.cpp

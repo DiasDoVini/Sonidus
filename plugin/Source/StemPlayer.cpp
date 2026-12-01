@@ -1,4 +1,5 @@
 #include "StemPlayer.h"
+#include "MidiInstruments.h"
 
 namespace sonidus
 {
@@ -26,9 +27,19 @@ public:
     void getNextAudioBlock (const juce::AudioSourceChannelInfo& info) override
     {
         info.clearActiveBufferRegion();
+        const size_t numMidi = midi != nullptr ? juce::jmin ((size_t) midi->size(), controls.size() - stems.size()) : 0;
         bool anySolo = false;
-        for (size_t i = 0; i < stems.size(); ++i)
+        for (size_t i = 0; i < stems.size() + numMidi; ++i)
             anySolo = anySolo || controls[i].solo.load();
+        auto mixIn = [&] (size_t i, int offset, int n)
+        {
+            auto& c = controls[i];
+            if (c.mute.load() || (anySolo && ! c.solo.load()))
+                return;
+            const float g = c.gain.load();
+            for (int ch = 0; ch < info.buffer->getNumChannels(); ++ch)
+                info.buffer->addFrom (ch, info.startSample + offset, temp, juce::jmin (ch, 1), 0, n, g);
+        };
 
         int done = 0;
         while (done < info.numSamples)
@@ -38,13 +49,12 @@ public:
             {
                 juce::AudioSourceChannelInfo part (&temp, 0, n);
                 stems[i]->source->getNextAudioBlock (part);
-                auto& c = controls[i];
-                const bool audible = ! c.mute.load() && (! anySolo || c.solo.load());
-                if (! audible)
-                    continue;
-                const float g = c.gain.load();
-                for (int ch = 0; ch < info.buffer->getNumChannels(); ++ch)
-                    info.buffer->addFrom (ch, info.startSample + done, temp, juce::jmin (ch, 1), 0, n, g);
+                mixIn (i, done, n);
+            }
+            for (size_t k = 0; k < numMidi; ++k) // muted lanes still run, so their notes stay in step
+            {
+                midi->render ((int) k, temp, n);
+                mixIn (stems.size() + k, done, n);
             }
             done += n;
         }
@@ -56,11 +66,15 @@ public:
         pos = newPosition;
         for (auto& s : stems)
             s->source->setNextReadPosition (newPosition);
+        if (midi != nullptr)
+            midi->seek (newPosition);
     }
 
     juce::int64 getNextReadPosition() const override { return pos; }
     juce::int64 getTotalLength() const override { return length; }
     bool isLooping() const override { return false; }
+
+    MidiLanes* midi = nullptr; // swapped under StemPlayer::lock
 
 private:
     std::vector<std::unique_ptr<Stem>>& stems;
@@ -157,6 +171,7 @@ void StemPlayer::unload()
     resampler.reset();
     mix.reset();
     stems.clear();
+    midiLanes.reset();
     numStems = 0;
     lengthSamples = 0;
     position = 0;
@@ -164,7 +179,7 @@ void StemPlayer::unload()
 
 void StemPlayer::play()
 {
-    if (numStems.load() == 0)
+    if (lengthSamples.load() == 0)
         return;
     if (position.load() >= lengthSamples.load())
         setPosition (0.0);
@@ -210,6 +225,25 @@ void StemPlayer::setStemSolo (int index, bool soloed)
 {
     if (juce::isPositiveAndBelow (index, maxStems))
         controls[(size_t) index].solo = soloed;
+}
+
+void StemPlayer::setMidiLanes (std::unique_ptr<MidiLanes> lanes)
+{
+    if (lanes != nullptr)
+        lanes->prepare (fileRate, juce::jmax (blockSize * 4, 8192)); // allocates: before the audio thread sees it
+    std::unique_ptr<MidiLanes> old;
+    const juce::ScopedLock sl (lock);
+    old = std::move (midiLanes);
+    midiLanes = std::move (lanes);
+    if (mix != nullptr)
+    {
+        mix->midi = midiLanes.get();
+        if (midiLanes != nullptr)
+        {
+            midiLanes->seek (mix->getNextReadPosition());
+            lengthSamples = juce::jmax (lengthSamples.load(), (juce::int64) (midiLanes->getLengthSeconds() * fileRate));
+        }
+    }
 }
 
 void StemPlayer::process (juce::AudioBuffer<float>& buffer, int numSamples)
