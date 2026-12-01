@@ -5,6 +5,10 @@
 namespace sonidus
 {
 
+static bool readMidiNotes (const juce::File&, const juce::String& kind, double bpm, juce::Array<juce::var>& notes,
+                           double& end);
+
+
 LiveBridge::LiveBridge() : juce::Thread ("Sonidus Live bridge")
 {
     startThread (juce::Thread::Priority::low);
@@ -86,7 +90,33 @@ void LiveBridge::sessionSong (const juce::String& songName, double tempo, int si
         m->setProperty ("tempo", tempo);
     if (signature > 0)
         m->setProperty ("signature", signature);
-    m->setProperty ("stems", stems);
+    // MIDI stems ({ "midi": path, "kind" }) travel as notes in beats at the song's tempo, which the row switches
+    // Live to: then they play in step with the unwarped audio.
+    juce::Array<juce::var> out;
+    const int bar = signature > 0 ? signature : 4;
+    if (auto* list = stems.getArray())
+        for (auto& st : *list)
+        {
+            if (! st.hasProperty ("midi"))
+            {
+                out.add (st);
+                continue;
+            }
+            juce::Array<juce::var> notes;
+            double end = 0.0;
+            const auto kind = st.getProperty ("kind", "keys").toString();
+            if (! readMidiNotes (juce::File (st.getProperty ("midi", "").toString()), kind, tempo, notes, end))
+                continue;
+            auto* s = new juce::DynamicObject();
+            for (auto& p : st.getDynamicObject()->getProperties())
+                if (p.name.toString() != "midi")
+                    s->setProperty (p.name, p.value);
+            s->setProperty ("notes", notes);
+            s->setProperty ("instrument", kind);
+            s->setProperty ("length", juce::jmax ((double) bar, std::ceil (end / bar) * bar));
+            out.add (juce::var (s));
+        }
+    m->setProperty ("stems", out);
     enqueue (juce::var (m), std::move (done));
 }
 
@@ -133,21 +163,25 @@ namespace
     }
 }
 
-void LiveBridge::importMidi (const juce::String& trackName, const juce::File& midiFile, const juce::String& kind,
-                             Callback done)
+/** Notes of a .mid as [pitch, start, length, velocity] in beats (`end` = last note-off, in beats). With bpm > 0
+    the times go through the file's own tempo map to seconds and then to beats at `bpm`, so the notes line up with
+    audio played at that tempo; with bpm == 0 the file's beats are used as they are. */
+static bool readMidiNotes (const juce::File& midiFile, const juce::String& kind, double bpm,
+                           juce::Array<juce::var>& notes, double& end)
 {
     juce::FileInputStream in (midiFile);
     juce::MidiFile midi;
     if (! in.openedOk() || ! midi.readFrom (in))
-    {
-        juce::MessageManager::callAsync ([done] { done (false, "Não consegui ler o MIDI"_u); });
-        return;
-    }
+        return false;
 
-    // Our MIDI files are written at the project's tempo, so beats map 1:1 onto Live's grid.
     const double tpq = midi.getTimeFormat() > 0 ? (double) midi.getTimeFormat() : 960.0;
-    juce::Array<juce::var> notes;
-    double end = 0.0;
+    double unitsPerBeat = tpq; // timestamps are ticks...
+    if (bpm > 0.0)
+    {
+        midi.convertTimestampTicksToSeconds(); // ...or seconds
+        unitsPerBeat = 60.0 / bpm;
+    }
+    end = 0.0;
     for (int t = 0; t < midi.getNumTracks(); ++t)
     {
         juce::MidiMessageSequence seq (*midi.getTrack (t));
@@ -162,7 +196,7 @@ void LiveBridge::importMidi (const juce::String& trackName, const juce::File& mi
             if (! ev->message.isNoteOn())
                 continue;
             const double start = ev->message.getTimeStamp();
-            double off = ev->noteOffObject != nullptr ? ev->noteOffObject->message.getTimeStamp() : start + tpq / 8.0;
+            double off = ev->noteOffObject != nullptr ? ev->noteOffObject->message.getTimeStamp() : start + unitsPerBeat / 8.0;
             // A key released while the pedal is down keeps sounding until the pedal comes up.
             for (auto& p : pedal)
                 if (off > p.down && off < p.up)
@@ -180,10 +214,24 @@ void LiveBridge::importMidi (const juce::String& trackName, const juce::File& mi
         }
         for (auto& n : trackNotes)
         {
-            const double start = n.start / tpq, off = n.off / tpq;
+            const double start = n.start / unitsPerBeat, off = n.off / unitsPerBeat;
             notes.add (juce::Array<juce::var> { n.pitch, start, juce::jmax (0.01, off - start), n.velocity });
             end = juce::jmax (end, off);
         }
+    }
+    return true;
+}
+
+void LiveBridge::importMidi (const juce::String& trackName, const juce::File& midiFile, const juce::String& kind,
+                             Callback done)
+{
+    // Our MIDI files are written at the project's tempo, so beats map 1:1 onto Live's grid.
+    juce::Array<juce::var> notes;
+    double end = 0.0;
+    if (! readMidiNotes (midiFile, kind, 0.0, notes, end))
+    {
+        juce::MessageManager::callAsync ([done] { done (false, "Não consegui ler o MIDI"_u); });
+        return;
     }
 
     auto* m = new juce::DynamicObject();

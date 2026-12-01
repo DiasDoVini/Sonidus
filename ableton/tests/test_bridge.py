@@ -16,8 +16,21 @@ calls = []
 
 
 class Clip:
-    def __init__(self, kind):
-        self.kind, self.warping, self.notes = kind, True, []
+    def __init__(self, kind, seconds=0.0):
+        self.kind, self.warping, self.notes, self.muted, self.looping = kind, True, [], False, True
+        # As Live's auto-warp leaves a long file: start marker on the first downbeat it found, end somewhere else.
+        self.sample_rate, self.sample_length = 44100, int(seconds * 44100)
+        self.start_marker, self.end_marker = (1.734, seconds - 2.5) if seconds else (0.0, 4.0)
+        self.loop_start, self.loop_end = self.start_marker, self.end_marker
+
+    def __setattr__(self, name, value):
+        if name == "start_marker" and value > getattr(self, "end_marker", 1e9):
+            raise RuntimeError("start after end")
+        if name == "end_marker" and value < getattr(self, "start_marker", -1):
+            raise RuntimeError("end before start")
+        if name == "end_marker" and getattr(self, "sample_length", 0) and value > self.sample_length / self.sample_rate + 1e-6:
+            raise RuntimeError("past the end of the sample")
+        object.__setattr__(self, name, value)
 
     def add_new_notes(self, specs):
         self.notes.extend(specs)
@@ -36,8 +49,13 @@ class ClipSlot:
 
     def create_audio_clip(self, path):
         calls.append(("slot_audio_clip", path))
-        self.clip = Clip("audio")
-        self.clip.path, self.clip.name, self.clip.looping = path, "", True
+        self.clip = Clip("audio", 236.25)
+        self.clip.path, self.clip.name = path, ""
+
+    def create_clip(self, length):
+        calls.append(("slot_midi_clip", length))
+        self.clip = Clip("midi")
+        self.clip.name, self.clip.end_marker = "", length
 
 
 class Scene:
@@ -49,7 +67,7 @@ class Scene:
 class Track:
     def __init__(self, kind, scenes=0):
         self.kind, self.name, self.arrangement_clips, self.devices, self.mute = kind, "", [], [], False
-        self.has_audio_input, self.is_foldable, self.color = kind == "audio", False, 0
+        self.has_audio_input, self.has_midi_input, self.is_foldable, self.color = kind == "audio", kind == "midi", False, 0
         self.clip_slots = [ClipSlot() for _ in range(scenes)]
 
     def create_audio_clip(self, path, pos):
@@ -246,6 +264,9 @@ row = song.scenes[0]
 assert row.name == "Asa Morena" and row.tempo == 120.0 and row.tempo_enabled and row.time_signature_numerator == 4
 clip = drums.clip_slots[0].clip
 assert clip.path == "C:/x/Drums.wav" and clip.name == "Asa Morena" and clip.warping is False and clip.looping is False
+# Whole file: auto-warp's start marker undone, end at the last sample (seconds, as Live uses for unwarped clips).
+assert clip.start_marker == 0.0 and clip.loop_start == 0.0 and abs(clip.end_marker - 236.25) < 1e-6, vars(clip)
+assert abs(clip.loop_end - 236.25) < 1e-6
 assert song.view.selected_scene is row
 # The next song goes on the next row, even when the first row's name was cleared by hand.
 r = send({"cmd": "session_song", "song": "Outra", "tempo": 72.0, "signature": 3,
@@ -261,6 +282,24 @@ for i in range(2, 8):
     song.scenes[i].name = "Música %d" % i
 r = send({"cmd": "session_song", "song": "Nona", "stems": [{"name": "Drums", "path": "C:/z/Drums.wav"}]})
 assert r["ok"] and r["scene"] == 8 and len(song.scenes) == 9 and all(len(t.clip_slots) == 9 for t in song.tracks), r
+# MIDI lanes go to MIDI tracks (created with an instrument), muted lanes as deactivated clips.
+n_tracks = len(song.tracks)
+r = send({"cmd": "session_song", "song": "Asa Morena", "tempo": 120.0, "stems": [
+    {"name": "MIDI Baixo", "notes": [[40, 0.0, 1.0, 100], [43, 1.0, 1.0, 90]], "length": 8.0, "instrument": "bass", "muted": True},
+    {"name": "MIDI Bateria", "notes": [[36, 0.0, 0.25, 110]], "length": 8.0, "instrument": "drums"},
+    {"name": "Drums", "path": "C:/x/Drums v3.wav", "muted": True}]})
+assert r["ok"] and r["scene"] == 0, r
+assert len(song.tracks) == n_tracks + 2, [t.name for t in song.tracks]  # the "Click" MIDI track isn't reused for audio, but MIDI ones are matched by kind
+midi_bass = [t for t in song.tracks if t.name == "MIDI Baixo"][0]
+assert midi_bass.kind == "midi" and midi_bass.devices == ["Electric Bass Finger.adg"], midi_bass.devices
+mclip = midi_bass.clip_slots[0].clip
+assert len(mclip.notes) == 2 and mclip.end_marker == 8.0 and mclip.looping is False and mclip.muted is True
+kit = [t for t in song.tracks if t.name == "MIDI Bateria"][0]
+assert kit.devices == ["Kit-Acoustic Studio.adg"] and kit.clip_slots[0].clip.muted is False
+assert drums.clip_slots[0].clip.muted is True and drums.clip_slots[0].clip.path == "C:/x/Drums v3.wav"
+# Arrangement import: the same whole-file fix.
+r = send({"cmd": "import_audio", "name": "Inteiro", "path": "C:/x/Bass.wav"})
+assert r["ok"] and song.tracks[-1].arrangement_clips[-1].warping is False
 r = send({"cmd": "session_song", "song": "Vazia", "stems": []})
 assert not r["ok"], r
 r = send({"cmd": "nope"})

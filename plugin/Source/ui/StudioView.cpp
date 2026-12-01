@@ -1139,28 +1139,55 @@ void StudioView::sendToSession()
         notify ("Ableton não encontrado. Ative o Control Surface \"Sonidus\" em Preferências → Link, Tempo & MIDI"_u, true);
         return;
     }
-    // Audio only (stems, Click, Guia, FX renders): a set list plays recordings. Muted lanes stay out, as in
-    // "Todas para o Live" (the kit pieces are muted because they add up to Drums).
+    // The edited grid of Click e guias is the most exact tempo; otherwise the BPM e tom analysis; otherwise the
+    // tempo a MIDI lane was written at (notes2midi writes the tempo it measured).
+    double bpm = hasGrid && guideGrid.bpm > 0 ? guideGrid.bpm : analysis.bpm;
+    const int signature = hasGrid && guideGrid.bpm > 0 ? guideGrid.timeSignature
+                        : analysis.hasRhythm() ? analysis.beatsPerBar : 0;
+    if (bpm <= 0)
+        for (auto& t : tracks)
+            if (t->isMidi && bpm <= 0)
+            {
+                juce::FileInputStream in (t->file);
+                juce::MidiFile midi;
+                juce::MidiMessageSequence tempos;
+                if (in.openedOk() && midi.readFrom (in))
+                    midi.findAllTempoEvents (tempos);
+                if (tempos.getNumEvents() > 0)
+                    bpm = 60.0 / juce::jmax (1.0e-3, tempos.getEventPointer (0)->message.getTempoSecondsPerQuarterNote());
+            }
+
+    // Every stem and every MIDI lane, as it is in the Estúdio: a muted lane becomes a deactivated clip (switch
+    // it on with the clip's activator in Live). Extra audio versions (kit pieces, FX renders, cleaned or
+    // transposed copies) only when they are playing, so the set list doesn't fill up with silent columns.
     juce::Array<juce::var> stems;
     for (auto& t : tracks)
     {
-        if (t->isMidi || t->mute || ! t->file.existsAsFile())
+        if (! t->file.existsAsFile() || (t->derived && t->mute))
             continue;
         auto* st = new juce::DynamicObject();
         st->setProperty ("name", t->name);
-        st->setProperty ("path", t->file.getFullPathName());
         st->setProperty ("color", (int) (t->colour.getARGB() & 0xffffff));
+        if (t->mute)
+            st->setProperty ("muted", true);
+        if (t->isMidi)
+        {
+            st->setProperty ("midi", t->file.getFullPathName());
+            st->setProperty ("kind", t->midiKind);
+        }
+        else
+        {
+            st->setProperty ("path", t->file.getFullPathName());
+            if (t->thumbnail != nullptr && t->thumbnail->getTotalLength() > 0)
+                st->setProperty ("seconds", t->thumbnail->getTotalLength());
+        }
         stems.add (juce::var (st));
     }
     if (stems.isEmpty())
     {
-        notify ("Nenhuma pista de áudio não mutada para o Session"_u, true);
+        notify ("Nenhuma pista para o Session"_u, true);
         return;
     }
-    // The edited grid of Click e guias is the most exact tempo; otherwise the BPM e tom analysis.
-    const double bpm = hasGrid && guideGrid.bpm > 0 ? guideGrid.bpm : analysis.bpm;
-    const int signature = hasGrid && guideGrid.bpm > 0 ? guideGrid.timeSignature
-                        : analysis.hasRhythm() ? analysis.beatsPerBar : 0;
     juce::Component::SafePointer<StudioView> safe (this);
     notify ("Enviando \"" + title + "\" para o Session do Live…"_u);
     live->sessionSong (title, bpm, signature, juce::var (stems), [safe] (bool ok, const juce::String& msg)

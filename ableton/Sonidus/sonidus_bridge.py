@@ -12,7 +12,7 @@ import Live
 from ableton.v2.control_surface import ControlSurface
 
 PORT = 47822
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 
 logger = logging.getLogger("Sonidus")
 
@@ -211,8 +211,11 @@ class SonidusBridge(ControlSurface):
         track.create_audio_clip(msg["path"], float(msg.get("position", 0.0)))
         clips = list(track.arrangement_clips)
         if clips:
-            # Unwarped, the stem plays exactly as rendered, so every stem stays sample-aligned.
-            clips[-1].warping = bool(msg.get("warp", False))
+            # Unwarped and whole, the stem plays exactly as rendered, so every stem stays sample-aligned.
+            if msg.get("warp", False):
+                clips[-1].warping = True
+            else:
+                self._whole_file(clips[-1], msg.get("seconds"))
         if msg.get("mute"):
             track.mute = True
         return {"ok": True, "message": "Faixa \"%s\" criada" % track.name}
@@ -247,11 +250,15 @@ class SonidusBridge(ControlSurface):
         created), and the row named after the song with its tempo, so launching the scene plays the song.
 
         msg: {"song": "Asa Morena", "tempo": 120, "signature": 4,
-              "stems": [{"name": "Drums", "path": "C:/.../Drums.wav", "color": 0xRRGGBB}, ...]}
+              "stems": [{"name": "Drums", "path": "C:/.../Drums.wav", "seconds": 236.5, "color": 0xRRGGBB},
+                        {"name": "MIDI Baixo", "notes": [[pitch, beat, beats, velocity], ...], "length": 472,
+                         "instrument": "bass", "muted": true}, ...]}
+        MIDI stems (with "notes") go to MIDI tracks, which get an instrument when they are created. "muted" stems
+        get a deactivated clip (Clip Activator off), as they are muted in the Estúdio.
         Exporting the same song again reuses its row (its clips are replaced)."""
         song = self.song
         title = (msg.get("song") or "Sonidus").strip()
-        stems = [st for st in msg.get("stems", []) if st.get("path")]
+        stems = [st for st in msg.get("stems", []) if st.get("path") or st.get("notes") is not None]
         if not stems:
             return {"ok": False, "error": "Nenhum stem para enviar"}
 
@@ -260,14 +267,21 @@ class SonidusBridge(ControlSurface):
         targets = []
         for st in stems:
             name = (st.get("name") or "Stem").strip()
-            track = self._audio_track_named(name)
+            midi = st.get("notes") is not None
+            track = self._track_named(name, midi)
             if track is None:
-                track = self._new_track(False, name)
+                track = self._new_track(midi, name)
                 if st.get("color") is not None:
                     try:
                         track.color = int(st["color"]) & 0xFFFFFF
                     except Exception:
                         pass
+                if midi:
+                    kind = st.get("instrument", "keys")
+                    if kind in INSTRUMENTS:
+                        self._load_instrument(track, kind)
+                    else:
+                        self._load_drum_kit(track)
                 created.append(name)
             targets.append((track, st))
 
@@ -283,17 +297,30 @@ class SonidusBridge(ControlSurface):
             slot = track.clip_slots[index]
             if slot.has_clip:
                 slot.delete_clip()
-            if not hasattr(slot, "create_audio_clip"):
-                return {"ok": False, "error": "Esta versão do Live não cria clipes de áudio no Session (precisa do Live 12)"}
-            slot.create_audio_clip(st["path"])
-            clip = slot.clip
+            if st.get("notes") is not None:
+                length = max(1.0, float(st.get("length", 4.0)))
+                slot.create_clip(length)
+                clip = slot.clip
+                if clip is not None:
+                    specs = tuple(
+                        Live.Clip.MidiNoteSpecification(pitch=int(p), start_time=float(b), duration=float(d),
+                                                        velocity=float(v), mute=False)
+                        for p, b, d, v in st["notes"])
+                    if specs:
+                        clip.add_new_notes(specs)
+                    self._set(clip, "looping", False)
+                    self._set(clip, "end_marker", length)
+            else:
+                if not hasattr(slot, "create_audio_clip"):
+                    return {"ok": False, "error": "Esta versão do Live não cria clipes de áudio no Session (precisa do Live 12)"}
+                slot.create_audio_clip(st["path"])
+                clip = slot.clip
+                if clip is not None:
+                    self._whole_file(clip, st.get("seconds"))
             if clip is not None:
                 clip.name = title
-                for attr, value in (("warping", bool(st.get("warp", False))), ("looping", False)):
-                    try:
-                        setattr(clip, attr, value)
-                    except Exception as e:
-                        self._log("Sonidus: clipe %s: não consegui definir %s: %r" % (track.name, attr, e))
+                if st.get("muted"):
+                    self._set(clip, "muted", True)  # Clip Activator off: there, but silent until switched on
             placed += 1
 
         try:
@@ -305,14 +332,51 @@ class SonidusBridge(ControlSurface):
         return {"ok": True, "scene": index,
                 "message": "\"%s\" na %s %d do Session (%d clipes%s)" % (title, where, index + 1, placed, detail)}
 
-    def _audio_track_named(self, name):
+    def _track_named(self, name, midi=False):
+        """The audio (or MIDI) track called `name`; groups and tracks of the other kind don't count."""
         key = name.strip().lower()
         for track in self.song.tracks:
-            if getattr(track, "is_foldable", False) or not getattr(track, "has_audio_input", True):
-                continue  # group or MIDI track
-            if track.name.strip().lower() == key:
+            if getattr(track, "is_foldable", False):
+                continue
+            is_midi = bool(getattr(track, "has_midi_input", False))
+            if is_midi == bool(midi) and track.name.strip().lower() == key:
                 return track
         return None
+
+    def _set(self, obj, attr, value):
+        try:
+            setattr(obj, attr, value)
+            return True
+        except Exception as e:
+            self._log("Sonidus: não consegui definir %s=%r: %r" % (attr, value, e))
+            return False
+
+    def _whole_file(self, clip, seconds=None):
+        """Unwarped, from the file's first sample to its last.
+
+        Live auto-warps long files when they are imported ("Auto-Warp Long Samples") and moves the start marker to
+        the first downbeat it hears, a different spot in every stem; turning warping off keeps those markers.
+        Stems rendered to the same length only stay in sync when every clip starts at sample 0.
+        For unwarped clips the markers are in seconds."""
+        self._set(clip, "warping", False)
+        self._set(clip, "looping", False)
+        length = None
+        try:
+            if clip.sample_length > 0 and clip.sample_rate > 0:
+                length = clip.sample_length / float(clip.sample_rate)
+        except Exception:
+            pass
+        if not length and seconds:
+            length = float(seconds)
+        if length:
+            # A marker can never pass the other one: end out first, then start in, then the end again.
+            self._set(clip, "end_marker", length)
+            self._set(clip, "start_marker", 0.0)
+            self._set(clip, "end_marker", length)
+            self._set(clip, "loop_end", length)  # unlooped: the clip end
+        else:
+            self._set(clip, "start_marker", 0.0)
+        self._set(clip, "loop_start", 0.0)  # unlooped: the clip start
 
     def _scene_for(self, title):
         """(index, new?) of the row named `title`; else the first empty row after the last one in use, so the
