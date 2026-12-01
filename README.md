@@ -9,9 +9,9 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 |---|---|---|
 | **Separar stems** | Divide uma música em faixas por instrumento, todas com o mesmo sample rate e o mesmo tamanho exato da original (somadas, reconstroem a música). Stems vazios são descartados. | BS-Roformer SW (6 stems), Mel-Roformer Karaoke (voz principal × backing vocals), Demucs v4 ft (4 stems, rápido), BS-Roformer (voz/playback) |
 | **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
-| **Teclado & Baixo → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano ou baixo e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico e baixo) |
+| **Notas → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano, baixo, guitarra/violão, outros (synth, pad, cordas) ou voz e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Na guitarra as cordas de uma batida viram um acorde (até 6 notas juntas); em "outros" harmônicos e vazamento fracos são descartados. A voz (principal, backing ou o stem de voz inteiro) vira uma melodia, uma nota por vez: vibrato continua sendo uma nota só, glissandos e "scoops" entram na nota de destino e sílabas repetidas na mesma altura são separadas. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico, baixo, guitarra, outros), pYIN + Basic Pitch (voz) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
-| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
+| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado, baixo, guitarra, outros e voz (botão **→ MIDI** em cada stem com altura definida), régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
 
 Em breve: BPM e tom, click e guias, exportação de VS.
 
@@ -25,8 +25,9 @@ scripts\install-live-script.ps1
 
 Depois **reinicie o Live** e em **Preferências → Link, Tempo & MIDI → Control Surface** escolha **Sonidus** (sem portas MIDI).
 O Estúdio mostra "Live conectado". Cada **+ Live** cria uma faixa no fim do set com o clipe no compasso 1 do Arrangement,
-sem warp (todos os stems ficam alinhados sample a sample); o MIDI de bateria vira uma faixa MIDI com um kit de bateria, o de teclado com um piano e o de baixo com um baixo
-(o pedal de sustain é aplicado à duração das notas).
+sem warp (todos os stems ficam alinhados sample a sample); o MIDI de bateria vira uma faixa MIDI com um kit de bateria, o de teclado com um piano, o de baixo com um baixo,
+o de guitarra com uma guitarra, o de outros com um pad e o de voz com um coro/lead (o pedal de sustain é aplicado à duração das notas).
+Depois de atualizar o Sonidus rode de novo `scripts\install-live-script.ps1`: o Remote Script antigo não conhece os instrumentos novos.
 
 ## Arquitetura
 
@@ -78,8 +79,12 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli drums2midi bateria.wav --opt bpm=120
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Piano.wav" --opt instrument=keys --opt model=piano
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Bass.wav" --opt instrument=bass
+.venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Guitar.wav" --opt instrument=guitar   # ou other
+.venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Lead Vocals.wav" --opt instrument=vocals
 .venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # precisão com gabarito
 .venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterar nas heurísticas
+.venv\Scripts\python tests\notes_eval.py synth                                # voz: melodia sintética com gabarito
+.venv\Scripts\python tests\notes_eval.py stems "C:\...\Sonidus\Musica"        # notas: métricas aproximadas em stems reais
 ```
 
 Log da engine iniciada pelo plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
@@ -90,7 +95,9 @@ Os pesos são baixados pelo `audio-separator` dos repositórios dos autores; ver
 de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e **não** foi incluído por ser CC BY-NC-SA.
 
 - **Transkun** (piano → MIDI): MIT, instalado como dependência Python com o próprio checkpoint.
-- **Basic Pitch** (Spotify, genérico/baixo → MIDI): Apache-2.0. O modelo ONNX e a decodificação de notas estão
+- **Basic Pitch** (Spotify, genérico/baixo/guitarra/outros → MIDI, e confirmação das notas da voz): Apache-2.0. O modelo ONNX e a decodificação de notas estão
   embutidos em `engine/sonidus_engine/vendor/basic_pitch/` (com `LICENSE` e `NOTICE`), porque o pacote oficial
   não instala no Python 3.12 por depender do TensorFlow.
-- MuScriptor foi avaliado e **não** foi incluído por ter licença não comercial.
+- **pYIN** (altura da voz): implementação do librosa (ISC), sem pesos para baixar.
+- MuScriptor foi avaliado e **não** foi incluído por ter licença não comercial. Para a voz, CREPE (`torchcrepe`, MIT,
+  ~72 MB) e FCPE (`torchfcpe`, MIT, ~40 MB) ficaram para uma avaliação futura (exigem baixar pesos); PESTO é LGPL-3.0.

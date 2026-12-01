@@ -28,7 +28,7 @@ public:
 
     /** Asked to transcribe a drum stem (the editor starts the job). */
     std::function<void (const juce::File&)> onConvertDrums;
-    /** Asked to transcribe a pitched stem; instrument is "keys" or "bass". */
+    /** Asked to transcribe a pitched stem; instrument is "keys", "bass", "guitar", "other" or "vocals". */
     std::function<void (const juce::File&, const juce::String& instrument)> onConvertNotes;
 
     void paint (juce::Graphics&) override;
@@ -43,7 +43,7 @@ public:
         juce::String name;
         juce::File file;
         bool isMidi = false, derived = false;
-        juce::String midiKind; // "drums" (one row per piece) | "keys" | "bass" (piano roll)
+        juce::String midiKind; // "drums" (one row per piece) | "keys" | "bass" | "guitar" | "other" | "vocals" (piano roll)
         juce::Colour colour;
         int playerIndex = -1;
         std::unique_ptr<juce::AudioThumbnail> thumbnail;

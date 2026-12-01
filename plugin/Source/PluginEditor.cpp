@@ -60,7 +60,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     tools = {
         { "Separar stems", &separatePanel },
         { "Bateria → MIDI"_u, &drumsPanel },
-        { "Teclado & Baixo → MIDI"_u, &notesPanel },
+        { "Notas → MIDI"_u, &notesPanel },
         { "Biblioteca", &libraryPanel, true },
         { "Estúdio"_u, &studioView, true },
         { "BPM e tom", nullptr },

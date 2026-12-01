@@ -1,4 +1,5 @@
 #include "History.h"
+#include "NoteInstruments.h"
 
 namespace sonidus
 {
@@ -10,7 +11,8 @@ juce::String HistoryEntry::typeLabel() const
     if (type == "drums2midi")
         return "Bateria → MIDI"_u;
     if (type == "notes2midi")
-        return options.getProperty ("instrument", "keys").toString() == "bass" ? "Baixo → MIDI"_u : "Teclado → MIDI"_u;
+        return noteinstruments::toolLabel (options.getProperty ("instrument", "keys").toString(),
+                                           juce::File (source).getFileNameWithoutExtension());
     return type;
 }
 
@@ -49,6 +51,8 @@ HistoryStore::~HistoryStore()
 
 juce::File HistoryStore::getFile()
 {
+    if (fileOverride != juce::File())
+        return fileOverride;
    #if JUCE_WINDOWS
     return juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile ("Sonidus/history.json");
    #else

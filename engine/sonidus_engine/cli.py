@@ -4,6 +4,8 @@
     python -m sonidus_engine.cli drums2midi drums.wav --opt sensitivity=0.6 --opt bpm=120
     python -m sonidus_engine.cli notes2midi "Song - Piano.wav" --opt instrument=keys --opt model=piano
     python -m sonidus_engine.cli notes2midi "Song - Bass.wav" --opt instrument=bass
+    python -m sonidus_engine.cli notes2midi "Song - Guitar.wav" --opt instrument=guitar   # or other
+    python -m sonidus_engine.cli notes2midi "Song - Lead Vocals.wav" --opt instrument=vocals
 """
 
 import argparse

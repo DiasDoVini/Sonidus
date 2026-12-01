@@ -72,6 +72,9 @@ class Browser:
                                      BrowserItem("Grand Piano.adg", loadable=True)]),
         BrowserItem("Bass", [BrowserItem("Sub Bass.adg", loadable=True),
                              BrowserItem("Electric Bass Finger.adg", loadable=True)]),
+        BrowserItem("Guitar & Plucked", [BrowserItem("Electric Guitar Crunch.adg", loadable=True),
+                                         BrowserItem("Acoustic Guitar Strum.adg", loadable=True)]),
+        BrowserItem("Pad", [BrowserItem("Dark Strings.adg", loadable=True), BrowserItem("Warm Pad.adg", loadable=True)]),
     ])
     instruments = BrowserItem("Instruments", [BrowserItem("Drift", loadable=True)])
 
@@ -152,6 +155,19 @@ r = send({"cmd": "import_midi", "name": "Song - Bass MIDI", "instrument": "bass"
           "notes": [[40, 0.0, 1.0, 100]], "length": 4.0})
 assert r["ok"], r
 assert song.tracks[-1].devices == ["Electric Bass Finger.adg"], song.tracks[-1].devices  # a real bass before "Sub Bass"
+r = send({"cmd": "import_midi", "name": "Song - Guitar MIDI", "instrument": "guitar",
+          "notes": [[40, 0.0, 1.0, 100], [47, 0.0, 1.0, 90], [52, 0.0, 1.0, 90]], "length": 4.0})
+assert r["ok"], r
+assert song.tracks[-1].devices == ["Acoustic Guitar Strum.adg"], song.tracks[-1].devices
+r = send({"cmd": "import_midi", "name": "Song - Other MIDI", "instrument": "other",
+          "notes": [[60, 0.0, 4.0, 70]], "length": 4.0})
+assert r["ok"], r
+assert song.tracks[-1].devices == ["Warm Pad.adg"], song.tracks[-1].devices
+r = send({"cmd": "import_midi", "name": "Song - Lead Vocals MIDI", "instrument": "vocals",
+          "notes": [[67, 0.0, 0.5, 90], [69, 0.5, 1.0, 90]], "length": 4.0})
+assert r["ok"], r
+assert song.tracks[-1].kind == "midi" and len(song.tracks[-1].arrangement_clips[-1].notes) == 2
+assert song.tracks[-1].devices == ["Drift"], song.tracks[-1].devices  # no voice-like preset here: built-in synth
 r = send({"cmd": "nope"})
 assert not r["ok"]
 stop.set()

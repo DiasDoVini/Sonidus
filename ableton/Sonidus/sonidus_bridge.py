@@ -16,12 +16,18 @@ VERSION = "0.1.0"
 # Drum Rack presets tried in order when a MIDI drum track is created (first match wins).
 KIT_PREFERENCES = ("acoustic", "studio", "session", "kit-core", "kit")
 
-# Instrument presets for transcribed keys / bass, searched in Live's Sounds and Instruments browsers by name
+# Instrument presets for transcribed keys / bass / guitar / other / vocals, searched in Live's Sounds and Instruments browsers by name
 # (first match wins), and the built-in device inserted when no preset is found.
 INSTRUMENTS = {
     "keys": {"prefer": ("grand piano", "upright piano", "piano"), "fallback": "Drift"},
     "bass": {"prefer": ("electric bass", "finger bass", "fingered bass", "picked bass", "bass guitar",
                         "upright bass", "bass"), "fallback": "Drift"},
+    "guitar": {"prefer": ("acoustic guitar", "steel guitar", "nylon guitar", "clean guitar", "electric guitar",
+                          "guitar"), "fallback": "Drift"},
+    # "Other" is mostly pads, strings and synths behind the band.
+    "other": {"prefer": ("warm pad", "pad", "string ensemble", "strings"), "fallback": "Drift"},
+    # A sung melody: something sustained and voice-like, to follow or double the singer.
+    "vocals": {"prefer": ("choir", "voices", "flute", "soft lead", "lead"), "fallback": "Drift"},
 }
 
 
@@ -173,7 +179,7 @@ class SonidusBridge(ControlSurface):
         return {"ok": True, "message": "Faixa MIDI \"%s\" criada%s" % (track.name, detail)}
 
     def _load_instrument(self, track, kind):
-        """Loads a piano / bass preset onto `track`; falls back to a built-in synth so the clip is never silent."""
+        """Loads the instrument's preset onto `track`; falls back to a built-in synth so the clip is never silent."""
         spec = INSTRUMENTS[kind]
         try:
             browser = Live.Application.get_application().browser

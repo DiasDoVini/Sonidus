@@ -1,4 +1,5 @@
 #include "Session.h"
+#include "NoteInstruments.h"
 
 namespace sonidus
 {
@@ -9,7 +10,7 @@ static juce::String titleFor (const juce::String& type, const juce::File& input,
     if (type == "drums2midi")
         tool = "Bateria → MIDI"_u;
     else if (type == "notes2midi")
-        tool = options.getProperty ("instrument", "keys").toString() == "bass" ? "Baixo → MIDI"_u : "Teclado → MIDI"_u;
+        tool = noteinstruments::toolLabel (options.getProperty ("instrument", "keys").toString());
     return input.getFileNameWithoutExtension() + "  ·  "_u + tool;
 }
 
