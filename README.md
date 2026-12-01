@@ -12,7 +12,7 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Teclado & Baixo → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano ou baixo e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico e baixo) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
 | **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. O botão **FX** de cada pista abre a cadeia de efeitos (abaixo). | — |
-| **Tratamento de áudio** | Limpa um stem ou uma gravação (arrastado ou da Biblioteca): remove ruído constante, reduz reverb/eco da sala, reduz vazamento de outros instrumentos, remove cliques e normaliza o loudness (BS.1770, sem passar de −1 dBFS). Três intensidades. O resultado é um arquivo novo; vindo da Biblioteca, aparece no Estúdio como pista derivada da música. | DSP (numpy/scipy), sem modelos — veja "Licenças" |
+| **Tratamento de áudio** | Limpa um stem ou uma gravação (arrastado ou da Biblioteca): remove ruído (por IA em vozes, espectral nos instrumentos), reduz reverb/eco da sala, reduz vazamento de outros instrumentos, remove cliques e normaliza o loudness (BS.1770, sem passar de −1 dBFS). Três intensidades. O resultado é um arquivo novo; vindo da Biblioteca, aparece no Estúdio como pista derivada da música. | DeepFilterNet3 (ONNX, 8 MB, baixado no primeiro uso) para ruído em vozes; o resto é DSP (numpy/scipy) — veja "Licenças" |
 
 Em breve: BPM e tom, click e guias, exportação de VS.
 
@@ -93,6 +93,7 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Piano.wav" --opt instrument=keys --opt model=piano
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Bass.wav" --opt instrument=bass
 .venv\Scripts\python -m sonidus_engine.cli enhance "Musica - Vocals.wav" --opt denoise=true --opt debleed=true --opt strength=0.65
+# denoise_engine: auto (IA em arquivos de voz), ai (DeepFilterNet) ou dsp (espectral)
 .venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # precisão com gabarito
 .venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterar nas heurísticas
 ```
@@ -115,5 +116,13 @@ de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e 
 - MuScriptor foi avaliado e **não** foi incluído por ter licença não comercial.
 - **Tratamento de áudio**: os modelos de restauração que o `audio-separator` baixa foram avaliados e **não** são usados:
   de-reverb do anvuew (GPL-3.0), de-reverb/eco do Sucial (CC BY-NC-SA), e denoise do aufr33, modelos VR do FoxJoy
-  (UVR-DeNoise/De-Echo) e de vazamento (Gabox, unwa) publicados sem licença. Por isso o tratamento é DSP próprio.
-  DeepFilterNet (MIT/Apache-2.0) é o candidato para um denoise por IA, ainda não integrado.
+  (UVR-DeNoise/De-Echo) e de vazamento (Gabox, unwa) publicados sem licença. Por isso de-reverb, vazamento,
+  cliques e loudness são DSP próprio.
+- **DeepFilterNet3** (Hendrik Schröter et al., [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet)),
+  MIT **ou** Apache-2.0, à escolha (código e pesos): remove ruído em vozes. O export ONNX oficial
+  (`models/DeepFilterNet3_onnx.tar.gz`, 8 MB, conferido por SHA-256) é baixado para `%LOCALAPPDATA%\Sonidus\models\DeepFilterNet3`
+  no primeiro uso; o pré/pós-processamento do libDF foi reimplementado em numpy (`engine/sonidus_engine/dfn.py`) porque
+  o pacote `deepfilternet` não instala no Python 3.12. Sem internet, o denoise usa o método espectral.
+  Copyright Hendrik Schröter; textos das licenças em
+  [LICENSE-MIT](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-MIT) e
+  [LICENSE-APACHE](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-APACHE).

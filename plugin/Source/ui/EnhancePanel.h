@@ -16,7 +16,7 @@ public:
 
     std::function<void (const juce::File&, const juce::var&)> onProcess;
 
-    static constexpr int preferredHeight = 452;
+    static constexpr int preferredHeight = 484;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -34,8 +34,8 @@ private:
         debleed { "Reduzir vazamento (outros instrumentos sobrando no stem)"_u },
         declick { "Remover cliques e estalos"_u },
         normalize { "Normalizar loudness"_u };
-    juce::Label strengthLabel, targetLabel, note;
-    juce::ComboBox strength, target;
+    juce::Label strengthLabel, targetLabel, engineLabel, note;
+    juce::ComboBox strength, target, denoiseEngine;
     juce::TextButton process { "Tratar áudio"_u };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnhancePanel)

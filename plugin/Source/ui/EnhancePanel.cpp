@@ -37,8 +37,9 @@ EnhancePanel::EnhancePanel (juce::var& s, HistoryStore& history)
         drop.setFile (last);
 
     struct Opt { juce::ToggleButton* b; const char* key; bool def; const char* tip; };
-    for (auto o : { Opt { &denoise, "enhanceDenoise", true, "Redução espectral de ruído constante, com o perfil de ruído aprendido "
-                                                            "do próprio arquivo." },
+    for (auto o : { Opt { &denoise, "enhanceDenoise", true, "Remove ruído de fundo. Em vozes usa IA (DeepFilterNet, baixada na "
+                                                            "primeira vez, 8 MB); nos instrumentos, redução espectral de ruído "
+                                                            "constante. Escolha o método abaixo." },
                     Opt { &dereverb, "enhanceDereverb", false, "Atenua a cauda de reverberação e os ecos (processamento espectral)." },
                     Opt { &debleed, "enhanceDebleed", false, "Abaixa o que fica muito abaixo do instrumento principal: "
                                                             "sobras de outros instrumentos deixadas pela separação." },
@@ -60,7 +61,8 @@ EnhancePanel::EnhancePanel (juce::var& s, HistoryStore& history)
 
     strengthLabel.setText ("Intensidade", juce::dontSendNotification);
     targetLabel.setText ("Alvo", juce::dontSendNotification);
-    for (auto* l : { &strengthLabel, &targetLabel })
+    engineLabel.setText ("Método"_u, juce::dontSendNotification);
+    for (auto* l : { &strengthLabel, &targetLabel, &engineLabel })
     {
         l->setColour (juce::Label::textColourId, Colours::textDim);
         l->setFont (juce::FontOptions (13.0f));
@@ -73,6 +75,17 @@ EnhancePanel::EnhancePanel (juce::var& s, HistoryStore& history)
     strength.onChange = [this] { save ("enhanceStrength", strength.getSelectedId()); };
     strength.setTooltip ("Quanto cada tratamento remove. Forte limpa mais, mas pode deixar artefatos."_u);
     addAndMakeVisible (strength);
+
+    denoiseEngine.addItem ("Automático: IA em vozes, espectral nos instrumentos"_u, 1);
+    denoiseEngine.addItem ("IA (DeepFilterNet), feita para voz"_u, 2);
+    denoiseEngine.addItem ("Espectral, qualquer instrumento (só ruído constante)"_u, 3);
+    denoiseEngine.setSelectedId ((int) settings.getProperty ("enhanceDenoiseEngine", 1), juce::dontSendNotification);
+    denoiseEngine.onChange = [this] { save ("enhanceDenoiseEngine", denoiseEngine.getSelectedId()); };
+    denoiseEngine.setTooltip ("A IA limpa muito mais (inclusive ruído que varia, como plateia ou ventilador), mas "
+                              "também abaixa respirações e caudas e muda um pouco o timbre; em bateria, baixo ou "
+                              "teclado ela apagaria o instrumento. O espectral é mais transparente, mas só tira "
+                              "ruído constante. Sem internet, a IA cai para o espectral."_u);
+    addAndMakeVisible (denoiseEngine);
 
     target.addItem ("-14 LUFS (streaming)", 14);
     target.addItem ("-16 LUFS (playback / VS)", 16);
@@ -94,6 +107,7 @@ EnhancePanel::EnhancePanel (juce::var& s, HistoryStore& history)
             return;
         auto* opts = new juce::DynamicObject();
         opts->setProperty ("denoise", denoise.getToggleState());
+        opts->setProperty ("denoise_engine", denoiseEngine.getSelectedId() == 2 ? "ai" : denoiseEngine.getSelectedId() == 3 ? "dsp" : "auto");
         opts->setProperty ("dereverb", dereverb.getToggleState());
         opts->setProperty ("debleed", debleed.getToggleState());
         opts->setProperty ("declick", declick.getToggleState());
@@ -118,6 +132,7 @@ void EnhancePanel::updateState()
     const bool any = denoise.getToggleState() || dereverb.getToggleState() || debleed.getToggleState()
                   || declick.getToggleState() || normalize.getToggleState();
     target.setEnabled (normalize.getToggleState());
+    denoiseEngine.setEnabled (denoise.getToggleState());
     process.setEnabled (any && DropZone::isAudioFile (drop.getFile()));
     note.setText (any ? "O resultado é um arquivo novo ao lado do original. Vindo da Biblioteca, ele aparece no Estúdio como "
                         "pista derivada da música, pronto para \"+ Live\"."_u
@@ -148,7 +163,14 @@ void EnhancePanel::resized()
     r.removeFromTop (12);
 
     constexpr int captionW = 100;
-    for (auto* b : { &denoise, &dereverb, &debleed, &declick })
+    denoise.setBounds (r.removeFromTop (26).withTrimmedLeft (captionW));
+    {
+        auto er = r.removeFromTop (30).withTrimmedLeft (captionW + 26);
+        engineLabel.setBounds (er.removeFromLeft (60));
+        denoiseEngine.setBounds (er.removeFromLeft (juce::jmin (400, er.getWidth())).reduced (0, 2));
+        r.removeFromTop (2);
+    }
+    for (auto* b : { &dereverb, &debleed, &declick })
         b->setBounds (r.removeFromTop (26).withTrimmedLeft (captionW));
     auto row = r.removeFromTop (30).withTrimmedLeft (captionW);
     normalize.setBounds (row.removeFromLeft (200));

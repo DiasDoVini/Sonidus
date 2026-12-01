@@ -1,9 +1,10 @@
 """Tratamento de áudio: cleans up a stem or a mix, and registers lane-FX renders made by the plugin.
 
-Every step is plain DSP (numpy/scipy). The UVR / Roformer restoration models that audio-separator can download
-were checked and are GPL-3.0 (anvuew de-reverb), CC-BY-NC (Sucial de-reverb/echo) or published without any
-license (aufr33 denoise, FoxJoy VR models, Gabox/unwa bleed), so none of them is used here. DeepFilterNet
-(MIT/Apache-2.0) is the candidate for an AI denoiser; it is not wired in yet.
+Denoise on voices uses DeepFilterNet3 (MIT/Apache-2.0, see dfn.py), downloaded on first use; everything else is
+plain DSP (numpy/scipy), and so is denoise on instruments or when the model can't be fetched (offline). The UVR /
+Roformer restoration models that audio-separator can download were checked and are GPL-3.0 (anvuew de-reverb),
+CC-BY-NC (Sucial de-reverb/echo) or published without any license (aufr33 denoise, FoxJoy VR models, Gabox/unwa
+bleed), so none of them is used here.
 
 Steps, in order: de-click → denoise → de-reverb/de-echo → bleed reduction → loudness normalization.
 """
@@ -321,6 +322,25 @@ def _stem_label(src: Path) -> str:
     return stem.split(" - ")[-1].strip() if " - " in stem else stem
 
 
+VOICE_WORDS = ("vocal", "voz", "vozes", "voice", "vox", "backing", "coro", "fala", "speech", "narra", "podcast")
+
+
+def _is_voice(src: Path) -> bool:
+    name = src.stem.lower()
+    return any(w in name for w in VOICE_WORDS)
+
+
+def _denoise_engine(o: dict, src: Path) -> str:
+    """"ai" (DeepFilterNet, trained on speech: great on voices, it would eat instruments) or "dsp" (spectral, any
+    material, stationary noise only). "auto" picks the AI for files named as vocals / speech."""
+    choice = str(o.get("denoise_engine", "auto"))
+    if choice == "dsp" or (choice == "auto" and not _is_voice(src)):
+        return "dsp"
+    from . import dfn
+
+    return "ai" if dfn.available() else "dsp"
+
+
 def enhance(ctx: JobContext) -> None:
     job = ctx.job
     src = Path(job.input)
@@ -341,7 +361,8 @@ def enhance(ctx: JobContext) -> None:
     before = measure(data, sr)
     notes = []
 
-    spectral = [s for s in ("denoise", "dereverb", "debleed") if s in steps]
+    engine = _denoise_engine(o, src) if "denoise" in steps else ""
+    spectral = [s for s in ("denoise", "dereverb", "debleed") if s in steps and not (s == "denoise" and engine == "ai")]
     span = 0.85 / max(1, len(steps))
     pos = 0.05
 
@@ -351,16 +372,25 @@ def enhance(ctx: JobContext) -> None:
         notes.append(f"{n} cliques")
         pos += span
 
+    if engine == "ai":
+        from . import dfn
+
+        ctx.stage("Removendo ruído (IA)", pos, pos + span)
+        data = dfn.denoise(data, sr, strength, ctx.report)
+        pos += span
+    if engine:
+        o["denoise_engine_used"] = engine
+        notes.append("ruído: IA (DeepFilterNet)" if engine == "ai" else "ruído: espectral")
+
     if spectral:
-        if spectral:
-            ctx.stage("Analisando o espectro", pos, pos + 0.02)
-            z = _stft(data, sr)
-            labels = {"denoise": "Removendo ruído", "dereverb": "Reduzindo reverb e eco", "debleed": "Reduzindo vazamento"}
-            for s in spectral:
-                ctx.stage(labels[s], pos, pos + span)
-                z = {"denoise": spectral_denoise, "dereverb": dereverb, "debleed": debleed}[s](z, sr, strength)
-                pos += span
-            data = _istft(z, sr, length)
+        ctx.stage("Analisando o espectro", pos, pos + 0.02)
+        z = _stft(data, sr)
+        labels = {"denoise": "Removendo ruído", "dereverb": "Reduzindo reverb e eco", "debleed": "Reduzindo vazamento"}
+        for s in spectral:
+            ctx.stage(labels[s], pos, pos + span)
+            z = {"denoise": spectral_denoise, "dereverb": dereverb, "debleed": debleed}[s](z, sr, strength)
+            pos += span
+        data = _istft(z, sr, length)
 
     if "normalize" in steps:
         ctx.stage("Normalizando loudness", pos, pos + span)
