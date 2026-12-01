@@ -177,7 +177,7 @@ void LibraryPanel::paint (juce::Graphics& g)
     g.drawText ("Biblioteca", head, juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText (juce::String (shownCount) + (shownCount == 1 ? " música processada" : " músicas processadas"),
+    g.drawText (juce::String (shownCount) + (shownCount == 1 ? " música processada"_u : " músicas processadas"_u),
                 r.removeFromTop (20), juce::Justification::centredLeft);
 
     if (rows.isEmpty())
