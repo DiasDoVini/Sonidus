@@ -18,7 +18,7 @@ struct EngineInfo
 
 struct JobOutput
 {
-    juce::String kind; // "audio" | "midi"
+    juce::String kind; // "audio" | "midi" | "score" (.musicxml sheet music)
     juce::String name;
     juce::File file;
 };
@@ -27,7 +27,7 @@ struct JobState
 {
     juce::String localId;   // stable id inside the plugin
     juce::String engineId;  // id assigned by the engine once submitted
-    juce::String type;      // "separate" | "drums2midi" | "notes2midi"
+    juce::String type;      // "separate" | "drums2midi" | "notes2midi" | "midi2sheet"
     juce::String title;
     juce::File input;
     juce::var options;

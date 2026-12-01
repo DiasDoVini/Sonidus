@@ -29,5 +29,7 @@ def registry() -> dict[str, TaskFn]:
     from .drums import drums_to_midi
     from .notes import notes_to_midi
     from .separation import separate
+    from .sheet import midi_to_sheet
 
-    return {"separate": separate, "drums2midi": drums_to_midi, "notes2midi": notes_to_midi}
+    return {"separate": separate, "drums2midi": drums_to_midi, "notes2midi": notes_to_midi,
+            "midi2sheet": midi_to_sheet}

@@ -73,6 +73,8 @@ static juce::Colour colourFor (const JobOutput& o)
 {
     if (o.kind == "midi")
         return Colours::midi;
+    if (o.kind == "score")
+        return Colours::ok;
     return Colours::accent;
 }
 
@@ -108,6 +110,11 @@ JobRow::JobRow (Session& s, const JobState& j, std::function<void (const juce::S
             studioButton.setColour (juce::TextButton::buttonColourId, Colours::accent);
             studioButton.setTooltip ("Ver as pistas, ouvir e mandar para o Live"_u);
             studioButton.onClick = [this] { openStudio (job.engineId, job.outputs.empty() ? juce::File() : job.outputs.front().file); };
+            if (job.type == "midi2sheet") // the editor opens a .musicxml in the score app instead of the Studio
+            {
+                studioButton.setButtonText ("Abrir");
+                studioButton.setTooltip ("Abre a partitura no app padrão (MuseScore, Finale, Sibelius...)"_u);
+            }
             addAndMakeVisible (studioButton);
         }
         juce::Array<juce::File> all;

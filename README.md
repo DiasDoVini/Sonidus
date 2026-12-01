@@ -10,6 +10,7 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Separar stems** | Divide uma música em faixas por instrumento, todas com o mesmo sample rate e o mesmo tamanho exato da original (somadas, reconstroem a música). Stems vazios são descartados. | BS-Roformer SW (6 stems), Mel-Roformer Karaoke (voz principal × backing vocals), Demucs v4 ft (4 stems, rápido), BS-Roformer (voz/playback) |
 | **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
 | **Notas → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano, baixo, guitarra/violão, outros (synth, pad, cordas) ou voz e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Na guitarra as cordas de uma batida viram um acorde (até 6 notas juntas); em "outros" harmônicos e vazamento fracos são descartados. A voz (principal, backing ou o stem de voz inteiro) vira uma melodia, uma nota por vez: vibrato continua sendo uma nota só, glissandos e "scoops" entram na nota de destino e sílabas repetidas na mesma altura são separadas. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico, baixo, guitarra, outros), pYIN + Basic Pitch (voz) |
+| **MIDI → Partitura** | Converte o MIDI do Sonidus (ou qualquer .mid) em partitura **MusicXML** para MuseScore, Finale, Sibelius ou Dorico: estima o pulso e os compassos a partir das notas (o MIDI transcrito não tem grid), detecta fórmula de compasso, anacruse, swing (escrito reto com a indicação "Swing") e tom, quantiza escolhendo por tempo entre colcheias, semicolcheias e tercinas (tercinas só onde existem de verdade) e escreve cada instrumento na sua pauta: piano em pauta dupla com divisão de mãos, baixo em clave de fá, guitarra/violão em sol 8vb, bateria em pauta de percussão com a notação usual (chimbal em "x", bumbo, caixa, tons, pratos). Pedal de sustain, ligaduras entre compassos, pausas e figuras agrupadas por tempo. Opção **partitura da banda**: uma partitura só com todas as partes da música, nos mesmos compassos. Também no Estúdio (ações da pista MIDI, atalho **P**, e **Partitura da música** nas ações da música) e na Biblioteca. | — (algoritmos próprios, sem dependências novas) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
 | **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado, baixo, guitarra, outros e voz (botão **→ MIDI** em cada stem com altura definida), régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
 
@@ -94,11 +95,20 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Bass.wav" --opt instrument=bass
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Guitar.wav" --opt instrument=guitar   # ou other
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Lead Vocals.wav" --opt instrument=vocals
+.venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt title="Minha música"
+.venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt "parts=Musica - Drums.mid;Musica - Bass.mid"
 .venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # precisão com gabarito
 .venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterar nas heurísticas
 .venv\Scripts\python tests\notes_eval.py synth                                # voz: melodia sintética com gabarito
 .venv\Scripts\python tests\notes_eval.py stems "C:\...\Sonidus\Musica"        # notas: métricas aproximadas em stems reais
 ```
+
+Opções do `midi2sheet`: `instrument` (`auto`, `piano`, `keys`, `bass`, `guitar`, `acoustic`, `vocals`, `drums`),
+`quantize` (`auto`, `16`, `8`), `time_signature` (`auto`, `4/4`, `3/4`, `6/8`, `12/8`...), `bpm`, `key` (ex.: `Em`, `Bb major`),
+`title`, `pedal` e `parts` (outros MIDIs para a partitura da banda). Sem `key`, o tom vem de `<música> - Analise.json`
+(ferramenta BPM e tom), senão da análise do stem harmônico, senão das notas. Os MIDIs irmãos da mesma música
+("Musica - X.mid") são usados para o grid, o compasso 1 e o tom, para que partituras feitas em separado batam.
+O resultado é `<midi>.musicxml` (ou `<música> - Partitura.musicxml` para a banda) ao lado do MIDI.
 
 Log da engine iniciada pelo plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
 
@@ -114,3 +124,7 @@ de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e 
 - **pYIN** (altura da voz): implementação do librosa (ISC), sem pesos para baixar.
 - MuScriptor foi avaliado e **não** foi incluído por ter licença não comercial. Para a voz, CREPE (`torchcrepe`, MIT,
   ~72 MB) e FCPE (`torchfcpe`, MIT, ~40 MB) ficaram para uma avaliação futura (exigem baixar pesos); PESTO é LGPL-3.0.
+- **MIDI → Partitura** não usa bibliotecas externas. music21 (BSD) e partitura (Apache-2.0) foram avaliados, mas
+  a quantização/notação de MIDI transcrito (sem grid) e a pauta de bateria precisavam de lógica própria de qualquer jeito.
+  Uma prévia da partitura dentro do plugin **não** foi incluída: o Verovio (renderizador) é **LGPL-3.0** e o SVG dele
+  usa recursos que o parser do JUCE não desenha; MuseScore e LilyPond são GPL. O MusicXML abre no app associado.

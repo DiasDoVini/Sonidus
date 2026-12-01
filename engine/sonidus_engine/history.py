@@ -60,6 +60,10 @@ def add_job(job) -> dict[str, Any] | None:
         return None
     with _lock:
         entries = load()
+        # A job that rewrote the files of an earlier one (converting a MIDI to sheet music again) replaces it.
+        rewritten = {_norm(o["path"]) for o in job.outputs}
+        entries = [e for e in entries
+                   if not e.get("outputs") or not all(_norm(o["path"]) in rewritten for o in e["outputs"])]
         parent = _parent_of(entries, job.input)
         entry = {
             "id": job.id,

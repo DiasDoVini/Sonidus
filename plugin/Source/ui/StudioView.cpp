@@ -570,7 +570,7 @@ void StudioView::open (const juce::String& requestedId)
         if (o.kind == "midi")
             addOutput (o, false);
     for (auto& o : entry->outputs)
-        if (o.kind != "midi")
+        if (o.kind == "audio")
             addOutput (o, false);
     // A transcription of an imported file: show the original audio as reference.
     if (entry->isTranscription() && juce::File (entry->source).existsAsFile())
@@ -581,7 +581,7 @@ void StudioView::open (const juce::String& requestedId)
             if (o.kind == "midi")
                 addOutput (o, true);
         for (auto& o : child->outputs)
-            if (o.kind != "midi")
+            if (o.kind == "audio")
                 addOutput (o, true);
     }
 

@@ -26,8 +26,13 @@ public:
 
     static bool isAudioFile (const juce::File& f);
 
+    /** Accept other files than audio, e.g. ("*.mid;*.midi", ".mid;.midi", "Escolha um arquivo MIDI"). */
+    void setFileTypes (juce::String chooserPatterns, juce::String extensions, juce::String chooserTitle);
+    bool accepts (const juce::File& f) const;
+
 private:
     juce::String hint;
+    juce::String patterns, extensions, title; // empty: audio files
     juce::File file;
     bool dragOver = false;
     std::unique_ptr<juce::FileChooser> chooser;

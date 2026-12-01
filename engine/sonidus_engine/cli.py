@@ -6,6 +6,7 @@
     python -m sonidus_engine.cli notes2midi "Song - Bass.wav" --opt instrument=bass
     python -m sonidus_engine.cli notes2midi "Song - Guitar.wav" --opt instrument=guitar   # or other
     python -m sonidus_engine.cli notes2midi "Song - Lead Vocals.wav" --opt instrument=vocals
+    python -m sonidus_engine.cli midi2sheet "Song - Piano.mid" --opt quantize=auto
 """
 
 import argparse
@@ -29,7 +30,7 @@ def _parse_value(v: str):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi"])
+    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi", "midi2sheet"])
     parser.add_argument("input")
     parser.add_argument("--out")
     parser.add_argument("--preset", default=None)

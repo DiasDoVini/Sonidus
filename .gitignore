@@ -13,3 +13,6 @@ plugin/external/
 .vscode/
 *.user
 Thumbs.db
+
+# Downloaded data (scripts\get-soundfont.ps1)
+engine/data/

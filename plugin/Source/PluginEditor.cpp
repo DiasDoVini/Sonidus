@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "StandaloneAudio.h"
+#include "ui/SheetPanel.h"
 
 using namespace sonidus;
 
@@ -63,6 +64,8 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     notesPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("notes2midi", f, o); };
     jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openResult (id, f); };
     libraryPanel.onOpen = [this] (const juce::String& id) { openSong (id); };
+    libraryPanel.onMakeScore = [this] (const juce::String& id) { SheetPanel::scoreOfEntry (*this, id); };
+    libraryPanel.onOpenScore = [] (const juce::File& f) { SheetPanel::openScore (f); };
     libraryPanel.onBeforeDelete = [this] (const juce::String& id)
     {
         // Windows won't delete files that are open for playback.
@@ -235,6 +238,8 @@ void SonidusEditor::openSong (const juce::String& entryId)
 
 void SonidusEditor::openResult (const juce::String& entryId, const juce::File& anyOutput)
 {
+    if (anyOutput.hasFileExtension (".musicxml")) // sheet music opens in its own app, not in the Estúdio
+        return SheetPanel::openScore (anyOutput);
     history->reload(); // the job may have finished a moment ago
     auto id = entryId;
     if (history->find (id) == nullptr && anyOutput != juce::File())

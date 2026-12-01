@@ -70,7 +70,9 @@ target_sources(Sonidus PRIVATE
     Source/ui/HomeView.cpp
     Source/ui/NavRail.cpp
     Source/ui/QueueDock.cpp
-    Source/ui/ToolsView.cpp)
+    Source/ui/ToolsView.cpp
+    Source/ui/SheetPanel.cpp
+    Source/ui/SheetActions.cpp)
 
 target_include_directories(Sonidus PRIVATE Source)
 

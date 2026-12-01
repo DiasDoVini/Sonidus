@@ -13,6 +13,8 @@ juce::String HistoryEntry::typeLabel() const
     if (type == "notes2midi")
         return noteinstruments::toolLabel (options.getProperty ("instrument", "keys").toString(),
                                            juce::File (source).getFileNameWithoutExtension());
+    if (type == "midi2sheet")
+        return "Partitura";
     return type;
 }
 
