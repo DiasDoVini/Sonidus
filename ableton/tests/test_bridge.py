@@ -113,11 +113,9 @@ live.Clip = types.SimpleNamespace(MidiNoteSpecification=lambda **kw: kw)
 sys.modules["Live"] = live
 
 
-class ControlSurface:
+class ControlSurface:  # as in Live 12.4.16: ableton.v2 has no log_message / update_display any more
     def __init__(self, c_instance): self.song = song
-    def log_message(self, *a): print("[log]", *a)
     def show_message(self, *a): print("[msg]", *a)
-    def update_display(self): pass
     def disconnect(self): pass
 
 
@@ -126,7 +124,13 @@ for name in ("ableton", "ableton.v2", "ableton.v2.control_surface"):
 sys.modules["ableton.v2.control_surface"].ControlSurface = ControlSurface
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from Sonidus.sonidus_bridge import PORT, SonidusBridge  # noqa: E402
+import Sonidus.sonidus_bridge as bridge_module  # noqa: E402
+from Sonidus.sonidus_bridge import SonidusBridge  # noqa: E402
+
+# A free port, so the test runs while Live (which owns 47822) is open.
+with socket.socket() as _probe:
+    _probe.bind(("127.0.0.1", 0))
+    PORT = bridge_module.PORT = _probe.getsockname()[1]
 
 # ---- run -------------------------------------------------------------------------------------
 bridge = SonidusBridge(None)

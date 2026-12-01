@@ -5,13 +5,21 @@ update_display(), which Live calls about every 100 ms.
 """
 
 import json
+import logging
 import socket
 
 import Live
 from ableton.v2.control_surface import ControlSurface
 
 PORT = 47822
-VERSION = "0.1.0"
+VERSION = "0.1.1"
+
+logger = logging.getLogger("Sonidus")
+
+# The listening socket lives at module level, not on the instance: if a previous instance died half-way
+# (an exception after bind), re-selecting the Control Surface would otherwise fail with "address in use"
+# while the orphaned socket keeps the port open with nobody answering.
+_server = None
 
 # Drum Rack presets tried in order when a MIDI drum track is created (first match wins).
 KIT_PREFERENCES = ("acoustic", "studio", "session", "kit-core", "kit")
@@ -38,20 +46,52 @@ class SonidusBridge(ControlSurface):
         self._clients = []  # [socket, pending bytes]
         self._open_server()
 
+    # -- Live API differences ------------------------------------------------------------------
+    # Live 12.4.16 dropped log_message (and update_display) from ableton.v2's ControlSurface. Only rely on
+    # what every version has, and never let a missing helper take the bridge down.
+    def _log(self, text):
+        legacy = getattr(super(), "log_message", None)
+        try:
+            if legacy is not None:
+                legacy(text)
+            else:
+                logger.info(text)
+        except Exception:
+            pass
+
+    def _show(self, text):
+        try:
+            self.show_message(text)
+        except Exception:
+            pass
+
     # -- lifecycle ---------------------------------------------------------------------------
     def _open_server(self):
+        global _server
+        if _server is not None:  # left over from an earlier instance of this script
+            try:
+                _server.close()
+            except OSError:
+                pass
+            _server = None
+        server = None
         try:
             server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             server.bind(("127.0.0.1", PORT))
             server.listen(8)
             server.setblocking(False)
-            self._server = server
-            self.log_message("Sonidus: ouvindo em 127.0.0.1:%d" % PORT)
-            self.show_message("Sonidus conectado")
+            self._server = _server = server
         except OSError as e:
-            self.log_message("Sonidus: não consegui abrir a porta %d: %s" % (PORT, e))
+            if server is not None:
+                server.close()
+            self._log("Sonidus: não consegui abrir a porta %d: %s" % (PORT, e))
+            self._show("Sonidus: porta %d ocupada (feche outra instância do Live)" % PORT)
+            return
+        self._log("Sonidus %s: ouvindo em 127.0.0.1:%d" % (VERSION, PORT))
+        self._show("Sonidus conectado")
 
     def disconnect(self):
+        global _server
         for client, _ in self._clients:
             try:
                 client.close()
@@ -63,15 +103,25 @@ class SonidusBridge(ControlSurface):
                 self._server.close()
             except OSError:
                 pass
+            if _server is self._server:
+                _server = None
             self._server = None
-        super().disconnect()
+        parent = getattr(super(), "disconnect", None)
+        if parent is not None:
+            parent()
 
     def update_display(self):
-        super().update_display()
+        # Live calls this about every 100 ms on its main thread; the base class may or may not have one.
+        parent = getattr(super(), "update_display", None)
+        if parent is not None:
+            try:
+                parent()
+            except Exception as e:
+                self._log("Sonidus: erro no update_display do Live: %r" % (e,))
         try:
             self._poll()
         except Exception as e:  # never let a socket problem break Live's UI loop
-            self.log_message("Sonidus: erro no poll: %r" % (e,))
+            self._log("Sonidus: erro no poll: %r" % (e,))
 
     # -- networking --------------------------------------------------------------------------
     def _poll(self):
@@ -135,7 +185,7 @@ class SonidusBridge(ControlSurface):
                 return self._set_song(msg)
             return {"ok": False, "error": "comando desconhecido: %s" % cmd}
         except Exception as e:
-            self.log_message("Sonidus: falha em %r: %r" % (line[:200], e))
+            self._log("Sonidus: falha em %r: %r" % (line[:200], e))
             return {"ok": False, "error": str(e)}
 
     def _ping(self):
@@ -224,7 +274,7 @@ class SonidusBridge(ControlSurface):
                 browser.load_item(item)
                 return item.name
         except Exception as e:
-            self.log_message("Sonidus: não consegui carregar um instrumento: %r" % (e,))
+            self._log("Sonidus: não consegui carregar um instrumento: %r" % (e,))
         try:
             track.insert_device(spec["fallback"])
             return spec["fallback"]
@@ -261,7 +311,7 @@ class SonidusBridge(ControlSurface):
                 browser.load_item(item)
                 return item.name
         except Exception as e:
-            self.log_message("Sonidus: não consegui carregar um kit: %r" % (e,))
+            self._log("Sonidus: não consegui carregar um kit: %r" % (e,))
         try:
             track.insert_device("Drum Rack")
             return "Drum Rack vazio"
