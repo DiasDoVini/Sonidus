@@ -15,6 +15,9 @@ public:
 
     std::function<void (const juce::File&, const juce::var&)> onProcess;
 
+    /** Preselects a file, as if it had been picked (used when the page is opened for a song or lane). */
+    void setFile (const juce::File& f) { if (picker.onPick) picker.onPick (f); }
+
     static constexpr int preferredHeight = 384;
 
     void paint (juce::Graphics&) override;

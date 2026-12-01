@@ -29,6 +29,19 @@ sem warp (todos os stems ficam alinhados sample a sample); o MIDI de bateria vir
 o de guitarra com uma guitarra, o de outros com um pad e o de voz com um coro/lead (o pedal de sustain é aplicado à duração das notas).
 Depois de atualizar o Sonidus rode de novo `scripts\install-live-script.ps1`: o Remote Script antigo não conhece os instrumentos novos.
 
+## Interface
+
+Tudo gira em torno da **música**:
+
+- **Início**: solte um arquivo (ou **Ctrl+O**) e escolha o preset. As músicas recentes aparecem como cartões com forma de onda, stems, MIDI e o progresso do que está rodando.
+- **Estúdio**: a música aberta. Selecione uma pista (clique, ↑/↓) e o painel **Ações** mostra o que dá para fazer com ela (→ MIDI, criar no Live, abrir o arquivo) e com a música inteira. O cartão **Próximo passo sugerido** propõe o passo seguinte, por exemplo a bateria em MIDI depois da separação. O `⋯` de cada pista (ou o clique direito) abre as mesmas ações.
+- **Fila**: a barra de baixo sempre mostra o job atual, quantos estão na fila e o último resultado (clique para abrir). A página Fila tem a lista completa.
+- **Ferramentas**: todas as ferramentas, incluindo as que estão por vir.
+- **Ctrl+K** busca músicas, ferramentas e ações. **?** mostra os atalhos.
+- A janela se adapta a tamanhos pequenos: o painel de ações vira uma coluna de ícones (**A** alterna).
+
+Design system, atalhos e como uma nova feature se registra (sem editar o editor): [docs/ui-redesign/README.md](docs/ui-redesign/README.md).
+
 ## Arquitetura
 
 ```
