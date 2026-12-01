@@ -102,14 +102,18 @@ def analyze(rhythm_source: Path, extra_sources: list[Path] | None = None) -> Gri
     `extra_sources` (bass, keys, guitar...) help where the drums are silent and to find the downbeats.
     """
     try:
-        from .analysis import analyze_rhythm  # provided by the BPM/key/chords tool
+        from .analysis import _mix_of, rhythm_of_signal  # provided by the BPM/key/chords tool
     except ImportError:
-        analyze_rhythm = None
-    if analyze_rhythm is not None:
+        rhythm_of_signal = None
+    if rhythm_of_signal is not None:
         try:
-            r = analyze_rhythm(str(rhythm_source))
+            # The band together, as the BPM e tom tool hears it: Beat This! on the drums alone tends to count
+            # half notes (Asa Morena: 60 BPM in 2/4 from the drums, 120 in 4/4 from the stems summed).
+            r = rhythm_of_signal(_mix_of([rhythm_source, *(extra_sources or [])]))
+            ts = r.get("time_signature") or 4
+            beats_per_bar = int(ts[0] if isinstance(ts, (list, tuple)) else ts)  # [num, den] per analysis.py
             g = Grid(float(r["bpm"]), [float(b) for b in r["beats"]], [float(d) for d in r["downbeats"]],
-                     int(r.get("time_signature") or 4), "analysis")
+                     beats_per_bar, "analysis")
             if len(g.beats) >= 8 and len(g.downbeats) >= 2:
                 g.number_beats()
                 return g

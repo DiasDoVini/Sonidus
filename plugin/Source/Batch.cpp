@@ -45,6 +45,15 @@ const std::vector<StepTemplate>& followUpSteps()
           [] (const juce::var& s) { return NotesPanel::optionsFor (s, "keys", 0.0); } },
         { "bass", "Baixo → MIDI"_u, "Transcreve o stem Bass", "notes2midi", "Bass", "Baixo → MIDI"_u,
           [] (const juce::var& s) { return NotesPanel::optionsFor (s, "bass", 0.0); } },
+        { "guitar", "Guitarra → MIDI"_u, "Transcreve o stem Guitar (pulado se a música não tiver guitarra)"_u,
+          "notes2midi", "Guitar", "Guitarra → MIDI"_u,
+          [] (const juce::var& s) { return NotesPanel::optionsFor (s, "guitar", 0.0); } },
+        { "other", "Outros → MIDI"_u, "Transcreve o stem Other (synth, pad, cordas)"_u,
+          "notes2midi", "Other", "Outros → MIDI"_u,
+          [] (const juce::var& s) { return NotesPanel::optionsFor (s, "other", 0.0); } },
+        { "vocals", "Voz → MIDI"_u, "Transcreve a melodia da voz principal (stem Lead Vocals ou Vocals)"_u,
+          "notes2midi", "Lead Vocals|Vocals", "Voz → MIDI"_u,
+          [] (const juce::var& s) { return NotesPanel::optionsFor (s, "vocals", 0.0); } },
     };
     return list;
 }
@@ -55,7 +64,7 @@ const std::vector<ChainPreset>& chainPresets()
         { "sep", "Só separar"_u, {}, "Só stems"_u },
         { "sep_drums", "Separar + Bateria → MIDI"_u, { "drums" }, "+ Bateria MIDI" },
         { "sep_keysbass", "Separar + Teclado & Baixo → MIDI"_u, { "keys", "bass" }, "+ Teclado e baixo MIDI" },
-        { "sep_all", "Separar + MIDI de tudo"_u, { "drums", "keys", "bass" }, "+ MIDI de tudo" },
+        { "sep_all", "Separar + MIDI de tudo"_u, { "drums", "keys", "bass", "guitar", "other", "vocals" }, "+ MIDI de tudo" },
     };
     return list;
 }
