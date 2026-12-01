@@ -16,7 +16,13 @@ public:
     /** Called with (input file, engine options) when the user hits Process. */
     std::function<void (const juce::File&, const juce::var&)> onProcess;
 
+    /** Preselects a file, as if it had been picked (used when the page is opened for a song or lane). */
+    void setFile (const juce::File& f) { if (picker.onPick) picker.onPick (f); }
+
     static constexpr int preferredHeight = 294;
+
+    /** (engine id, label) of each separation model, in menu order. */
+    static std::vector<std::pair<juce::String, juce::String>> presetChoices();
 
     void paint (juce::Graphics&) override;
     void resized() override;

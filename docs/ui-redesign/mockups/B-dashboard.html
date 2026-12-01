@@ -1,0 +1,65 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.side{width:248px;background:var(--s1);border-right:1px solid var(--line);padding:16px 12px;gap:4px}
+.si{padding:9px 10px;border-radius:10px;gap:10px}
+.si.on{background:var(--s3)}
+.cv{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:11px;flex:none}
+.tabs{gap:4px;padding:3px;background:var(--s2);border-radius:10px;border:1px solid var(--line)}
+.tab{padding:6px 14px;border-radius:8px;font-size:13px;color:var(--dim);font-weight:600}
+.tab.on{background:var(--s4);color:var(--text)}
+.steps{gap:0;margin:0 28px}
+.st{gap:10px;flex:1}
+.sc{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.ln{flex:1;height:2px;background:var(--s4);margin:0 10px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 28px}
+.fc{padding:16px;gap:10px;height:168px}
+.fi{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px}
+.overview{margin:16px 28px 0;height:64px;border-radius:12px;background:var(--s1);border:1px solid var(--line);overflow:hidden;position:relative}
+</style></head><body class="row" style="align-items:stretch">
+<div class="side col">
+  <div class="row" style="gap:10px;padding:0 6px 14px"><div class="logo">S</div><div class="h3">Sonidus</div><div class="grow"></div><span class="pill" style="height:24px;padding:0 9px;font-size:11px"><span class="dot"></span>GPU</span></div>
+  <div class="btn primary" style="justify-content:center;margin-bottom:12px">＋ Nova música</div>
+  <div class="cap" style="padding:6px 8px">Músicas</div>
+  <div class="si row on"><div class="cv" style="background:rgba(52,211,153,.16);color:var(--bass)">LE</div><div class="col grow"><div class="small" style="font-weight:600">Linha do Equador</div><div class="faint" style="font-size:11.5px">Pronta para VS · 3/4</div></div></div>
+  <div class="si row"><div class="cv" style="background:rgba(250,204,21,.14);color:var(--gtr)">AM</div><div class="col grow"><div class="small" style="font-weight:600">Asa Morena</div><div class="bar" style="margin-top:5px"><i style="width:42%"></i></div></div></div>
+  <div class="si row"><div class="cv" style="background:rgba(255,95,158,.16);color:var(--vox)">BP</div><div class="col grow"><div class="small" style="font-weight:600">Best Part</div><div class="faint" style="font-size:11.5px">Stems · 2/4</div></div></div>
+  <div class="si row"><div class="cv" style="background:rgba(56,189,248,.14);color:var(--piano)">IY</div><div class="col grow"><div class="small" style="font-weight:600">If You Don't Want My Love</div><div class="faint" style="font-size:11.5px">5 versões</div></div></div>
+  <div class="grow"></div>
+  <div class="cap" style="padding:6px 8px">Fila</div>
+  <div class="si col" style="gap:6px;background:var(--s2)"><div class="row small"><span>Asa Morena · stems</span><span class="grow"></span><span class="dim">42%</span></div><div class="bar"><i style="width:42%"></i></div><div class="faint" style="font-size:11.5px">depois: BPM e tom</div></div>
+</div>
+<div class="grow col" style="min-width:0">
+  <div class="row" style="height:72px;padding:0 28px;gap:14px;border-bottom:1px solid var(--line)">
+    <div class="col"><div class="h1" style="font-size:22px">Linha do Equador</div><div class="small dim">Claudio Zoli · 4:05 · 116 BPM · G maior</div></div>
+    <div class="grow"></div>
+    <div class="tabs row"><span class="tab on">Visão geral</span><span class="tab">Estúdio</span><span class="tab">Arquivos</span></div>
+  </div>
+  <div class="overview"><div data-wave="#8b6cff" style="position:absolute;inset:6px 10px"></div></div>
+  <div class="row" style="margin:20px 28px 0"><div class="cap">Montando o VS</div><div class="grow"></div><span class="small dim">3 de 4 etapas</span></div>
+  <div class="steps row" style="margin-top:10px">
+    <div class="row" style="gap:10px"><span class="sc" style="background:var(--ok);color:#0b1a14">✓</span><span class="small">Stems</span></div><div class="ln" style="background:var(--ok)"></div>
+    <div class="row" style="gap:10px"><span class="sc" style="background:var(--ok);color:#0b1a14">✓</span><span class="small">MIDI</span></div><div class="ln" style="background:var(--ok)"></div>
+    <div class="row" style="gap:10px"><span class="sc" style="background:var(--ok);color:#0b1a14">✓</span><span class="small">Click e guias</span></div><div class="ln"></div>
+    <div class="row" style="gap:10px"><span class="sc" style="background:var(--accent);color:#fff">4</span><span class="small" style="font-weight:600">Exportar VS</span></div>
+  </div>
+  <div class="cards">
+    <div class="card fc col"><div class="row" style="gap:10px"><span class="fi" style="background:var(--accentBg);color:var(--accent2)">≡</span><div class="h3">Stems</div><span class="grow"></span><span class="chip ok">✓ 13</span></div>
+      <div class="row" style="gap:5px;flex-wrap:wrap"><span class="chip"><span class="d" style="background:var(--vox)"></span>Voz</span><span class="chip"><span class="d" style="background:var(--bv)"></span>Backing</span><span class="chip"><span class="d" style="background:var(--drums)"></span>Bateria</span><span class="chip"><span class="d" style="background:var(--bass)"></span>Baixo</span><span class="chip">+9</span></div>
+      <div class="row" style="gap:6px;margin-top:auto"><span class="btn sm">Ouvir no Estúdio</span><span class="btn sm ghost">Separar de novo</span></div></div>
+    <div class="card fc col"><div class="row" style="gap:10px"><span class="fi" style="background:rgba(76,195,255,.14);color:var(--midi)">♪</span><div class="h3">MIDI</div><span class="grow"></span><span class="chip midi">1 de 3</span></div>
+      <div class="col small" style="gap:6px"><div class="row"><span>Bateria</span><span class="grow"></span><span style="color:var(--ok)">✓ 2669 notas</span></div><div class="row"><span>Baixo</span><span class="grow"></span><span class="dim">—</span></div><div class="row"><span>Teclado</span><span class="grow"></span><span class="dim">—</span></div></div>
+      <div class="row" style="gap:6px;margin-top:auto"><span class="btn sm primary">Converter baixo e teclado</span></div></div>
+    <div class="card fc col"><div class="row" style="gap:10px"><span class="fi" style="background:rgba(245,185,66,.14);color:var(--warn)">♯</span><div class="h3">BPM, tom e acordes</div></div>
+      <div class="row" style="gap:16px"><div class="col"><span class="h2">116</span><span class="faint small">BPM</span></div><div class="col"><span class="h2">G</span><span class="faint small">tom</span></div><div class="col"><span class="h2">G D Em C</span><span class="faint small">acordes</span></div></div>
+      <div class="row" style="gap:6px;margin-top:auto"><span class="btn sm">Ver cifra</span><span class="btn sm ghost">Mandar BPM ao Live</span></div></div>
+    <div class="card fc col"><div class="row" style="gap:10px"><span class="fi" style="background:rgba(45,212,167,.14);color:var(--ok)">◷</span><div class="h3">Click e guias</div><span class="grow"></span><span class="chip ok">✓</span></div>
+      <div class="small dim">Click 116 BPM + guias faladas (Intro, Verso, Refrão…) a partir da estrutura detectada.</div>
+      <div class="row" style="gap:6px;margin-top:auto"><span class="btn sm">Editar marcações</span></div></div>
+    <div class="card fc col" style="border-color:rgba(139,108,255,.55);background:linear-gradient(160deg,rgba(139,108,255,.12),var(--s1) 60%)"><div class="row" style="gap:10px"><span class="fi" style="background:var(--accent);color:#fff">⇪</span><div class="h3">Exportar VS</div></div>
+      <div class="small dim">Pasta com stems + click + guias + MIDI, nomeados e no mesmo tamanho. Pronto para o Live ou para o seu player de VS.</div>
+      <div class="row" style="gap:6px;margin-top:auto"><span class="btn sm primary">Exportar agora</span><span class="btn sm ghost">＋ Live</span></div></div>
+    <div class="card fc col" style="border-style:dashed"><div class="row" style="gap:10px"><span class="fi" style="background:var(--s3);color:var(--dim)">＋</span><div class="h3 dim">Mais ações</div></div>
+      <div class="row" style="gap:5px;flex-wrap:wrap"><span class="chip out">Partitura</span><span class="chip out">Tratar áudio</span><span class="chip out">Guitarra → MIDI</span><span class="chip out">Vozes → MIDI</span></div></div>
+  </div>
+</div>
+<script src="wave.js"></script></body></html>
