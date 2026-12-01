@@ -5,6 +5,7 @@
 #include "LiveBridge.h"
 #include "StemPlayer.h"
 #include "SonidusLookAndFeel.h"
+#include "LaneFxEditor.h"
 #include <set>
 
 namespace sonidus
@@ -30,6 +31,8 @@ public:
     std::function<void (const juce::File&)> onConvertDrums;
     /** Asked to transcribe a pitched stem; instrument is "keys" or "bass". */
     std::function<void (const juce::File&, const juce::String& instrument)> onConvertNotes;
+    /** Starts an engine job (lane FX: registers a rendered file as a derived track). */
+    std::function<void (const juce::String& type, const juce::File& input, const juce::var& options)> onSubmit;
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
@@ -64,6 +67,9 @@ public:
     void setTrackSolo (int index, bool);
     void setTrackGain (int index, float);
     void sendToLive (int index);
+    /** Opens (or closes, if already open for it) the effect editor of an audio lane. */
+    void toggleFx (int index);
+    bool hasFx (int index) const;
     void notify (const juce::String& message, bool isError = false);
     /** Standalone: which device the preview plays on (shown under the title). */
     void setOutputInfo (const juce::String& info) { outputInfo = info; repaint(); }
@@ -104,6 +110,8 @@ private:
     juce::Component stack;
     juce::OwnedArray<TrackRow> rows;
     std::unique_ptr<Playhead> playhead;
+    juce::SharedResourcePointer<LaneFxStore> fxStore;
+    std::unique_ptr<LaneFxEditor> fxEditor;
     juce::ScrollBar hScroll { false };
 
     juce::Rectangle<int> titleArea, timeArea, livePillArea;

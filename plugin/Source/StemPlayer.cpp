@@ -7,8 +7,9 @@ namespace sonidus
 class StemPlayer::Mix : public juce::PositionableAudioSource
 {
 public:
-    Mix (std::vector<std::unique_ptr<Stem>>& s, std::array<Controls, maxStems>& c, juce::int64 length)
-        : stems (s), controls (c), length (length) {}
+    Mix (std::vector<std::unique_ptr<Stem>>& s, std::array<Controls, maxStems>& c,
+         std::array<std::shared_ptr<Insert>, maxStems>& fx, juce::int64 length)
+        : stems (s), controls (c), inserts (fx), length (length) {}
 
     void prepareToPlay (int samplesPerBlock, double sampleRate) override
     {
@@ -42,6 +43,8 @@ public:
                 const bool audible = ! c.mute.load() && (! anySolo || c.solo.load());
                 if (! audible)
                     continue;
+                if (auto* fx = inserts[i].get())
+                    fx->process (temp, n);
                 const float g = c.gain.load();
                 for (int ch = 0; ch < info.buffer->getNumChannels(); ++ch)
                     info.buffer->addFrom (ch, info.startSample + done, temp, juce::jmin (ch, 1), 0, n, g);
@@ -65,6 +68,7 @@ public:
 private:
     std::vector<std::unique_ptr<Stem>>& stems;
     std::array<Controls, maxStems>& controls;
+    std::array<std::shared_ptr<Insert>, maxStems>& inserts;
     juce::int64 length;
     juce::int64 pos = 0;
     juce::AudioBuffer<float> temp;
@@ -135,7 +139,7 @@ bool StemPlayer::load (const juce::Array<juce::File>& files)
             c.mute = false;
             c.solo = false;
         }
-        newMix = std::make_unique<Mix> (stems, controls, length);
+        newMix = std::make_unique<Mix> (stems, controls, inserts, length);
         newMix->prepareToPlay (blockSize, fileRate);
         newResampler = std::make_unique<juce::ResamplingAudioSource> (newMix.get(), false, 2);
         newResampler->setResamplingRatio (fileRate / hostRate);
@@ -157,6 +161,8 @@ void StemPlayer::unload()
     resampler.reset();
     mix.reset();
     stems.clear();
+    for (auto& fx : inserts)
+        fx.reset();
     numStems = 0;
     lengthSamples = 0;
     position = 0;
@@ -210,6 +216,19 @@ void StemPlayer::setStemSolo (int index, bool soloed)
 {
     if (juce::isPositiveAndBelow (index, maxStems))
         controls[(size_t) index].solo = soloed;
+}
+
+void StemPlayer::setStemInsert (int index, std::shared_ptr<Insert> insert)
+{
+    if (! juce::isPositiveAndBelow (index, maxStems))
+        return;
+    if (insert != nullptr)
+        insert->prepare (fileRate, 16384);
+    {
+        const juce::ScopedLock sl (lock);
+        std::swap (inserts[(size_t) index], insert);
+    }
+    // The old insert (if any) is released here, outside the audio lock.
 }
 
 void StemPlayer::process (juce::AudioBuffer<float>& buffer, int numSamples)

@@ -2,6 +2,7 @@
 //   SonidusSnapshot.exe <out.png> [drums]
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "LaneFx.h"
 
 class SnapshotApp : public juce::JUCEApplication, private juce::Timer
 {
@@ -64,6 +65,22 @@ public:
             if ((a = a.unquoted()).startsWith ("session="))
                 demo = juce::JSON::parse (juce::File (a.fromFirstOccurrenceOf ("=", false, false)));
         processor->getSession().restore (demo);
+
+        // fx=<preset index>: puts that lane-FX preset on every audio lane of the studio entry (in memory only).
+        sonidus::LaneFxStore::persist = false;
+        for (auto a : args)
+            if ((a = a.unquoted()).startsWith ("fx="))
+            {
+                auto& presets = sonidus::FxSettings::presets();
+                auto idx = juce::jlimit (0, (int) presets.size() - 1, a.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+                juce::SharedResourcePointer<sonidus::HistoryStore> history;
+                auto id = processor->getUiSettings().getProperty ("studioEntry", "").toString();
+                if (auto* e = history->find (id))
+                    for (auto& o : e->outputs)
+                        if (o.kind == "audio")
+                            fxStore->set (o.file, presets[(size_t) idx].second);
+                juce::Logger::writeToLog ("fx preset " + presets[(size_t) idx].first + " on entry " + id);
+            }
         processor->getSession().submit ("separate", juce::File ("C:/Musicas/Ao Vivo - Ensaio.wav"), juce::var (new juce::DynamicObject()));
 
         editor.reset (processor->createEditor());
@@ -194,6 +211,7 @@ private:
     bool clicked = false;
     bool playTest = false;
     bool audioTest = false;
+    juce::SharedResourcePointer<sonidus::LaneFxStore> fxStore; // keeps fx= settings alive until the Studio holds them
     std::unique_ptr<SonidusProcessor> processor;
     std::unique_ptr<juce::AudioProcessorEditor> editor;
     std::unique_ptr<juce::DocumentWindow> window;

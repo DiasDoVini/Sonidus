@@ -61,6 +61,12 @@ def add_job(job) -> dict[str, Any] | None:
     with _lock:
         entries = load()
         parent = _parent_of(entries, job.input)
+        # Derived from a derived track (e.g. FX on a denoised vocal): attach to the song itself, since the
+        # Studio shows one song with all of its derived tracks.
+        seen = set()
+        while parent and parent.get("parent") and parent["id"] not in seen:
+            seen.add(parent["id"])
+            parent = next((e for e in entries if e["id"] == parent["parent"]), parent)
         entry = {
             "id": job.id,
             "type": job.type,

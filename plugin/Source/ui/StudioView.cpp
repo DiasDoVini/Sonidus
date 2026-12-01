@@ -221,6 +221,10 @@ public:
         else
         {
             addAndMakeVisible (gain);
+            fxButton.setTooltip ("Efeitos desta pista: EQ, compressor, reverb, delay… (ouve na hora; \"Aplicar\" cria uma nova pista)"_u);
+            fxButton.onClick = [this] { view.toggleFx (index); };
+            addAndMakeVisible (fxButton);
+            refreshFx();
         }
 
         const auto transcription = t.isMidi || t.derived ? juce::String() : transcriptionFor (t.name);
@@ -394,6 +398,11 @@ public:
         soloButton.setBounds (bottom.removeFromLeft (26));
         bottom.removeFromLeft (8);
         liveButton.setBounds (bottom.removeFromRight (62));
+        if (fxButton.isVisible())
+        {
+            bottom.removeFromRight (4);
+            fxButton.setBounds (bottom.removeFromRight (34));
+        }
         if (midiButton.isVisible())
         {
             bottom.removeFromRight (4);
@@ -419,6 +428,12 @@ public:
             juce::Component::mouseWheelMove (e, w); // vertical: let the viewport scroll
     }
 
+    void refreshFx()
+    {
+        const bool on = view.hasFx (index);
+        fxButton.setColour (juce::TextButton::buttonColourId, on ? Colours::accent : Colours::panelHi);
+    }
+
     void refreshToggles()
     {
         muteButton.setToggleState (track().mute, juce::dontSendNotification);
@@ -429,7 +444,7 @@ private:
     StudioView& view;
     int index;
     DragGrip grip;
-    juce::TextButton muteButton { "M" }, soloButton { "S" }, liveButton { "+ Live" }, midiButton { "→ MIDI"_u };
+    juce::TextButton muteButton { "M" }, soloButton { "S" }, liveButton { "+ Live" }, midiButton { "→ MIDI"_u }, fxButton { "FX" };
     juce::Slider gain;
 };
 
@@ -481,6 +496,7 @@ StudioView::~StudioView()
 
 void StudioView::close()
 {
+    fxEditor.reset();
     player.unload();
     rows.clear();
     tracks.clear();
@@ -586,6 +602,9 @@ void StudioView::open (const juce::String& requestedId)
     for (auto& t : tracks)
         if (t->playerIndex >= 0 && t->mute)
             player.setStemMute (t->playerIndex, true);
+    for (auto& t : tracks)
+        if (t->playerIndex >= 0)
+            player.setStemInsert (t->playerIndex, fxStore->live (t->file)); // the lane's saved FX
     length = juce::jmax (length, player.getLength());
 
     if (reopening)
@@ -778,6 +797,50 @@ void StudioView::sendToLive (int index)
         live->importAudio (t.name, t.file, done);
 }
 
+bool StudioView::hasFx (int index) const
+{
+    auto s = fxStore->get (tracks[(size_t) index]->file);
+    return ! s.isNeutral();
+}
+
+void StudioView::toggleFx (int index)
+{
+    auto& t = *tracks[(size_t) index];
+    if (fxEditor != nullptr && fxEditor->getStem() == t.file)
+    {
+        fxEditor.reset();
+        return;
+    }
+    fxEditor = std::make_unique<LaneFxEditor> (*fxStore, t.file, t.name);
+    juce::Component::SafePointer<StudioView> safe (this);
+    fxEditor->onClose = [safe]
+    {
+        if (safe != nullptr)
+            juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->fxEditor.reset(); });
+    };
+    fxEditor->onMessage = [safe] (const juce::String& m, bool err)
+    {
+        if (safe != nullptr)
+            safe->notify (m, err);
+    };
+    const auto laneName = t.name;
+    fxEditor->onRendered = [safe, laneName] (const juce::File& stem, const juce::File& rendered, const FxSettings& fx)
+    {
+        if (safe == nullptr)
+            return;
+        auto* opts = new juce::DynamicObject();
+        opts->setProperty ("rendered", rendered.getFullPathName());
+        opts->setProperty ("name", laneName + " FX");
+        opts->setProperty ("preset", fx.preset);
+        opts->setProperty ("chain", fx.toVar());
+        if (safe->onSubmit)
+            safe->onSubmit ("fx", stem, juce::var (opts));
+        safe->notify ("\"" + laneName + " FX\" renderizada — aparece aqui como nova pista em instantes"_u);
+    };
+    addAndMakeVisible (*fxEditor);
+    resized();
+}
+
 void StudioView::sendAllToLive()
 {
     int n = 0;
@@ -804,6 +867,9 @@ void StudioView::timerCallback()
             scrollBy (pos - visibleSeconds() * 0.05 - viewStart);
     }
 
+    if (fxEditor != nullptr)
+        for (auto* r : rows)
+            r->refreshFx();
     playButton.setButtonText (player.isPlaying() ? "Pause" : "Play");
     playhead->repaint();
     repaint (0, 0, getWidth(), 56); // time display and Live status
@@ -933,6 +999,15 @@ void StudioView::resized()
         y += h;
     }
     stack.setSize (w, juce::jmax (y, 1));
+
+    if (fxEditor != nullptr)
+    {
+        auto area = getLocalBounds().withTrimmedTop (56 + rulerHeight);
+        fxEditor->setBounds (area.withSizeKeepingCentre (juce::jmin (area.getWidth() - 20, LaneFxEditor::preferredWidth),
+                                                         juce::jmin (area.getHeight() - 10, LaneFxEditor::preferredHeight))
+                                 .withY (area.getY() + 6));
+        fxEditor->toFront (false);
+    }
 
     if (fitPending && length > 0 && w > headerWidth)
     {

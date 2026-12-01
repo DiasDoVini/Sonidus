@@ -15,6 +15,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
       separatePanel (p.getUiSettings(), *history),
       drumsPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
       notesPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
+      enhancePanel (p.getUiSettings(), *history),
       jobList (p.getSession()),
       libraryPanel (*history),
       studioView (p.getPlayer(), *history)
@@ -24,6 +25,8 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     separatePanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("separate", f, o); };
     drumsPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("drums2midi", f, o); };
     notesPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("notes2midi", f, o); };
+    enhancePanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("enhance", f, o); };
+    studioView.onSubmit = [this] (const juce::String& type, const juce::File& f, const juce::var& o) { submit (type, f, o); };
     jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openInStudio (id, f); };
     libraryPanel.onOpen = [this] (const juce::String& id) { openInStudio (id); };
     libraryPanel.onBeforeDelete = [this] (const juce::String& id)
@@ -53,6 +56,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     addChildComponent (separatePanel);
     addChildComponent (drumsPanel);
     addChildComponent (notesPanel);
+    addChildComponent (enhancePanel);
     addChildComponent (libraryPanel);
     addChildComponent (studioView);
     addAndMakeVisible (jobList);
@@ -63,6 +67,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
         { "Teclado & Baixo → MIDI"_u, &notesPanel },
         { "Biblioteca", &libraryPanel, true },
         { "Estúdio"_u, &studioView, true },
+        { "Tratamento de áudio"_u, &enhancePanel },
         { "BPM e tom", nullptr },
         { "Click e guias", nullptr },
         { "Exportar VS", nullptr },
@@ -336,11 +341,13 @@ void SonidusEditor::resized()
     jobList.setVisible (true);
     auto panelHeight = tool.panel == &drumsPanel ? DrumsPanel::preferredHeight
                      : tool.panel == &notesPanel ? NotesPanel::preferredHeight
+                     : tool.panel == &enhancePanel ? EnhancePanel::preferredHeight
                                                  : SeparatePanel::preferredHeight;
     auto panelArea = main.removeFromTop (panelHeight);
     separatePanel.setBounds (panelArea);
     drumsPanel.setBounds (panelArea);
     notesPanel.setBounds (panelArea);
+    enhancePanel.setBounds (panelArea);
     main.removeFromTop (12);
     jobList.setBounds (main);
 }
