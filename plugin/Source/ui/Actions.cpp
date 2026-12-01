@@ -314,6 +314,20 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     }
     {
         Action a;
+        a.id = "live_session";
+        a.label = "Música para o Session (repertório)"_u;
+        a.description = "Uma linha no Session do Live com os stems desta música, o nome e o andamento dela; "
+                        "cria as faixas que faltarem"_u;
+        a.icon = "live";
+        a.colour = Colours::accent;
+        a.order = 55;
+        a.key = juce::KeyPress ('r');
+        a.forSong = [] (const ActionContext&) { return true; };
+        a.run = [h] (const ActionContext&) { h->getStudio().sendToSession(); };
+        registry.add (std::move (a));
+    }
+    {
+        Action a;
         a.id = "song_folder";
         a.label = "Abrir pasta da música"_u;
         a.description = "Os arquivos desta música no Explorer"_u;

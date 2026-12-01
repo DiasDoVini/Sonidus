@@ -95,6 +95,8 @@ public:
     /** Standalone: which device the preview plays on (shown under the title). */
     void setOutputInfo (const juce::String& info) { outputInfo = info; repaint(); }
     void sendAllToLive();
+    /** This song's audio lanes (not muted) as one row of Live's Session view: the repertoire / set list. */
+    void sendToSession();
 
     // Lane selection and the lane menu (the editor fills both from the action registry).
     int getNumTracks() const { return (int) tracks.size(); }
@@ -140,7 +142,7 @@ private:
     int selectedTrack = -1;
 
     juce::TextButton playButton, stopButton, zoomInButton { "+" }, zoomOutButton { "-" }, fitButton { "Ajustar" },
-        allToLiveButton { "Todas para o Live" };
+        allToLiveButton { "Todas para o Live" }, sessionButton { "Para o Session" };
     std::unique_ptr<Ruler> ruler;
     std::unique_ptr<ChordLane> chordLane;
     SongAnalysis analysis;

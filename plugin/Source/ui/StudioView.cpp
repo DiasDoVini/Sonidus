@@ -547,7 +547,11 @@ StudioView::StudioView (StemPlayer& p, HistoryStore& h) : player (p), history (h
     allToLiveButton.setColour (juce::TextButton::buttonColourId, Colours::accentDim);
     allToLiveButton.setTooltip ("Cria uma faixa no Ableton para cada pista não mutada, todas no compasso 1"_u);
     allToLiveButton.onClick = [this] { sendAllToLive(); };
-    for (auto* b : { &playButton, &stopButton, &zoomInButton, &zoomOutButton, &fitButton, &allToLiveButton })
+    sessionButton.setColour (juce::TextButton::buttonColourId, Colours::accentDim);
+    sessionButton.setTooltip ("Põe esta música numa linha do Session do Live (repertório): cada stem na faixa com o "
+                              "mesmo nome, criando as que faltarem, e a linha com o nome e o andamento da música"_u);
+    sessionButton.onClick = [this] { sendToSession(); };
+    for (auto* b : { &playButton, &stopButton, &zoomInButton, &zoomOutButton, &fitButton, &allToLiveButton, &sessionButton })
         addAndMakeVisible (b);
     for (auto* b : { &stopButton, &zoomInButton, &zoomOutButton, &fitButton })
         b->setColour (juce::TextButton::buttonColourId, Colours::panelHi);
@@ -557,6 +561,7 @@ StudioView::StudioView (StemPlayer& p, HistoryStore& h) : player (p), history (h
     zoomOutButton.getProperties().set ("icon", "minus");
     fitButton.getProperties().set ("icon", "fit");
     allToLiveButton.getProperties().set ("icon", "live");
+    sessionButton.getProperties().set ("icon", "live");
     zoomInButton.setButtonText ({});
     zoomOutButton.setButtonText ({});
     stopButton.setButtonText ({});
@@ -1125,6 +1130,44 @@ void StudioView::sendAllToLive()
         notify ("Todas as pistas estão mutadas"_u, true);
 }
 
+void StudioView::sendToSession()
+{
+    if (live->getStatus() == LiveBridge::Status::unavailable)
+    {
+        notify ("Ableton não encontrado. Ative o Control Surface \"Sonidus\" em Preferências → Link, Tempo & MIDI"_u, true);
+        return;
+    }
+    // Audio only (stems, Click, Guia, FX renders): a set list plays recordings. Muted lanes stay out, as in
+    // "Todas para o Live" (the kit pieces are muted because they add up to Drums).
+    juce::Array<juce::var> stems;
+    for (auto& t : tracks)
+    {
+        if (t->isMidi || t->mute || ! t->file.existsAsFile())
+            continue;
+        auto* st = new juce::DynamicObject();
+        st->setProperty ("name", t->name);
+        st->setProperty ("path", t->file.getFullPathName());
+        st->setProperty ("color", (int) (t->colour.getARGB() & 0xffffff));
+        stems.add (juce::var (st));
+    }
+    if (stems.isEmpty())
+    {
+        notify ("Nenhuma pista de áudio não mutada para o Session"_u, true);
+        return;
+    }
+    // The edited grid of Click e guias is the most exact tempo; otherwise the BPM e tom analysis.
+    const double bpm = hasGrid && guideGrid.bpm > 0 ? guideGrid.bpm : analysis.bpm;
+    const int signature = hasGrid && guideGrid.bpm > 0 ? guideGrid.timeSignature
+                        : analysis.hasRhythm() ? analysis.beatsPerBar : 0;
+    juce::Component::SafePointer<StudioView> safe (this);
+    notify ("Enviando \"" + title + "\" para o Session do Live…"_u);
+    live->sessionSong (title, bpm, signature, juce::var (stems), [safe] (bool ok, const juce::String& msg)
+    {
+        if (safe != nullptr)
+            safe->notify (msg, ! ok);
+    });
+}
+
 void StudioView::timerCallback()
 {
     if (openId.isEmpty() && awaitingRender.isNotEmpty() && juce::Time::getMillisecondCounter() - awaitingSince > 60000)
@@ -1261,6 +1304,7 @@ void StudioView::resized()
     const bool hasContent = openId.isNotEmpty();
     for (juce::Component* c : { (juce::Component*) &playButton, (juce::Component*) &stopButton, (juce::Component*) &zoomInButton,
                                 (juce::Component*) &zoomOutButton, (juce::Component*) &fitButton, (juce::Component*) &allToLiveButton,
+                                (juce::Component*) &sessionButton,
                                 (juce::Component*) ruler.get(), (juce::Component*) chordLane.get(),
                                 (juce::Component*) &viewport, (juce::Component*) playhead.get(),
                                 (juce::Component*) &hScroll })
@@ -1273,6 +1317,8 @@ void StudioView::resized()
     auto controls = bar.reduced (0, 13);
     constexpr int transportW = 64 + 6 + 56 + 140 + 28 + 4 + 28 + 4 + 64;
     allToLiveButton.setBounds (controls.removeFromRight (150));
+    controls.removeFromRight (6);
+    sessionButton.setBounds (controls.removeFromRight (136));
     controls.removeFromRight (8);
     const bool showPill = controls.getWidth() - transportW - 240 >= 130;
     livePillArea = showPill ? controls.removeFromRight (130).withSizeKeepingCentre (130, 26) : juce::Rectangle<int>();

@@ -23,9 +23,34 @@ class Clip:
         self.notes.extend(specs)
 
 
+class ClipSlot:
+    def __init__(self):
+        self.clip = None
+
+    @property
+    def has_clip(self):
+        return self.clip is not None
+
+    def delete_clip(self):
+        self.clip = None
+
+    def create_audio_clip(self, path):
+        calls.append(("slot_audio_clip", path))
+        self.clip = Clip("audio")
+        self.clip.path, self.clip.name, self.clip.looping = path, "", True
+
+
+class Scene:
+    def __init__(self):
+        self.name, self.tempo, self.tempo_enabled = "", -1.0, False
+        self.time_signature_numerator, self.time_signature_denominator, self.time_signature_enabled = 4, 4, False
+
+
 class Track:
-    def __init__(self, kind):
+    def __init__(self, kind, scenes=0):
         self.kind, self.name, self.arrangement_clips, self.devices, self.mute = kind, "", [], [], False
+        self.has_audio_input, self.is_foldable, self.color = kind == "audio", False, 0
+        self.clip_slots = [ClipSlot() for _ in range(scenes)]
 
     def create_audio_clip(self, path, pos):
         assert self.kind == "audio"
@@ -43,6 +68,7 @@ class Track:
 
 class View:
     selected_track = None
+    selected_scene = None
 
 
 class CuePoint:
@@ -58,6 +84,7 @@ class Song:
 
     def __init__(self):
         self.tracks, self.view, self.cue_points = [], View(), []
+        self.scenes = [Scene() for _ in range(8)]
 
     def set_or_delete_cue(self):
         for c in self.cue_points:
@@ -67,10 +94,15 @@ class Song:
         self.cue_points.append(CuePoint(self.current_song_time))
 
     def create_audio_track(self, index):
-        self.tracks.append(Track("audio"))
+        self.tracks.append(Track("audio", len(self.scenes)))
 
     def create_midi_track(self, index):
-        self.tracks.append(Track("midi"))
+        self.tracks.append(Track("midi", len(self.scenes)))
+
+    def create_scene(self, index):
+        self.scenes.append(Scene())
+        for t in self.tracks:
+            t.clip_slots.append(ClipSlot())
 
 
 class BrowserItem:
@@ -196,6 +228,41 @@ r = send({"cmd": "set_song", "tempo": 95.0, "signature": 3,
 assert r["ok"] and song.tempo == 95.0 and song.signature_numerator == 3, r
 assert sorted((c.time, c.name) for c in song.cue_points) == [(8.0, "Intro"), (40.5, "Refrão")], song.cue_points
 assert song.current_song_time == 3.0  # playhead restored
+# ---- Session view: one row per song ----------------------------------------------------------
+by_name = {t.name: t for t in song.tracks}
+drums = by_name["Drums"]  # created by import_audio above: reused, not duplicated
+n_tracks = len(song.tracks)
+song.tracks.append(Track("midi", len(song.scenes)))
+song.tracks[-1].name = "Click"  # a MIDI track named like a stem is not an audio column
+r = send({"cmd": "session_song", "song": "Asa Morena", "tempo": 120.0, "signature": 4, "stems": [
+    {"name": "Drums", "path": "C:/x/Drums.wav", "color": 0x00ffcc},
+    {"name": "Bass", "path": "C:/x/Bass.wav", "color": 0x8899ff},
+    {"name": "click", "path": "C:/x/Click.wav"}]})
+assert r["ok"] and r["scene"] == 0, r
+assert len(song.tracks) == n_tracks + 1 + 2, [t.name for t in song.tracks]  # Bass and click created
+bass = [t for t in song.tracks if t.name == "Bass"][0]
+assert bass.color == 0x8899ff and drums.color == 0  # only new tracks take the Sonidus colour
+row = song.scenes[0]
+assert row.name == "Asa Morena" and row.tempo == 120.0 and row.tempo_enabled and row.time_signature_numerator == 4
+clip = drums.clip_slots[0].clip
+assert clip.path == "C:/x/Drums.wav" and clip.name == "Asa Morena" and clip.warping is False and clip.looping is False
+assert song.view.selected_scene is row
+# The next song goes on the next row, even when the first row's name was cleared by hand.
+r = send({"cmd": "session_song", "song": "Outra", "tempo": 72.0, "signature": 3,
+          "stems": [{"name": "Drums", "path": "C:/y/Drums.wav"}]})
+assert r["ok"] and r["scene"] == 1 and song.scenes[1].time_signature_numerator == 3, r
+# Sending a song again replaces its row instead of adding one.
+r = send({"cmd": "session_song", "song": "asa morena", "tempo": 121.0,
+          "stems": [{"name": "Drums", "path": "C:/x/Drums v2.wav"}]})
+assert r["ok"] and r["scene"] == 0 and drums.clip_slots[0].clip.path == "C:/x/Drums v2.wav", r
+assert song.scenes[0].tempo == 121.0
+# A full set list grows by a new row at the end.
+for i in range(2, 8):
+    song.scenes[i].name = "Música %d" % i
+r = send({"cmd": "session_song", "song": "Nona", "stems": [{"name": "Drums", "path": "C:/z/Drums.wav"}]})
+assert r["ok"] and r["scene"] == 8 and len(song.scenes) == 9 and all(len(t.clip_slots) == 9 for t in song.tracks), r
+r = send({"cmd": "session_song", "song": "Vazia", "stems": []})
+assert not r["ok"], r
 r = send({"cmd": "nope"})
 assert not r["ok"]
 stop.set()

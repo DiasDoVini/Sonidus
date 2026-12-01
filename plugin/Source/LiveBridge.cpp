@@ -76,6 +76,20 @@ void LiveBridge::setSong (double tempo, int signature, const juce::var& locators
     enqueue (juce::var (m), std::move (done));
 }
 
+void LiveBridge::sessionSong (const juce::String& songName, double tempo, int signature, const juce::var& stems,
+                              Callback done)
+{
+    auto* m = new juce::DynamicObject();
+    m->setProperty ("cmd", "session_song");
+    m->setProperty ("song", songName);
+    if (tempo > 0)
+        m->setProperty ("tempo", tempo);
+    if (signature > 0)
+        m->setProperty ("signature", signature);
+    m->setProperty ("stems", stems);
+    enqueue (juce::var (m), std::move (done));
+}
+
 void LiveBridge::importAudio (const juce::String& trackName, const juce::File& file, Callback done, bool muted)
 {
     auto* m = new juce::DynamicObject();

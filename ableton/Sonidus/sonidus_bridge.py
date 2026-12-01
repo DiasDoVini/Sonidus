@@ -183,6 +183,8 @@ class SonidusBridge(ControlSurface):
                 return self._import_midi(msg)
             if cmd == "set_song":
                 return self._set_song(msg)
+            if cmd == "session_song":
+                return self._session_song(msg)
             return {"ok": False, "error": "comando desconhecido: %s" % cmd}
         except Exception as e:
             self._log("Sonidus: falha em %r: %r" % (line[:200], e))
@@ -238,6 +240,113 @@ class SonidusBridge(ControlSurface):
                 added += 1
         song.current_song_time = keep
         return {"ok": True, "message": "Tempo %.1f BPM e %d marcadores no Live" % (song.tempo, added)}
+
+    # -- Session view: one scene per song (a live / rehearsal set list) --------------------------
+    def _session_song(self, msg):
+        """Puts a song's stems on one Session row: one audio track per stem, matched by name (missing ones are
+        created), and the row named after the song with its tempo, so launching the scene plays the song.
+
+        msg: {"song": "Asa Morena", "tempo": 120, "signature": 4,
+              "stems": [{"name": "Drums", "path": "C:/.../Drums.wav", "color": 0xRRGGBB}, ...]}
+        Exporting the same song again reuses its row (its clips are replaced)."""
+        song = self.song
+        title = (msg.get("song") or "Sonidus").strip()
+        stems = [st for st in msg.get("stems", []) if st.get("path")]
+        if not stems:
+            return {"ok": False, "error": "Nenhum stem para enviar"}
+
+        # 1. Every stem has its track (the set list's columns).
+        created = []
+        targets = []
+        for st in stems:
+            name = (st.get("name") or "Stem").strip()
+            track = self._audio_track_named(name)
+            if track is None:
+                track = self._new_track(False, name)
+                if st.get("color") is not None:
+                    try:
+                        track.color = int(st["color"]) & 0xFFFFFF
+                    except Exception:
+                        pass
+                created.append(name)
+            targets.append((track, st))
+
+        # 2. The song's row.
+        index, is_new_row = self._scene_for(title)
+        scene = song.scenes[index]
+        scene.name = title
+        self._set_scene_tempo(scene, msg.get("tempo"), msg.get("signature"))
+
+        # 3. One clip per stem, all starting together and playing the file exactly as rendered.
+        placed = 0
+        for track, st in targets:
+            slot = track.clip_slots[index]
+            if slot.has_clip:
+                slot.delete_clip()
+            if not hasattr(slot, "create_audio_clip"):
+                return {"ok": False, "error": "Esta versão do Live não cria clipes de áudio no Session (precisa do Live 12)"}
+            slot.create_audio_clip(st["path"])
+            clip = slot.clip
+            if clip is not None:
+                clip.name = title
+                for attr, value in (("warping", bool(st.get("warp", False))), ("looping", False)):
+                    try:
+                        setattr(clip, attr, value)
+                    except Exception as e:
+                        self._log("Sonidus: clipe %s: não consegui definir %s: %r" % (track.name, attr, e))
+            placed += 1
+
+        try:
+            song.view.selected_scene = scene
+        except Exception:
+            pass
+        detail = (", faixas criadas: %s" % ", ".join(created)) if created else ""
+        where = "nova linha" if is_new_row else "linha"
+        return {"ok": True, "scene": index,
+                "message": "\"%s\" na %s %d do Session (%d clipes%s)" % (title, where, index + 1, placed, detail)}
+
+    def _audio_track_named(self, name):
+        key = name.strip().lower()
+        for track in self.song.tracks:
+            if getattr(track, "is_foldable", False) or not getattr(track, "has_audio_input", True):
+                continue  # group or MIDI track
+            if track.name.strip().lower() == key:
+                return track
+        return None
+
+    def _scene_for(self, title):
+        """(index, new?) of the row named `title`; else the first empty row after the last one in use, so the
+        set list keeps the order songs were added in; else a new row at the end."""
+        song = self.song
+        scenes = list(song.scenes)
+        key = title.lower()
+        for i, scene in enumerate(scenes):
+            if scene.name.strip().lower() == key:
+                return i, False
+        last_used = -1
+        for i, scene in enumerate(scenes):
+            if scene.name.strip() or any(i < len(t.clip_slots) and t.clip_slots[i].has_clip for t in song.tracks):
+                last_used = i
+        index = last_used + 1
+        if index >= len(scenes):
+            song.create_scene(-1)
+            index = len(song.scenes) - 1
+        return index, True
+
+    def _set_scene_tempo(self, scene, tempo, signature):
+        """Launching the row switches Live to the song's tempo and meter (scene tempo, Live 11+)."""
+        settings = []
+        if tempo:
+            settings += [("tempo", max(20.0, min(999.0, float(tempo)))), ("tempo_enabled", True)]
+        if signature:
+            settings += [("time_signature_numerator", int(signature)), ("time_signature_denominator", 4),
+                         ("time_signature_enabled", True)]
+        for attr, value in settings:
+            if hasattr(scene, attr):
+                try:
+                    setattr(scene, attr, value)
+                except Exception as e:
+                    self._log("Sonidus: cena: não consegui definir %s: %r" % (attr, e))
 
     def _cue_at(self, beat):
         for cue in self.song.cue_points:

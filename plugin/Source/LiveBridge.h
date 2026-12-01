@@ -33,6 +33,11 @@ public:
     /** Song tempo, time signature and a named locator per section (`locators`: [{ "beat", "name" }]). */
     void setSong (double tempo, int signature, const juce::var& locators, Callback done);
 
+    /** Puts a song on one row of the Session view (a set list for live / rehearsal): every stem goes to the audio
+        track with its name (created when missing) and the row is named after the song, with its tempo and meter.
+        `stems`: [{ "name", "path", "color" }]. Sending the same song again replaces its row. */
+    void sessionSong (const juce::String& songName, double tempo, int signature, const juce::var& stems, Callback done);
+
     /** New MIDI track, notes read from the .mid file (its ticks become beats), with an instrument for `kind`:
         "drums" (a Drum Rack kit), "keys" (a piano) or "bass". For keys the sustain pedal (CC64) is baked into the
         note lengths, since clips created through the Live API only carry notes. */
