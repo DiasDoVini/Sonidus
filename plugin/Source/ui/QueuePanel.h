@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../Session.h"
-#include "SonidusLookAndFeel.h"
+#include "Widgets.h"
 
 namespace sonidus
 {
@@ -18,11 +18,13 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    static constexpr int height = 32;
+
 private:
     int index = 0;
     juce::File file;
     double seconds = 0;
-    juce::TextButton up { "↑"_u }, down { "↓"_u }, remove { "X" };
+    juce::TextButton up, down, remove;
 };
 
 /** One song in the queue: its steps, progress, and what can be done with it. */
@@ -31,7 +33,7 @@ class SongRow : public juce::Component, public juce::TooltipClient
 public:
     explicit SongRow (Session&);
 
-    void update (const BatchSong&, const std::map<juce::String, JobState>& jobsById, const SpeedTable&, bool first, bool last);
+    void update (const BatchSong&, const std::vector<JobState>& jobs, const SpeedTable&, bool first, bool last);
     const juce::String& getSongId() const { return song.id; }
 
     std::function<void (const juce::String& entryId, const juce::File& anyOutput)> onOpenStudio;
@@ -40,28 +42,26 @@ public:
     void resized() override;
     juce::String getTooltip() override;
 
-    static constexpr int height = 78;
+    static constexpr int height = 96;
 
 private:
     struct Pill
     {
         juce::Rectangle<int> area;
         juce::String text, tooltip;
-        juce::Colour colour;
-        bool filled;
+        Chip::Style style;
     };
 
     Session& session;
     BatchSong song;
-    juce::String state, statusText;
-    float fraction = 0.0f;
-    double remaining = 0;
+    SongProgress progress;
+    juce::String statusText;
     std::vector<Pill> pills;
-    juce::TextButton up { "↑"_u }, down { "↓"_u }, cancel { "Cancelar" }, retry { "Tentar de novo" },
-        studio { "Estúdio"_u }, folder { "Pasta" }, remove { "X" };
+    juce::TextButton up, down, cancel { "Cancelar" }, retry { "Tentar de novo" }, studio { "Estúdio"_u }, folder, remove;
 };
 
-/** Tool: process many songs at once. Pick songs, pick a chain (separate + follow-ups), follow the queue. */
+/** The Fila page's queue: add many songs (multi-select, folders, drag & drop), choose what to do with each, and
+    follow them grouped per song. The results list (JobList) sits under it. */
 class QueuePanel : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
@@ -69,9 +69,15 @@ public:
     ~QueuePanel() override;
 
     std::function<void (const juce::String& entryId, const juce::File& anyOutput)> onOpenStudio;
+    /** Called when the height it wants changes (songs added or finished...). */
+    std::function<void()> onLayoutChanged;
 
-    /** Adds songs to the list to process (e.g. several dropped on the separation tool). */
+    /** Adds songs to the list to process (dropped on Início / the separation page, or chosen). */
     void addFiles (const juce::Array<juce::File>&);
+    void chooseFiles (bool folders);
+
+    /** Height for the add bar, the songs to add and the queue, at most `maxHeight`. */
+    int getPreferredHeight (int maxHeight) const;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -85,12 +91,8 @@ private:
     void timerCallback() override;
     void rebuildStaged();
     void refreshQueue();
-    void applyPreset (const juce::String& presetId);
-    void syncPresetToToggles();
-    void saveChoices();
+    void refreshStepChips();
     void start();
-    std::vector<ChainStep> buildChain() const;
-    void chooseFiles (bool folders);
 
     Session& session;
     juce::var& settings;
@@ -100,21 +102,21 @@ private:
     juce::Viewport stagedView;
     juce::Component stagedContent;
     juce::OwnedArray<StagedRow> stagedRows;
-    juce::TextButton addFilesButton { "+ Músicas…"_u }, addFolderButton { "+ Pasta…"_u }, clearStagedButton { "Limpar" };
 
-    juce::Label modelLabel, presetLabel;
-    juce::ComboBox modelBox, presetBox;
-    juce::OwnedArray<juce::ToggleButton> stepToggles;
-    juce::TextButton startButton { "Processar" };
+    juce::TextButton addFilesButton { "Músicas…"_u }, addFolderButton { "Pasta…"_u }, clearStagedButton { "Limpar" },
+        startButton { "Processar" };
+    juce::ComboBox modelBox;
+    juce::StringArray modelIds;
+    juce::OwnedArray<Chip> stepChips;
 
     juce::TextButton clearDoneButton { "Limpar concluídas"_u }, cancelAllButton { "Cancelar tudo" };
     juce::Viewport queueView;
     juce::Component queueContent;
     juce::OwnedArray<SongRow> songRows;
     juce::String queueSummary;
-    int lastVersion = -1;
+    int lastVersion = -1, lastWanted = -1;
 
-    juce::Rectangle<int> stagedArea, chainArea, queueHeaderArea;
+    juce::Rectangle<int> addCard, queueHeader;
     bool dragOver = false;
     std::unique_ptr<juce::FileChooser> chooser;
 

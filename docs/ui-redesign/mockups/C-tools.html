@@ -1,0 +1,66 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.side{width:220px;background:var(--s1);border-right:1px solid var(--line);padding:14px 10px;gap:2px}
+.ti{height:36px;border-radius:9px;padding:0 10px;gap:10px;font-size:13px;color:var(--dim)}
+.ti.on{background:var(--accentBg);color:var(--text);font-weight:600}
+.ti .i{width:22px;text-align:center}
+.songctx{margin:0 0 12px;padding:10px;border-radius:12px;background:var(--s2);border:1px solid var(--line);gap:10px}
+.drop{height:92px;border-radius:14px;border:1.5px dashed #3a4250;background:var(--s1);gap:16px;padding:0 20px}
+.seg{display:flex;gap:4px;padding:3px;background:var(--s2);border-radius:10px;border:1px solid var(--line)}
+.seg span{padding:6px 12px;border-radius:8px;font-size:12.5px;color:var(--dim)}
+.seg span.on{background:var(--s4);color:var(--text);font-weight:600}
+.res{padding:14px 16px;gap:10px}
+.queue{width:250px;border-left:1px solid var(--line);background:var(--s1);padding:16px 14px;gap:10px}
+.qi{padding:10px;border-radius:10px;background:var(--s2);gap:6px}
+</style></head><body class="row" style="align-items:stretch">
+<div class="side col">
+  <div class="row" style="gap:10px;padding:2px 6px 14px"><div class="logo">S</div><div class="h3">Sonidus</div></div>
+  <div class="songctx row"><div class="col grow" style="min-width:0"><div class="cap" style="font-size:10px">Música aberta</div><div class="small" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Linha do Equador</div></div><span class="faint">▾</span></div>
+  <div class="ti row"><span class="i">⌂</span>Início</div>
+  <div class="ti row"><span class="i">▦</span>Estúdio<span class="grow"></span><span class="kbd">E</span></div>
+  <div class="cap" style="padding:12px 10px 4px">Separar</div>
+  <div class="ti row on"><span class="i" style="color:var(--accent2)">≡</span>Stems</div>
+  <div class="cap" style="padding:12px 10px 4px">Transcrever</div>
+  <div class="ti row"><span class="i" style="color:var(--midi)">♪</span>Bateria → MIDI</div>
+  <div class="ti row"><span class="i" style="color:var(--midi)">♪</span>Teclado e baixo → MIDI</div>
+  <div class="ti row"><span class="i" style="color:var(--midi)">♪</span>Guitarra e vozes → MIDI</div>
+  <div class="ti row"><span class="i" style="color:var(--vox)">𝄞</span>Partitura</div>
+  <div class="cap" style="padding:12px 10px 4px">Montar o VS</div>
+  <div class="ti row"><span class="i" style="color:var(--warn)">♯</span>BPM, tom e acordes</div>
+  <div class="ti row"><span class="i" style="color:var(--warn)">◷</span>Click e guias</div>
+  <div class="ti row"><span class="i" style="color:var(--ok)">≈</span>Tratar áudio</div>
+  <div class="ti row"><span class="i" style="color:var(--accent2)">⇪</span>Exportar VS</div>
+  <div class="grow"></div>
+  <div class="ti row"><span class="i">☰</span>Biblioteca</div>
+</div>
+<div class="grow col" style="padding:22px 26px;gap:14px;min-width:0">
+  <div class="row"><div class="col"><div class="h1">Separar stems</div><div class="dim small">Uma faixa por instrumento, alinhadas sample a sample com a original.</div></div><div class="grow"></div><span class="pill"><span class="dot"></span>IA local · RTX 5070 Ti</span></div>
+  <div class="drop row">
+    <div class="fi" style="width:44px;height:44px;border-radius:12px;background:var(--accentBg);display:grid;place-items:center;color:var(--accent2);font-size:20px">♫</div>
+    <div class="col grow"><div class="h3">Linha do Equador - Claudio Zoli.wav</div><div class="small dim">da música aberta · 4:05 · 44,1 kHz</div></div>
+    <span class="btn ghost sm">Trocar arquivo</span>
+  </div>
+  <div class="row" style="gap:14px"><span class="small dim" style="width:60px">Modelo</span><div class="seg"><span class="on">6 stems</span><span>6 + backing</span><span>Rápido (4)</span><span>Voz / playback</span></div><div class="grow"></div><span class="btn primary">Separar stems <span class="kbd" style="color:#e9e3ff;border-color:rgba(255,255,255,.4)">Ctrl ↵</span></span></div>
+  <div class="small faint" style="margin-left:74px">Voz, bateria, baixo, guitarra, piano e outros · BS-Roformer SW · ~2 min na GPU</div>
+
+  <div class="row" style="margin-top:8px"><div class="cap">Resultados desta música</div></div>
+  <div class="card res col">
+    <div class="row" style="gap:10px"><span class="chip ok">✓ Concluído</span><div class="h3">Stems · 6 faixas</div><span class="faint small">hoje 12:43</span><div class="grow"></div><span class="btn sm primary">Abrir no Estúdio</span><span class="btn sm ghost">Pasta</span></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip"><span class="d" style="background:var(--vox)"></span>Lead Vocals</span><span class="chip"><span class="d" style="background:var(--bv)"></span>Backing Vocals</span><span class="chip"><span class="d" style="background:var(--drums)"></span>Drums</span><span class="chip"><span class="d" style="background:var(--bass)"></span>Bass</span><span class="chip"><span class="d" style="background:var(--gtr)"></span>Guitar</span><span class="chip"><span class="d" style="background:var(--other)"></span>Other</span><span class="chip acc">Arrastar todas (6)</span></div>
+    <div class="row" style="gap:8px;padding-top:10px;border-top:1px solid var(--line)"><span class="small dim">E agora?</span><span class="chip out">♪ Bateria → MIDI</span><span class="chip out">♪ Baixo → MIDI</span><span class="chip out">♯ Detectar BPM e tom</span><span class="chip out">⇪ Exportar VS</span></div>
+  </div>
+  <div class="card res col">
+    <div class="row" style="gap:10px"><span class="chip midi">✓ Concluído</span><div class="h3">Bateria → MIDI</div><span class="faint small">hoje 12:51</span><div class="grow"></div><span class="btn sm">Abrir no Estúdio</span></div>
+    <div class="row" style="gap:6px"><span class="chip midi">MIDI · 2669 notas · 116 BPM</span><span class="chip">Kick</span><span class="chip">Caixa</span><span class="chip">+4 peças</span></div>
+  </div>
+</div>
+<div class="queue col">
+  <div class="row"><div class="h3">Fila</div><span class="grow"></span><span class="small dim">2</span></div>
+  <div class="qi col"><div class="row small" style="font-weight:600">Asa Morena<span class="grow"></span><span class="dim" style="font-weight:400">42%</span></div><div class="small dim">Separando stems · ~1 min</div><div class="bar"><i style="width:42%"></i></div></div>
+  <div class="qi col" style="background:transparent;border:1px solid var(--line)"><div class="row small" style="font-weight:600">Asa Morena</div><div class="small faint">Aguardando · BPM e tom</div></div>
+  <div class="cap" style="margin-top:8px">Concluídos</div>
+  <div class="row small" style="gap:8px"><span style="color:var(--ok)">✓</span>Linha do Equador · MIDI<span class="grow"></span><span class="faint">12:51</span></div>
+  <div class="row small" style="gap:8px"><span style="color:var(--ok)">✓</span>Linha do Equador · Stems<span class="grow"></span><span class="faint">12:43</span></div>
+  <div class="row small" style="gap:8px"><span style="color:var(--err)">!</span>Ao Vivo - Ensaio · arquivo sumiu<span class="grow"></span></div>
+</div>
+<script src="wave.js"></script></body></html>

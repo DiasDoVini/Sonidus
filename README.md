@@ -10,7 +10,7 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Separar stems** | Divide uma música em faixas por instrumento, todas com o mesmo sample rate e o mesmo tamanho exato da original (somadas, reconstroem a música). Stems vazios são descartados. | BS-Roformer SW (6 stems), Mel-Roformer Karaoke (voz principal × backing vocals), Demucs v4 ft (4 stems, rápido), BS-Roformer (voz/playback) |
 | **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
 | **Teclado & Baixo → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano ou baixo e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico e baixo) |
-| **Fila (várias músicas)** | Processa várias músicas de uma vez: escolha várias (seleção múltipla), uma pasta inteira, ou arraste várias para a ferramenta de separação. Reordene ou tire da lista, escolha o modelo e as etapas (presets como *Separar + MIDI de tudo*) e cada música é separada e depois passa pelas etapas seguintes nos próprios stems. Progresso por música, tempo restante da fila, cancelar uma música ou tudo, tentar de novo o que falhou. | — (usa as ferramentas acima) |
+| **Fila (várias músicas)** | Solte uma ou várias músicas (ou uma pasta) no **Início**: os chips *Depois* escolhem o que roda em cada uma (*Só stems*, *+ Bateria MIDI*, *+ Teclado e baixo MIDI*, *+ MIDI de tudo*) e cada música vira um card com o progresso da cadeia. Na página **Fila** dá para montar a lista com seleção múltipla ou pasta, reordenar, escolher modelo e etapas, acompanhar por música (etapas, tempo restante), cancelar uma música ou tudo e tentar de novo o que falhou; a barra de baixo mostra a música e a etapa em andamento. | — (usa as ferramentas acima) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
 | **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
 
@@ -32,6 +32,10 @@ A fila vive na sessão do plugin (no processador, não na janela) e não na engi
 - se a instância do plugin for removida, o job que já estava na engine termina e vai para a Biblioteca; as etapas
   seguintes daquela música não rodam.
 
+Onde aparece: os chips *Depois* do Início e as etapas da página Fila são a mesma escolha (setting `queueSteps`);
+soltar várias músicas na página de separação também manda para a Fila. Na lista de resultados da Fila os jobs
+de uma música da fila só aparecem quando terminam (enquanto rodam, a linha da música mostra o andamento).
+
 Novas ferramentas entram na fila com uma linha em `followUpSteps()` (`plugin/Source/Batch.cpp`): tipo do job,
 opções e o stem de entrada (vazio = a música original; `"Piano|Keys"` = alternativas).
 
@@ -47,6 +51,19 @@ Depois **reinicie o Live** e em **Preferências → Link, Tempo & MIDI → Contr
 O Estúdio mostra "Live conectado". Cada **+ Live** cria uma faixa no fim do set com o clipe no compasso 1 do Arrangement,
 sem warp (todos os stems ficam alinhados sample a sample); o MIDI de bateria vira uma faixa MIDI com um kit de bateria, o de teclado com um piano e o de baixo com um baixo
 (o pedal de sustain é aplicado à duração das notas).
+
+## Interface
+
+Tudo gira em torno da **música**:
+
+- **Início**: solte um arquivo (ou **Ctrl+O**) e escolha o preset. As músicas recentes aparecem como cartões com forma de onda, stems, MIDI e o progresso do que está rodando.
+- **Estúdio**: a música aberta. Selecione uma pista (clique, ↑/↓) e o painel **Ações** mostra o que dá para fazer com ela (→ MIDI, criar no Live, abrir o arquivo) e com a música inteira. O cartão **Próximo passo sugerido** propõe o passo seguinte, por exemplo a bateria em MIDI depois da separação. O `⋯` de cada pista (ou o clique direito) abre as mesmas ações.
+- **Fila**: a barra de baixo sempre mostra o job atual, quantos estão na fila e o último resultado (clique para abrir). A página Fila tem a lista completa.
+- **Ferramentas**: todas as ferramentas, incluindo as que estão por vir.
+- **Ctrl+K** busca músicas, ferramentas e ações. **?** mostra os atalhos.
+- A janela se adapta a tamanhos pequenos: o painel de ações vira uma coluna de ícones (**A** alterna).
+
+Design system, atalhos e como uma nova feature se registra (sem editar o editor): [docs/ui-redesign/README.md](docs/ui-redesign/README.md).
 
 ## Arquitetura
 
@@ -111,7 +128,7 @@ pelo plugin real (a ferramenta de snapshot fecha a janela durante a primeira mú
 $env:SONIDUS_OUTPUT_DIR = "C:\tmp\out"; $env:SONIDUS_HISTORY_FILE = "C:\tmp\history.json"
 .venv\Scripts\python -m sonidus_engine.server --port 47911
 $env:SONIDUS_ENGINE_PORT = "47911"
-..\plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\fila.png tool=3 "queue=a.wav|b.mp3|c.wav" steps=drums,keys,bass model=full6 closeeditor
+..\plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\fila.png page=queue "queue=a.wav|b.mp3|c.wav" steps=drums,keys,bass model=full6 closeeditor
 ```
 
 ## Licenças dos modelos

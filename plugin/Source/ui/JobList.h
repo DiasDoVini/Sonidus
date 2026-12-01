@@ -64,6 +64,8 @@ public:
     /** Opens a finished job in the Studio: by its engine id (= library id), or by one of its files when the
         id isn't in the library (results from before the library existed). */
     std::function<void (const juce::String& id, const juce::File& anyOutput)> onOpenStudio;
+    /** Optional: only jobs it returns true for are listed. */
+    std::function<bool (const JobState&)> filter;
 
     void paint (juce::Graphics&) override;
     void resized() override;

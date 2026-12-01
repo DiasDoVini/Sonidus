@@ -52,12 +52,83 @@ const std::vector<StepTemplate>& followUpSteps()
 const std::vector<ChainPreset>& chainPresets()
 {
     static const std::vector<ChainPreset> list {
-        { "sep", "Só separar"_u, {} },
-        { "sep_drums", "Separar + Bateria → MIDI"_u, { "drums" } },
-        { "sep_keysbass", "Separar + Teclado & Baixo → MIDI"_u, { "keys", "bass" } },
-        { "sep_all", "Separar + MIDI de tudo"_u, { "drums", "keys", "bass" } },
+        { "sep", "Só separar"_u, {}, "Só stems"_u },
+        { "sep_drums", "Separar + Bateria → MIDI"_u, { "drums" }, "+ Bateria MIDI" },
+        { "sep_keysbass", "Separar + Teclado & Baixo → MIDI"_u, { "keys", "bass" }, "+ Teclado e baixo MIDI" },
+        { "sep_all", "Separar + MIDI de tudo"_u, { "drums", "keys", "bass" }, "+ MIDI de tudo" },
     };
     return list;
+}
+
+juce::StringArray savedChainSteps (const juce::var& settings)
+{
+    return juce::StringArray::fromTokens (settings.getProperty ("queueSteps", "").toString(), ",", "");
+}
+
+void saveChainSteps (juce::var& settings, const juce::StringArray& stepIds)
+{
+    if (auto* o = settings.getDynamicObject())
+        o->setProperty ("queueSteps", stepIds.joinIntoString (","));
+}
+
+juce::String presetIdFor (const juce::StringArray& stepIds)
+{
+    for (auto& p : chainPresets())
+        if (p.steps.size() == stepIds.size()
+            && std::all_of (stepIds.begin(), stepIds.end(), [&] (const juce::String& id) { return p.steps.contains (id); }))
+            return p.id;
+    return {};
+}
+
+std::vector<ChainStep> buildChain (const juce::var& settings, const juce::String& model, const juce::StringArray& stepIds)
+{
+    auto* sep = new juce::DynamicObject();
+    sep->setProperty ("preset", model.isNotEmpty() ? model : juce::String ("full6"));
+    std::vector<ChainStep> chain { { "separate", {}, "Stems", juce::var (sep) } };
+    for (auto& t : followUpSteps())
+        if (stepIds.contains (t.id))
+            chain.push_back (t.make (settings));
+    return chain;
+}
+
+SongProgress songProgress (const BatchSong& song, const std::vector<JobState>& jobs, const SpeedTable& speeds)
+{
+    SongProgress p;
+    p.state = song.state();
+    p.totalSteps = (int) song.steps.size();
+    p.finishedSteps = song.countFinished();
+    auto progressOf = [&] (const BatchStep& step)
+    {
+        for (auto& j : jobs)
+            if (j.localId == step.localId)
+                return j.progress;
+        return 0.0f;
+    };
+    double total = 0;
+    p.remaining = estimateRemaining (song, speeds, progressOf, &total);
+    p.fraction = p.state == "waiting" ? 0.0f : total > 0 ? (float) juce::jlimit (0.0, 1.0, 1.0 - p.remaining / total) : 1.0f;
+    for (auto& step : song.steps)
+        if (step.status == "active")
+        {
+            p.activeLabel = step.label;
+            p.activeProgress = progressOf (step);
+            for (auto& j : jobs)
+                if (j.localId == step.localId)
+                    p.activeMessage = j.status == "running" && j.message.isNotEmpty() ? j.message : juce::String ("Aguardando a IA…"_u);
+        }
+    return p;
+}
+
+juce::String formatEta (double s)
+{
+    if (s < 1)
+        return {};
+    if (s < 60)
+        return "~" + juce::String ((int) std::ceil (s / 5.0) * 5) + " s";
+    if (s < 3600)
+        return "~" + juce::String ((int) std::ceil (s / 60.0)) + " min";
+    auto m = (int) std::ceil (s / 60.0);
+    return "~" + juce::String (m / 60) + " h " + juce::String (m % 60).paddedLeft ('0', 2);
 }
 
 //==============================================================================

@@ -18,7 +18,13 @@ public:
     /** Several songs dropped at once: they go to the processing queue. */
     std::function<void (const juce::Array<juce::File>&)> onManyFiles;
 
+    /** Preselects a file, as if it had been picked (used when the page is opened for a song or lane). */
+    void setFile (const juce::File& f) { if (picker.onPick) picker.onPick (f); }
+
     static constexpr int preferredHeight = 294;
+
+    /** (engine id, label) of each separation model, in menu order. */
+    static std::vector<std::pair<juce::String, juce::String>> presetChoices();
 
     void paint (juce::Graphics&) override;
     void resized() override;

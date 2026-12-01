@@ -24,6 +24,14 @@ namespace
     }
 }
 
+std::vector<std::pair<juce::String, juce::String>> SeparatePanel::presetChoices()
+{
+    std::vector<std::pair<juce::String, juce::String>> list;
+    for (auto& p : presets())
+        list.emplace_back (p.id, p.label);
+    return list;
+}
+
 SeparatePanel::SeparatePanel (juce::var& s, HistoryStore& history)
     : settings (s),
       picker (history, "Recentes", [] (const HistoryStore& h)
@@ -53,7 +61,8 @@ SeparatePanel::SeparatePanel (juce::var& s, HistoryStore& history)
     addAndMakeVisible (drop);
     drop.onMultipleFiles = [this] (const juce::Array<juce::File>& files) { if (onManyFiles) onManyFiles (files); };
     many.setTooltip ("Abre a fila: várias músicas (ou uma pasta) de uma vez, com MIDI e outras etapas em seguida"_u);
-    many.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
+    many.getProperties().set ("variant", "ghost");
+    many.getProperties().set ("icon", "queue");
     many.onClick = [this] { if (onManyFiles) onManyFiles ({}); };
     addAndMakeVisible (many);
     drop.onFileChosen = [this] (const juce::File& f)

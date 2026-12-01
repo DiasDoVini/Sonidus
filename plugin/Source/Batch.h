@@ -44,9 +44,18 @@ struct ChainPreset
 {
     juce::String id, name;
     juce::StringArray steps; // StepTemplate ids after the separation
+    juce::String shortName;  // chip text on Início
 };
 
 const std::vector<ChainPreset>& chainPresets();
+
+/** The follow-ups chosen last (setting "queueSteps", shared by Início and the Fila page). */
+juce::StringArray savedChainSteps (const juce::var& settings);
+void saveChainSteps (juce::var& settings, const juce::StringArray& stepIds);
+/** The preset whose steps are exactly these, or empty. */
+juce::String presetIdFor (const juce::StringArray& stepIds);
+/** Separation with `model` (engine preset id) followed by these follow-ups. */
+std::vector<ChainStep> buildChain (const juce::var& settings, const juce::String& model, const juce::StringArray& stepIds);
 
 /** A chain step as it runs for one song. */
 struct BatchStep : ChainStep
@@ -87,6 +96,24 @@ double estimateStepSeconds (const BatchStep&, double songSeconds, const SpeedTab
     `progressOf` gives the live progress (0..1) of a step's job. */
 double estimateRemaining (const BatchSong&, const SpeedTable&, const std::function<float (const BatchStep&)>& progressOf,
                           double* totalOut = nullptr);
+
+struct JobState;
+
+/** Where a queued song stands, for the queue page, the dock and the Início cards. */
+struct SongProgress
+{
+    juce::String state;    // BatchSong::state()
+    float fraction = 0;    // of the whole chain, weighted by the time estimates
+    double remaining = 0;  // seconds
+    int finishedSteps = 0, totalSteps = 0;
+    juce::String activeLabel, activeMessage; // the step running now
+    float activeProgress = 0;
+};
+
+SongProgress songProgress (const BatchSong&, const std::vector<JobState>& jobs, const SpeedTable&);
+
+/** "~40 s", "~12 min", "~1 h 05". Empty under a second. */
+juce::String formatEta (double seconds);
 
 /** Audio length of a file in seconds (0 if unknown). Cheap: reads only the header. */
 double audioFileSeconds (const juce::File&);
