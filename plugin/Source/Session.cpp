@@ -10,6 +10,8 @@ static juce::String titleFor (const juce::String& type, const juce::File& input,
         tool = "Bateria → MIDI"_u;
     else if (type == "notes2midi")
         tool = options.getProperty ("instrument", "keys").toString() == "bass" ? "Baixo → MIDI"_u : "Teclado → MIDI"_u;
+    else if (type == "midi2sheet")
+        tool = "Partitura";
     return input.getFileNameWithoutExtension() + "  ·  "_u + tool;
 }
 

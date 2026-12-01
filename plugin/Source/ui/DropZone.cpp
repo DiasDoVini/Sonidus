@@ -19,6 +19,18 @@ bool DropZone::isAudioFile (const juce::File& f)
     return f.existsAsFile() && f.hasFileExtension (audioExtensions);
 }
 
+void DropZone::setFileTypes (juce::String chooserPatterns, juce::String exts, juce::String chooserTitle)
+{
+    patterns = std::move (chooserPatterns);
+    extensions = std::move (exts);
+    title = std::move (chooserTitle);
+}
+
+bool DropZone::accepts (const juce::File& f) const
+{
+    return extensions.isEmpty() ? isAudioFile (f) : (f.existsAsFile() && f.hasFileExtension (extensions));
+}
+
 void DropZone::setFile (const juce::File& f)
 {
     file = f;
@@ -62,14 +74,14 @@ void DropZone::mouseUp (const juce::MouseEvent& e)
 {
     if (! e.mouseWasClicked())
         return;
-    chooser = std::make_unique<juce::FileChooser> ("Escolha um arquivo de áudio"_u,
+    chooser = std::make_unique<juce::FileChooser> (title.isNotEmpty() ? title : "Escolha um arquivo de áudio"_u,
                                                    file.existsAsFile() ? file.getParentDirectory() : juce::File(),
-                                                   audioPatterns);
+                                                   patterns.isNotEmpty() ? patterns : juce::String (audioPatterns));
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [this] (const juce::FileChooser& fc)
                           {
                               auto f = fc.getResult();
-                              if (isAudioFile (f))
+                              if (accepts (f))
                               {
                                   setFile (f);
                                   if (onFileChosen)
@@ -81,7 +93,7 @@ void DropZone::mouseUp (const juce::MouseEvent& e)
 bool DropZone::isInterestedInFileDrag (const juce::StringArray& files)
 {
     for (auto& f : files)
-        if (isAudioFile (juce::File (f)))
+        if (accepts (juce::File (f)))
             return true;
     return false;
 }
@@ -92,7 +104,7 @@ void DropZone::filesDropped (const juce::StringArray& files, int, int)
     for (auto& path : files)
     {
         juce::File f (path);
-        if (isAudioFile (f))
+        if (accepts (f))
         {
             setFile (f);
             if (onFileChosen)

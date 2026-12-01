@@ -32,7 +32,7 @@ public:
             if (a.startsWith ("studio="))
             {
                 processor->getUiSettings().getDynamicObject()->setProperty ("studioEntry", a.fromFirstOccurrenceOf ("=", false, false));
-                processor->getUiSettings().getDynamicObject()->setProperty ("tool", 4);
+                processor->getUiSettings().getDynamicObject()->setProperty ("toolName", juce::String::fromUTF8 ("Estúdio")); // index shifts as tools are added
             }
             if (a == "audiotest")
                 audioTest = true;
@@ -49,6 +49,7 @@ public:
                 auto path = a.fromFirstOccurrenceOf ("file=", false, false);
                 processor->getUiSettings().getDynamicObject()->setProperty ("lastSeparateFile", path);
                 processor->getUiSettings().getDynamicObject()->setProperty ("lastDrumsFile", path);
+                processor->getUiSettings().getDynamicObject()->setProperty ("lastSheetFile", path);
             }
 
         // Fake history so the results list has content.

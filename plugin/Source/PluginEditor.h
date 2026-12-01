@@ -8,6 +8,7 @@
 #include "ui/StudioView.h"
 #include "StandaloneAudio.h"
 #include "ui/SeparatePanel.h"
+#include "ui/SheetPanel.h"
 #include "ui/SonidusLookAndFeel.h"
 
 class SonidusEditor : public juce::AudioProcessorEditor, private juce::Timer
@@ -28,13 +29,15 @@ private:
         bool fullPage = false;  // takes the whole area (no results list below)
     };
 
-    static constexpr int firstComingSoon = 5;
+    static constexpr int firstComingSoon = 6;
 
     void timerCallback() override;
     void selectTool (int index);
     void submit (const juce::String& type, const juce::File& input, const juce::var& options);
     void openInStudio (const juce::String& entryId, const juce::File& anyOutput = {});
     void refreshOutputs();
+    void makeScoreOfEntry (const juce::String& entryId);
+    void openScore (const juce::File& score);
 
     SonidusProcessor& sonidusProcessor;
     sonidus::SonidusLookAndFeel lookAndFeel; // declared first: must outlive every child component
@@ -44,6 +47,7 @@ private:
     sonidus::SeparatePanel separatePanel;
     sonidus::DrumsPanel drumsPanel;
     sonidus::NotesPanel notesPanel;
+    sonidus::SheetPanel sheetPanel;
     sonidus::JobList jobList;
     sonidus::LibraryPanel libraryPanel;
     sonidus::StudioView studioView;

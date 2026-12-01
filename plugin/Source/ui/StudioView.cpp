@@ -244,6 +244,44 @@ public:
             };
             addAndMakeVisible (midiButton);
         }
+        else if (t.isMidi)
+        {
+            midiButton.setButtonText ("Partitura");
+            midiButton.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
+            midiButton.setTooltip ("Partitura deste MIDI (MusicXML para MuseScore, Finale, Sibelius...)"_u);
+            midiButton.onClick = [this] { scoreMenu(); };
+            addAndMakeVisible (midiButton);
+        }
+    }
+
+    void scoreMenu()
+    {
+        auto midi = track().file;
+        auto kind = track().midiKind;
+        auto score = midi.withFileExtension (".musicxml");
+        if (! score.existsAsFile())
+        {
+            if (view.onMakeScore)
+                view.onMakeScore (midi, kind);
+            return;
+        }
+        juce::PopupMenu m;
+        m.addItem (1, "Abrir partitura");
+        m.addItem (2, "Mostrar na pasta");
+        m.addSeparator();
+        m.addItem (3, "Gerar de novo");
+        juce::Component::SafePointer<StudioView> safe (&view);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&midiButton), [safe, midi, kind, score] (int r)
+        {
+            if (safe == nullptr)
+                return;
+            if (r == 1 && safe->onOpenScore)
+                safe->onOpenScore (score);
+            else if (r == 2)
+                score.revealToUser();
+            else if (r == 3 && safe->onMakeScore)
+                safe->onMakeScore (midi, kind);
+        });
     }
 
     Track& track() const { return *view.tracks[(size_t) index]; }
@@ -397,7 +435,7 @@ public:
         if (midiButton.isVisible())
         {
             bottom.removeFromRight (4);
-            midiButton.setBounds (bottom.removeFromRight (58));
+            midiButton.setBounds (bottom.removeFromRight (track().isMidi ? 72 : 58));
         }
         bottom.removeFromRight (6);
         gain.setBounds (bottom);
@@ -529,7 +567,7 @@ void StudioView::open (const juce::String& requestedId)
         if (o.kind == "midi")
             addOutput (o, false);
     for (auto& o : entry->outputs)
-        if (o.kind != "midi")
+        if (o.kind == "audio")
             addOutput (o, false);
     // A transcription of an imported file: show the original audio as reference.
     if (entry->isTranscription() && juce::File (entry->source).existsAsFile())
@@ -540,7 +578,7 @@ void StudioView::open (const juce::String& requestedId)
             if (o.kind == "midi")
                 addOutput (o, true);
         for (auto& o : child->outputs)
-            if (o.kind != "midi")
+            if (o.kind == "audio")
                 addOutput (o, true);
     }
 

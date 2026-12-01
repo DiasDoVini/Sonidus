@@ -11,6 +11,8 @@ juce::String HistoryEntry::typeLabel() const
         return "Bateria → MIDI"_u;
     if (type == "notes2midi")
         return options.getProperty ("instrument", "keys").toString() == "bass" ? "Baixo → MIDI"_u : "Teclado → MIDI"_u;
+    if (type == "midi2sheet")
+        return "Partitura";
     return type;
 }
 

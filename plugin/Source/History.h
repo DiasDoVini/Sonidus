@@ -18,6 +18,8 @@ struct HistoryEntry
     bool isDerived() const { return parent.isNotEmpty(); }
     /** Audio -> MIDI (drums, keys or bass): the source file is the reference audio for its MIDI. */
     bool isTranscription() const;
+    /** MIDI -> sheet music: its "score" output is a .musicxml file. */
+    bool isScore() const { return type == "midi2sheet"; }
     juce::String typeLabel() const;
     juce::File folder() const;
     const JobOutput* findOutput (const juce::String& name) const;

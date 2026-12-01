@@ -30,6 +30,10 @@ public:
     std::function<void (const juce::File&)> onConvertDrums;
     /** Asked to transcribe a pitched stem; instrument is "keys" or "bass". */
     std::function<void (const juce::File&, const juce::String& instrument)> onConvertNotes;
+    /** "Partitura" on a MIDI lane: make sheet music of this file (kind: "drums" | "keys" | "bass")... */
+    std::function<void (const juce::File& midi, const juce::String& kind)> onMakeScore;
+    /** ...or open the one made before. */
+    std::function<void (const juce::File& score)> onOpenScore;
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;

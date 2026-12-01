@@ -15,6 +15,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
       separatePanel (p.getUiSettings(), *history),
       drumsPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
       notesPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
+      sheetPanel (p.getUiSettings(), *history),
       jobList (p.getSession()),
       libraryPanel (*history),
       studioView (p.getPlayer(), *history)
@@ -24,8 +25,17 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     separatePanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("separate", f, o); };
     drumsPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("drums2midi", f, o); };
     notesPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("notes2midi", f, o); };
-    jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openInStudio (id, f); };
+    sheetPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("midi2sheet", f, o); };
+    jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f)
+    {
+        if (f.hasFileExtension (".musicxml"))
+            openScore (f);
+        else
+            openInStudio (id, f);
+    };
     libraryPanel.onOpen = [this] (const juce::String& id) { openInStudio (id); };
+    libraryPanel.onMakeScore = [this] (const juce::String& id) { makeScoreOfEntry (id); };
+    libraryPanel.onOpenScore = [this] (const juce::File& f) { openScore (f); };
     libraryPanel.onBeforeDelete = [this] (const juce::String& id)
     {
         // Windows won't delete files that are open for playback.
@@ -50,9 +60,17 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
                                                         sonidusProcessor.getHostBpm()));
         studioView.notify ("Transcrição iniciada — o MIDI aparece aqui como nova pista quando terminar"_u);
     };
+    studioView.onMakeScore = [this] (const juce::File& midi, const juce::String& kind)
+    {
+        auto instrument = kind == "drums" ? "drums" : kind == "bass" ? "bass" : "auto";
+        submit ("midi2sheet", midi, SheetPanel::optionsFor (sonidusProcessor.getUiSettings(), instrument));
+        studioView.notify ("Gerando a partitura — quando terminar, \"Partitura\" abre o arquivo"_u);
+    };
+    studioView.onOpenScore = [this] (const juce::File& f) { openScore (f); };
     addChildComponent (separatePanel);
     addChildComponent (drumsPanel);
     addChildComponent (notesPanel);
+    addChildComponent (sheetPanel);
     addChildComponent (libraryPanel);
     addChildComponent (studioView);
     addAndMakeVisible (jobList);
@@ -61,6 +79,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
         { "Separar stems", &separatePanel },
         { "Bateria → MIDI"_u, &drumsPanel },
         { "Teclado & Baixo → MIDI"_u, &notesPanel },
+        { "MIDI → Partitura"_u, &sheetPanel },
         { "Biblioteca", &libraryPanel, true },
         { "Estúdio"_u, &studioView, true },
         { "BPM e tom", nullptr },
@@ -158,6 +177,46 @@ void SonidusEditor::refreshOutputs()
     outputSelector.setTextWhenNothingSelected ("Nenhuma saída"_u);
     studioView.setOutputInfo (current.name.isNotEmpty() ? current.name : juce::String ("nenhuma"));
     repaint();
+}
+
+void SonidusEditor::makeScoreOfEntry (const juce::String& entryId)
+{
+    auto* entry = history->find (entryId);
+    if (entry == nullptr)
+        return;
+    // The entry's own MIDI files plus those of its transcriptions (a song): one score, a staff per part.
+    juce::Array<juce::File> midis;
+    auto collect = [&midis] (const HistoryEntry& e)
+    {
+        for (auto& o : e.outputs)
+            if (o.kind == "midi" && o.file.existsAsFile())
+                midis.addIfNotAlreadyThere (o.file);
+    };
+    collect (*entry);
+    for (auto* child : history->childrenOf (entry->id))
+        collect (*child);
+    if (midis.isEmpty())
+        return;
+
+    auto main = midis.getFirst();
+    juce::Array<juce::File> parts;
+    if (midis.size() > 1)
+    {
+        // Newest file per part (a song transcribed twice has "Piano.mid" and "Piano (2).mid").
+        auto siblings = SheetPanel::songMidis (main);
+        for (auto& f : midis)
+            if (f != main && siblings.contains (f))
+                parts.add (f);
+    }
+    submit ("midi2sheet", main, SheetPanel::optionsFor (sonidusProcessor.getUiSettings(), "auto", parts));
+    for (size_t i = 0; i < tools.size(); ++i) // the progress shows in the tool's results list
+        if (tools[i].panel == &sheetPanel)
+            selectTool ((int) i);
+}
+
+void SonidusEditor::openScore (const juce::File& score)
+{
+    SheetPanel::openScore (score);
 }
 
 void SonidusEditor::openInStudio (const juce::String& entryId, const juce::File& anyOutput)
@@ -336,11 +395,13 @@ void SonidusEditor::resized()
     jobList.setVisible (true);
     auto panelHeight = tool.panel == &drumsPanel ? DrumsPanel::preferredHeight
                      : tool.panel == &notesPanel ? NotesPanel::preferredHeight
+                     : tool.panel == &sheetPanel ? SheetPanel::preferredHeight
                                                  : SeparatePanel::preferredHeight;
     auto panelArea = main.removeFromTop (panelHeight);
     separatePanel.setBounds (panelArea);
     drumsPanel.setBounds (panelArea);
     notesPanel.setBounds (panelArea);
+    sheetPanel.setBounds (panelArea);
     main.removeFromTop (12);
     jobList.setBounds (main);
 }

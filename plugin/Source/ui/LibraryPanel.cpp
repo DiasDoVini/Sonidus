@@ -10,6 +10,25 @@ public:
     {
         openButton.setColour (juce::TextButton::buttonColourId, Colours::accent);
         openButton.onClick = [this] { if (panel.onOpen) panel.onOpen (entry.id); };
+        if (entry.isScore())
+        {
+            openButton.setButtonText ("Abrir partitura");
+            openButton.setTooltip ("Abre no app de partituras do Windows (MuseScore, Finale, Sibelius...)"_u);
+            openButton.onClick = [this]
+            {
+                for (auto& o : entry.outputs)
+                    if (o.kind == "score" && panel.onOpenScore)
+                        return panel.onOpenScore (o.file);
+            };
+        }
+        else if (hasMidi (p.history, entry, child))
+        {
+            scoreButton.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
+            scoreButton.setTooltip (child ? "Partitura deste MIDI"_u
+                                          : "Partitura da música: uma pauta para cada MIDI transcrito"_u);
+            scoreButton.onClick = [this] { if (panel.onMakeScore) panel.onMakeScore (entry.id); };
+            addAndMakeVisible (scoreButton);
+        }
         folderButton.onClick = [this]
         {
             auto f = entry.folder();
@@ -33,7 +52,8 @@ public:
         g.setColour (entry.isTranscription() ? Colours::midi : Colours::accent);
         g.fillRoundedRectangle (r.withWidth (4.0f).reduced (0.0f, 9.0f), 2.0f);
 
-        auto text = getLocalBounds().reduced (16, 10).withTrimmedLeft (isChild ? 34 : 0).withTrimmedRight (280);
+        auto text = getLocalBounds().reduced (16, 10).withTrimmedLeft (isChild ? 34 : 0)
+                        .withTrimmedRight (scoreButton.isVisible() ? 372 : 280);
         g.setColour (Colours::text);
         g.setFont (juce::FontOptions (15.0f).withStyle ("Bold"));
         auto heading = isChild ? "↳ "_u + entry.typeLabel() : entry.title;
@@ -41,7 +61,8 @@ public:
 
         int audio = 0, midi = 0;
         for (auto& o : entry.outputs)
-            (o.kind == "midi" ? midi : audio)++;
+            if (o.kind == "midi" || o.kind == "audio")
+                (o.kind == "midi" ? midi : audio)++;
         juce::StringArray parts;
         if (! isChild)
             parts.add (entry.typeLabel());
@@ -66,6 +87,8 @@ public:
     {
         auto r = getLocalBounds().reduced (14, 0);
         auto buttons = r.withSizeKeepingCentre (r.getWidth(), 30).removeFromRight (262);
+        if (scoreButton.isVisible())
+            scoreButton.setBounds (buttons.withWidth (84).translated (-92, 0));
         openButton.setBounds (buttons.removeFromLeft (110));
         buttons.removeFromLeft (8);
         folderButton.setBounds (buttons.removeFromLeft (64));
@@ -74,10 +97,24 @@ public:
     }
 
 private:
+    static bool hasMidi (const HistoryStore& h, const HistoryEntry& e, bool child)
+    {
+        for (auto& o : e.outputs)
+            if (o.kind == "midi")
+                return true;
+        if (! child)
+            for (auto* c : h.childrenOf (e.id))
+                for (auto& o : c->outputs)
+                    if (o.kind == "midi")
+                        return true;
+        return false;
+    }
+
     LibraryPanel& panel;
     HistoryEntry entry; // a copy: the store may reload while this row is on screen
     bool isChild;
-    juce::TextButton openButton { "Abrir no Estúdio"_u }, folderButton { "Pasta" }, deleteButton { "Excluir" };
+    juce::TextButton openButton { "Abrir no Estúdio"_u }, folderButton { "Pasta" }, deleteButton { "Excluir" },
+        scoreButton { "Partitura" };
 };
 
 //==============================================================================
@@ -125,7 +162,11 @@ void LibraryPanel::rebuild()
         content.addAndMakeVisible (rows.add (new Row (*this, *e, false)));
         ++shownCount;
         for (auto* c : children)
+        {
             content.addAndMakeVisible (rows.add (new Row (*this, *c, true)));
+            for (auto* gc : history.childrenOf (c->id))
+                content.addAndMakeVisible (rows.add (new Row (*this, *gc, true)));
+        }
     }
     resized();
     repaint();
