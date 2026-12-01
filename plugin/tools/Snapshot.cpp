@@ -1,6 +1,12 @@
 // Dev tool: renders the plugin editor to a PNG without a host, to check the UI.
 //   SonidusSnapshot.exe <out.png> [page=home|library|studio|queue|tools|tool:<id>] [tool=<n>] [studio=<historyId>]
 //                       [select=<lane>] [size=<w>x<h>] [click=<button text>#<n>] [session=<jobs.json>] [file=<path>]
+// Queue test (drives the real Session against a test engine; set SONIDUS_ENGINE_PORT):
+//   SonidusSnapshot.exe <out.png> "queue=a.wav|b.mp3|c.wav" steps=drums,keys,bass model=full6 [closeeditor] [timeout=<s>]
+//   [cancelsecond] cancels the 2nd song once it starts;
+//   writes <out>-mid.png while it runs, <out>.png at the end and <out>.state.json (the plugin state, queue included).
+// stage=<a|b|folder>: songs/folders put in the queue tool's list (not started).
+// queuestate=<json>: restores a saved queue ({"songs": [...]}) for a static snapshot.
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 
@@ -69,6 +75,18 @@ public:
                     juce::JSON::parse (a.fromFirstOccurrenceOf ("=", false, false)).isVoid()
                         ? juce::var (a.fromFirstOccurrenceOf ("=", false, false))
                         : juce::JSON::parse (a.fromFirstOccurrenceOf ("=", false, false)));
+            if (a.startsWith ("queue="))
+                queueFiles = juce::StringArray::fromTokens (a.fromFirstOccurrenceOf ("=", false, false), "|", "");
+            if (a.startsWith ("steps="))
+                queueSteps = juce::StringArray::fromTokens (a.fromFirstOccurrenceOf ("=", false, false), ",", "");
+            if (a.startsWith ("model="))
+                queueModel = a.fromFirstOccurrenceOf ("=", false, false);
+            if (a.startsWith ("timeout="))
+                queueTimeoutS = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
+            if (a == "closeeditor")
+                closeEditor = true;
+            if (a == "cancelsecond") // presses Cancelar on the 2nd song as soon as it starts
+                cancelSecond = true;
         }
         for (auto a : args)
             if ((a = a.unquoted()).startsWith ("file="))
@@ -93,7 +111,11 @@ public:
             if ((a = a.unquoted()).startsWith ("session="))
                 demo = juce::JSON::parse (juce::File (a.fromFirstOccurrenceOf ("=", false, false)));
         processor->getSession().restore (demo);
-        processor->getSession().submit ("separate", juce::File ("C:/Musicas/Ao Vivo - Ensaio.wav"), juce::var (new juce::DynamicObject()));
+        for (auto a : args)
+            if ((a = a.unquoted()).startsWith ("queuestate="))
+                processor->getSession().restoreBatch (juce::JSON::parse (juce::File (a.fromFirstOccurrenceOf ("=", false, false))));
+        if (queueFiles.isEmpty())
+            processor->getSession().submit ("separate", juce::File ("C:/Musicas/Ao Vivo - Ensaio.wav"), juce::var (new juce::DynamicObject()));
 
         editor.reset (processor->createEditor());
         editor->setSize (snapshotSize.x, snapshotSize.y);
@@ -103,6 +125,18 @@ public:
         window->setContentNonOwned (editor.get(), true);
         window->setTopLeftPosition (-3000, -3000); // off-screen
         window->setVisible (true);
+        for (auto a : args)
+            if ((a = a.unquoted()).startsWith ("stage="))
+            {
+                std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+                {
+                    if (auto* q = dynamic_cast<sonidus::QueuePanel*> (&c))
+                        q->addFiles (sonidus::collectAudioFiles (juce::StringArray::fromTokens (a.fromFirstOccurrenceOf ("=", false, false), "|", "")));
+                    for (auto* child : c.getChildren())
+                        walk (*child);
+                };
+                walk (*editor);
+            }
         startTimer (2500);
     }
 
@@ -190,9 +224,120 @@ public:
         }
     }
 
+    void logQueue()
+    {
+        juce::String line;
+        for (auto& s : processor->getSession().batchSnapshot())
+        {
+            line << s.file.getFileNameWithoutExtension().substring (0, 18) << "[" << s.state() << ":";
+            for (auto& st : s.steps)
+                line << " " << st.type << "=" << st.status;
+            line << "] ";
+        }
+        juce::Logger::writeToLog (juce::String ((juce::Time::currentTimeMillis() - queueStartMs) / 1000) + "s " + line);
+    }
+
+    void snapshotTo (const juce::File& f)
+    {
+        auto img = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (img, os);
+    }
+
+    void openEditor()
+    {
+        editor.reset (processor->createEditor());
+        editor->setSize (snapshotSize.x, snapshotSize.y);
+        window->setContentNonOwned (editor.get(), true);
+    }
+
+    /** Queue test: returns true while it keeps running. */
+    bool runQueueTest()
+    {
+        auto& session = processor->getSession();
+        if (queueStartMs == 0)
+        {
+            queueStartMs = juce::Time::currentTimeMillis();
+            juce::Array<juce::File> files;
+            for (auto& f : queueFiles)
+                files.add (juce::File (f));
+            auto* sep = new juce::DynamicObject();
+            sep->setProperty ("preset", queueModel);
+            std::vector<sonidus::ChainStep> chain { { "separate", {}, "Stems", juce::var (sep) } };
+            for (auto& t : sonidus::followUpSteps())
+                if (queueSteps.contains (t.id))
+                    chain.push_back (t.make (processor->getUiSettings()));
+            session.enqueue (files, chain);
+            juce::Logger::writeToLog ("enqueued " + juce::String (files.size()) + " songs, " + juce::String ((int) chain.size()) + " steps each");
+            if (closeEditor)
+            {
+                // Like closing the plugin window: the processor (and its Session) stays, the editor goes.
+                window->clearContentComponent();
+                editor.reset();
+                juce::Logger::writeToLog ("editor closed");
+            }
+            return true;
+        }
+
+        logQueue();
+        auto songs = session.batchSnapshot();
+        if (cancelSecond && songs.size() > 1 && songs[1].state() == "running")
+        {
+            cancelSecond = false;
+            session.cancelSong (songs[1].id);
+            juce::Logger::writeToLog ("cancelled song 2");
+        }
+        bool finished = ! songs.empty(), firstDone = false;
+        for (auto& s : songs)
+        {
+            auto st = s.state();
+            finished &= st != "running" && st != "waiting";
+        }
+        firstDone = ! songs.empty() && songs.front().state() != "running" && songs.front().state() != "waiting";
+        if (editor == nullptr && (firstDone || finished))
+        {
+            openEditor();
+            juce::Logger::writeToLog ("editor reopened");
+        }
+        if (editor != nullptr && ! midTaken && ! finished && (firstDone || ! closeEditor))
+        {
+            bool anyProgress = false;
+            for (auto& j : session.snapshot())
+                anyProgress |= j.group.isNotEmpty() && j.status == "running" && j.progress > 0.2f;
+            if (anyProgress)
+            {
+                midTaken = true;
+                snapshotTo (out.getSiblingFile (out.getFileNameWithoutExtension() + "-mid.png"));
+            }
+        }
+        auto timedOut = (juce::Time::currentTimeMillis() - queueStartMs) / 1000.0 > queueTimeoutS;
+        if (! finished && ! timedOut)
+            return true;
+        if (timedOut)
+            juce::Logger::writeToLog ("TIMEOUT");
+        if (editor == nullptr)
+            openEditor();
+        juce::MemoryBlock state;
+        processor->getStateInformation (state);
+        out.withFileExtension ("state.json").replaceWithData (state.getData(), state.getSize());
+        return false;
+    }
+
     void timerCallback() override
     {
         stopTimer();
+        if (queueFiles.size() > 0 && runQueueTest())
+        {
+            startTimer (2000);
+            return;
+        }
+        if (queueFiles.size() > 0 && ! queueFinalWait)
+        {
+            queueFinalWait = true; // let the new editor lay out and refresh once
+            startTimer (1500);
+            return;
+        }
         if (audioTest)
         {
             audioTest = false;
@@ -231,11 +376,7 @@ public:
             };
             walk (*editor);
         }
-        auto img = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
-        out.deleteFile();
-        juce::FileOutputStream os (out);
-        juce::PNGImageFormat().writeImageToStream (img, os);
-        os.flush();
+        snapshotTo (out);
         quit();
     }
 
@@ -257,6 +398,11 @@ private:
     bool clicked = false;
     bool playTest = false;
     bool audioTest = false;
+    juce::StringArray queueFiles, queueSteps;
+    juce::String queueModel { "full6" };
+    double queueTimeoutS = 3600;
+    bool closeEditor = false, cancelSecond = false, midTaken = false, queueFinalWait = false;
+    juce::int64 queueStartMs = 0;
     std::unique_ptr<SonidusProcessor> processor;
     std::unique_ptr<juce::AudioProcessorEditor> editor;
     std::unique_ptr<juce::DocumentWindow> window;

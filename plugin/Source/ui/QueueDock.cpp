@@ -20,6 +20,12 @@ QueueDock::QueueDock (Session& s) : session (s)
     queueButton.onClick = [this] { if (onOpenQueue) onOpenQueue(); };
     addAndMakeVisible (queueButton);
 
+    cancelSongButton.getProperties().set ("icon", "stop");
+    cancelSongButton.getProperties().set ("variant", "subtle");
+    cancelSongButton.setTooltip ("Cancelar o que falta desta música (as outras da fila continuam)"_u);
+    cancelSongButton.onClick = [this] { if (current.group.isNotEmpty()) session.cancelSong (current.group); };
+    addChildComponent (cancelSongButton);
+
     setMouseCursor (juce::MouseCursor::NormalCursor);
     refresh();
     startTimerHz (20);
@@ -56,6 +62,40 @@ void QueueDock::refresh()
             }
     waiting = juce::jmax (0, active - (running != nullptr ? 1 : 0));
 
+    // Songs of the processing queue count as one item each (the queue sends one job at a time): the badge and
+    // "+N na fila" count songs left, and a queue job shows its song, step and the queue's time left.
+    songTitle.clear();
+    songStep.clear();
+    queueEta.clear();
+    {
+        auto songs = session.batchSnapshot();
+        auto speeds = session.getSpeeds();
+        int left = 0, position = 0, singleActive = 0;
+        for (auto& j : jobs)
+            singleActive += j.isActive() && j.group.isEmpty() ? 1 : 0;
+        double remaining = 0;
+        for (auto& s : songs)
+        {
+            auto st = s.state();
+            if (st != "running" && st != "waiting")
+                continue;
+            ++left;
+            auto p = songProgress (s, jobs, speeds);
+            remaining += p.remaining;
+            if (running != nullptr && running->group == s.id)
+            {
+                position = left;
+                songTitle = s.file.getFileNameWithoutExtension();
+                songStep = "Música "_u + juce::String (position) + " de {n}  ·  "_u + p.activeLabel;
+            }
+        }
+        songStep = songStep.replace ("{n}", juce::String (left));
+        active = singleActive + left;
+        const bool runningIsSong = running != nullptr && running->group.isNotEmpty();
+        waiting = juce::jmax (0, singleActive - (running != nullptr && ! runningIsSong ? 1 : 0)) + juce::jmax (0, left - (runningIsSong ? 1 : 0));
+        queueEta = left > 0 ? formatEta (remaining) : juce::String();
+    }
+
     hasCurrent = running != nullptr;
     if (hasCurrent)
     {
@@ -75,6 +115,7 @@ void QueueDock::refresh()
     lastChip.setVisible (hasLastDone);
 
     waitingCount = waiting;
+    cancelSongButton.setVisible (hasCurrent && current.group.isNotEmpty());
     if (active != activeCount)
     {
         activeCount = active;
@@ -137,6 +178,11 @@ void QueueDock::resized()
     auto r = getLocalBounds().reduced (Space::md, 0);
     queueButton.setBounds (r.removeFromRight (66).withSizeKeepingCentre (66, 28));
     r.removeFromRight (Space::sm);
+    if (cancelSongButton.isVisible())
+    {
+        cancelSongButton.setBounds (r.removeFromRight (30).withSizeKeepingCentre (30, 28));
+        r.removeFromRight (Space::sm);
+    }
 
     auto pillW = [] (const juce::String& t) { return Paint::textWidth (t, Type::small()) + 40; };
     enginePill = r.removeFromRight (pillW (engineText)).withSizeKeepingCentre (pillW (engineText), 26);
@@ -177,6 +223,11 @@ void QueueDock::paint (juce::Graphics& g)
         auto title = current.title.upToFirstOccurrenceOf ("  ·  "_u, false, false);
         auto what = current.status == "running" && current.message.isNotEmpty() ? current.message
                     : current.status == "running" ? juce::String ("Processando…"_u) : juce::String ("Aguardando a IA…"_u);
+        if (songTitle.isNotEmpty())
+        {
+            title = songTitle;
+            what = songStep + ": " + what;
+        }
 
         g.setColour (Colours::accent);
         g.fillEllipse (r.removeFromLeft (8).withSizeKeepingCentre (8, 8).toFloat());
@@ -192,6 +243,8 @@ void QueueDock::paint (juce::Graphics& g)
         g.drawText ("  ·  "_u + what, r, juce::Justification::centredLeft, true);
 
         auto waitText = waitingCount > 0 ? "+" + juce::String (waitingCount) + " na fila" : juce::String();
+        if (songTitle.isNotEmpty() && queueEta.isNotEmpty())
+            waitText = (waitText.isNotEmpty() ? waitText + "  ·  "_u : juce::String()) + queueEta;
         if (waitText.isNotEmpty())
         {
             g.setColour (Colours::textFaint);

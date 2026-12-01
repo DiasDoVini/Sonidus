@@ -38,6 +38,9 @@ struct JobState
     float progress = 0.0f;
     std::vector<JobOutput> outputs;
 
+    juce::String group; // the queue song this job belongs to (empty for jobs started from a tool panel)
+    int resubmits = 0;  // queue jobs are sent again when a restarted engine lost them
+
     bool isActive() const { return status == "pending" || status == "queued" || status == "running"; }
     juce::File outputFolder() const;
 

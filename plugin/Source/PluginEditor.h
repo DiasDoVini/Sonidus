@@ -15,6 +15,7 @@
 #include "ui/HomeView.h"
 #include "ui/NavRail.h"
 #include "ui/QueueDock.h"
+#include "ui/QueuePanel.h"
 #include "ui/ToolsView.h"
 
 /** The window: a navigation rail (Início, Biblioteca, Estúdio, Fila, Ferramentas), the page, and the queue /
@@ -75,6 +76,7 @@ private:
     sonidus::DrumsPanel drumsPanel;
     sonidus::NotesPanel notesPanel;
     sonidus::JobList jobList;
+    sonidus::QueuePanel queuePanel; // the Fila page: many songs, grouped per song
     sonidus::LibraryPanel libraryPanel;
     sonidus::StudioView studioView;
 

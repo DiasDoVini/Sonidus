@@ -17,7 +17,7 @@ from .config import DATA_DIR, DEFAULT_OUTPUT_DIR
 
 log = logging.getLogger("sonidus.history")
 
-HISTORY_FILE = DATA_DIR / "history.json"
+HISTORY_FILE = Path(os.environ.get("SONIDUS_HISTORY_FILE", DATA_DIR / "history.json"))
 _lock = threading.Lock()
 
 AUDIO_EXT = {".wav", ".flac", ".aif", ".aiff", ".mp3"}

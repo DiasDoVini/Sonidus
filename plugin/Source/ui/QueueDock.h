@@ -40,7 +40,10 @@ private:
     Smoothed shownProgress;
 
     Chip lastChip;
-    juce::TextButton queueButton { "Fila" };
+    juce::TextButton queueButton { "Fila" }, cancelSongButton;
+
+    // The current job belongs to a song of the processing queue: show the song, its step and the queue's ETA.
+    juce::String songTitle, songStep, queueEta;
 
     juce::String engineText, engineDetail;
     juce::Colour engineColour;

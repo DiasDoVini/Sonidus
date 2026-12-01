@@ -12,6 +12,8 @@ public:
     explicit DropZone (juce::String hint);
 
     std::function<void (const juce::File&)> onFileChosen;
+    /** Optional: several songs or a folder were dropped (the processing queue takes them). */
+    std::function<void (const juce::Array<juce::File>&)> onMultipleFiles;
 
     void setFile (const juce::File& f);
     juce::File getFile() const { return file; }

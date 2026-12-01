@@ -8,7 +8,7 @@ namespace sonidus
 
 namespace
 {
-    constexpr int heroHeight = 150, cardHeight = 160, cardMinWidth = 250, gap = Space::md;
+    constexpr int heroHeight = 184, cardHeight = 160, cardMinWidth = 250, gap = Space::md;
 
     juce::String normalisedTitle (const juce::String& t)
     {
@@ -120,6 +120,19 @@ public:
         addChip (moreChip, "separate");
         addChip (drumsChip, "drums2midi");
         addChip (notesChip, "notes2midi");
+        // What runs after the separation, on each song (the same choice as the Fila page's step chips).
+        for (auto& p : chainPresets())
+        {
+            auto* c = chainChips.add (new Chip (p.shortName, Chip::Style::outline));
+            c->setTooltip (p.name + (p.steps.isEmpty() ? juce::String() : juce::String ("  ·  roda em cada música depois de separar"_u)));
+            c->onClick = [this, steps = p.steps]
+            {
+                saveChainSteps (home.settings, steps);
+                refreshChainChips();
+            };
+            addAndMakeVisible (c);
+        }
+        refreshChainChips();
         moreChip.setTooltip ("Abrir a ferramenta de separação com todas as opções"_u);
         drumsChip.setTooltip ("Já tem a faixa de bateria? Converta direto para MIDI");
         notesChip.setTooltip ("Já tem a faixa de teclado, baixo, guitarra ou voz? Converta direto para MIDI");
@@ -127,10 +140,17 @@ public:
 
     juce::String getPreset() const { return presetIds[juce::jmax (0, preset.getSelectedItemIndex())]; }
 
+    void refreshChainChips()
+    {
+        auto current = presetIdFor (savedChainSteps (home.settings));
+        for (int i = 0; i < chainChips.size(); ++i)
+            chainChips[i]->setStyle (chainPresets()[(size_t) i].id == current ? Chip::Style::accent : Chip::Style::outline);
+    }
+
     bool isInterestedInFileDrag (const juce::StringArray& files) override
     {
         for (auto& f : files)
-            if (DropZone::isAudioFile (juce::File (f)))
+            if (DropZone::isAudioFile (juce::File (f)) || juce::File (f).isDirectory())
                 return true;
         return false;
     }
@@ -140,13 +160,9 @@ public:
     {
         dragOver = false;
         repaint();
-        for (auto& f : files)
-            if (DropZone::isAudioFile (juce::File (f)))
-            {
-                if (home.onNewSong)
-                    home.onNewSong (juce::File (f), getPreset());
-                return;
-            }
+        // Several songs or whole folders go through the queue one after the other.
+        if (auto songs = collectAudioFiles (files); ! songs.isEmpty() && home.onNewSongs)
+            home.onNewSongs (songs, getPreset());
     }
 
     void mouseUp (const juce::MouseEvent& e) override
@@ -176,11 +192,12 @@ public:
 
         g.setColour (Colours::text);
         g.setFont (Type::headline());
-        g.drawText (dragOver ? juce::String ("Pode soltar!") : "Solte uma música para começar"_u, titleArea, juce::Justification::bottomLeft, true);
+        g.drawText (dragOver ? juce::String ("Pode soltar!") : "Solte músicas para começar"_u, titleArea, juce::Justification::bottomLeft, true);
         g.setColour (Colours::textDim);
         g.setFont (Type::body());
-        g.drawFittedText ("Do Explorer ou do navegador do Live. A IA separa os stems e a música aparece aqui embaixo — o resto você faz no Estúdio."_u,
+        g.drawFittedText ("Uma, várias ou uma pasta, do Explorer ou do navegador do Live. A IA separa os stems e cada música aparece aqui embaixo."_u,
                           subtitleArea, juce::Justification::centredLeft, subtitleArea.getHeight() > 30 ? 2 : 1, 1.0f);
+        Paint::caption (g, "Depois", chainCaption);
     }
 
     void resized() override
@@ -195,7 +212,7 @@ public:
 
         // Narrow windows give the subtitle two lines instead of cutting it off.
         const int subtitleH = compact ? 40 : 28;
-        auto column = r.withSizeKeepingCentre (r.getWidth(), 76 + subtitleH);
+        auto column = r.withSizeKeepingCentre (r.getWidth(), 76 + subtitleH + Chip::height + Space::sm);
         titleArea = column.removeFromTop (34);
         subtitleArea = column.removeFromTop (subtitleH);
         column.removeFromTop (Space::sm);
@@ -211,6 +228,17 @@ public:
                 c->setBounds (chips.removeFromLeft (w).withSizeKeepingCentre (w, Chip::height));
             chips.removeFromLeft (Space::sm);
         }
+        column.removeFromTop (Space::sm);
+        auto chain = column.removeFromTop (Chip::height);
+        chainCaption = chain.removeFromLeft (58);
+        for (auto* c : chainChips)
+        {
+            auto w = c->getIdealWidth();
+            c->setVisible (w <= chain.getWidth());
+            if (c->isVisible())
+                c->setBounds (chain.removeFromLeft (w));
+            chain.removeFromLeft (Space::sm);
+        }
     }
 
 private:
@@ -221,7 +249,8 @@ private:
     Chip moreChip { "Mais opções"_u, Chip::Style::outline, "settings" },
          drumsChip { "Bateria → MIDI"_u, Chip::Style::outline, "drums" },
          notesChip { "Notas → MIDI"_u, Chip::Style::outline, "keys" };
-    juce::Rectangle<int> tile, titleArea, subtitleArea;
+    juce::OwnedArray<Chip> chainChips;
+    juce::Rectangle<int> tile, titleArea, subtitleArea, chainCaption;
     bool dragOver = false;
 };
 
@@ -269,6 +298,14 @@ public:
     }
 
     const Data& getData() const { return data; }
+    void setChips (std::vector<std::pair<juce::String, Chip::Style>> c)
+    {
+        if (c != data.chips)
+        {
+            data.chips = std::move (c);
+            repaint();
+        }
+    }
     void setProgress (float p, const juce::String& status)
     {
         if (std::abs (p - data.progress) > 0.001f || status != data.status)
@@ -385,6 +422,54 @@ private:
 };
 
 //==============================================================================
+namespace
+{
+    /** A song going through the queue: the whole chain's progress, what runs now, one chip per step. */
+    void fillQueueCard (HomeView::CardInfo& d, const BatchSong& song, const std::vector<JobState>& jobs, const SpeedTable& speeds)
+    {
+        auto p = songProgress (song, jobs, speeds);
+        d.progress = p.fraction;
+        if (p.state == "waiting")
+            d.status = "Na fila"_u + (p.remaining >= 1 ? "  ·  "_u + formatEta (p.remaining) : juce::String());
+        else
+            d.status = "Etapa "_u + juce::String (juce::jmin (p.totalSteps, p.finishedSteps + 1)) + " de " + juce::String (p.totalSteps)
+                       + (p.activeLabel.isNotEmpty() ? "  ·  "_u + p.activeLabel + ": " + p.activeMessage : juce::String())
+                       + (p.remaining >= 1 ? "  ·  "_u + formatEta (p.remaining) : juce::String());
+        d.chips.clear();
+        for (auto& st : song.steps)
+        {
+            if (st.status == "done")
+                d.chips.push_back ({ st.label + juce::String (" ✓"_u), Chip::Style::ok });
+            else if (st.status == "active")
+                d.chips.push_back ({ st.label, Chip::Style::accent });
+            else if (st.status == "skipped")
+                d.chips.push_back ({ st.label + " · pulada"_u, Chip::Style::neutral });
+            else if (st.status == "error")
+                d.chips.push_back ({ st.label + " · erro"_u, Chip::Style::warn });
+            else
+                d.chips.push_back ({ st.label, Chip::Style::outline });
+        }
+    }
+
+    /** Queue songs shown as cards: the running one and the next few. */
+    std::vector<BatchSong> queueSongsToShow (const std::vector<BatchSong>& all, int& hidden)
+    {
+        std::vector<BatchSong> shown;
+        hidden = 0;
+        for (auto& s : all)
+        {
+            auto st = s.state();
+            if (st != "running" && st != "waiting")
+                continue;
+            if (shown.size() < 4)
+                shown.push_back (s);
+            else
+                ++hidden;
+        }
+        return shown;
+    }
+}
+
 HomeView::HomeView (HistoryStore& h, Session& s, juce::var& st) : history (h), session (s), settings (st)
 {
     formats.registerBasicFormats();
@@ -417,14 +502,18 @@ HomeView::~HomeView()
 
 void HomeView::chooseFile()
 {
-    auto chooser = std::make_shared<juce::FileChooser> ("Escolha uma música"_u, juce::File(), "*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a");
+    auto chooser = std::make_shared<juce::FileChooser> ("Escolha uma ou mais músicas"_u, juce::File(), "*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a");
     juce::Component::SafePointer<HomeView> safe (this);
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::canSelectMultipleItems,
                           [safe, chooser] (const juce::FileChooser& fc)
                           {
-                              auto f = fc.getResult();
-                              if (safe != nullptr && DropZone::isAudioFile (f) && safe->onNewSong)
-                                  safe->onNewSong (f, safe->hero->getPreset());
+                              juce::StringArray paths;
+                              for (auto& f : fc.getResults())
+                                  paths.add (f.getFullPathName());
+                              auto songs = collectAudioFiles (paths);
+                              if (safe != nullptr && ! songs.isEmpty() && safe->onNewSongs)
+                                  safe->onNewSongs (songs, safe->hero->getPreset());
                           });
 }
 
@@ -443,17 +532,35 @@ void HomeView::timerCallback()
     auto jobs = session.snapshot();
     juce::StringArray active;
     for (auto& j : jobs)
-        if (j.isActive())
+        if (j.isActive() && j.group.isEmpty())
             active.add (j.localId);
+    int hidden = 0;
+    auto queued = queueSongsToShow (session.batchSnapshot(), hidden);
+    auto speeds = session.getSpeeds();
+    for (auto& s : queued)
+        active.add ("song:" + s.id);
     juce::StringArray shown;
     for (auto* c : cards)
         if (c->getData().processing)
             shown.add (c->getData().localJobId);
+    active.sort (false); // compare as sets: cards are laid out oldest job first
+    shown.sort (false);
     if (active != shown)
     {
         rebuild();
         return;
     }
+    for (auto* c : cards)
+        for (auto& s : queued)
+            if (c->getData().processing && c->getData().localJobId == "song:" + s.id)
+            {
+                CardInfo d;
+                fillQueueCard (d, s, jobs, speeds);
+                if (&s == &queued.back() && hidden > 0)
+                    d.chips.push_back ({ "+" + juce::String (hidden) + " na fila", Chip::Style::neutral });
+                c->setProgress (d.progress, d.status);
+                c->setChips (std::move (d.chips));
+            }
     for (auto* c : cards)
         for (auto& j : jobs)
             if (c->getData().processing && j.localId == c->getData().localJobId)
@@ -466,12 +573,32 @@ void HomeView::rebuild()
     lastSessionVersion = session.getVersion();
     cards.clear();
 
-    // In progress first.
+    // In progress first: songs going through the queue (one card per song, its whole chain), then single jobs.
     auto jobs = session.snapshot();
+    int hidden = 0;
+    auto queued = queueSongsToShow (session.batchSnapshot(), hidden);
+    auto speeds = session.getSpeeds();
+    for (auto& s : queued)
+    {
+        SongCard::Data d;
+        d.localJobId = "song:" + s.id;
+        d.processing = true;
+        auto [t, artist] = splitTitle (s.file.getFileNameWithoutExtension());
+        d.title = t;
+        d.artist = artist;
+        CardInfo info;
+        fillQueueCard (info, s, jobs, speeds);
+        if (&s == &queued.back() && hidden > 0)
+            info.chips.push_back ({ "+" + juce::String (hidden) + " na fila", Chip::Style::neutral });
+        d.progress = info.progress;
+        d.status = info.status;
+        d.chips = std::move (info.chips);
+        grid.addAndMakeVisible (cards.add (new SongCard (*this, std::move (d))));
+    }
     for (auto it = jobs.rbegin(); it != jobs.rend(); ++it)
     {
         auto& j = *it;
-        if (! j.isActive())
+        if (! j.isActive() || j.group.isNotEmpty())
             continue;
         SongCard::Data d;
         d.localJobId = j.localId;
@@ -577,7 +704,7 @@ void HomeView::resized()
     auto header = r.removeFromTop (Space::xl + 40).withTrimmedTop (Space::xl);
     search->setBounds (header.removeFromRight (juce::jmin (380, header.getWidth() / 2)).withSizeKeepingCentre (juce::jmin (380, header.getWidth() / 2), 36));
     r.removeFromTop (Space::lg);
-    hero->setBounds (r.removeFromTop (getHeight() < 600 ? 124 : heroHeight));
+    hero->setBounds (r.removeFromTop (getHeight() < 600 ? 156 : heroHeight));
     r.removeFromTop (Space::xl);
     recentHeader = r.removeFromTop (30);
     libraryLink.setBounds (recentHeader.withLeft (recentHeader.getRight() - 170).withSizeKeepingCentre (170, 28));

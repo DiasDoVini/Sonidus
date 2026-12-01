@@ -11,6 +11,7 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
 | **Notas → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano, baixo, guitarra/violão, outros (synth, pad, cordas) ou voz e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Na guitarra as cordas de uma batida viram um acorde (até 6 notas juntas); em "outros" harmônicos e vazamento fracos são descartados. A voz (principal, backing ou o stem de voz inteiro) vira uma melodia, uma nota por vez: vibrato continua sendo uma nota só, glissandos e "scoops" entram na nota de destino e sílabas repetidas na mesma altura são separadas. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico, baixo, guitarra, outros), pYIN + Basic Pitch (voz) |
 | **MIDI → Partitura** | Converte o MIDI do Sonidus (ou qualquer .mid) em partitura **MusicXML** para MuseScore, Finale, Sibelius ou Dorico: estima o pulso e os compassos a partir das notas (o MIDI transcrito não tem grid), detecta fórmula de compasso, anacruse, swing (escrito reto com a indicação "Swing") e tom, quantiza escolhendo por tempo entre colcheias, semicolcheias e tercinas (tercinas só onde existem de verdade) e escreve cada instrumento na sua pauta: piano em pauta dupla com divisão de mãos, baixo em clave de fá, guitarra/violão em sol 8vb, bateria em pauta de percussão com a notação usual (chimbal em "x", bumbo, caixa, tons, pratos). Pedal de sustain, ligaduras entre compassos, pausas e figuras agrupadas por tempo. Opção **partitura da banda**: uma partitura só com todas as partes da música, nos mesmos compassos. Também no Estúdio (ações da pista MIDI, atalho **P**, e **Partitura da música** nas ações da música) e na Biblioteca. | — (algoritmos próprios, sem dependências novas) |
+| **Fila (várias músicas)** | Solte uma ou várias músicas (ou uma pasta) no **Início**: os chips *Depois* escolhem o que roda em cada uma (*Só stems*, *+ Bateria MIDI*, *+ Teclado e baixo MIDI*, *+ MIDI de tudo*) e cada música vira um card com o progresso da cadeia. Na página **Fila** dá para montar a lista com seleção múltipla ou pasta, reordenar, escolher modelo e etapas, acompanhar por música (etapas, tempo restante), cancelar uma música ou tudo e tentar de novo o que falhou; a barra de baixo mostra a música e a etapa em andamento. | — (usa as ferramentas acima) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
 | **BPM, tom e acordes** | Descobre o BPM, a grade de batidas e compassos, a fórmula de compasso, o tom (com grau de certeza) e os acordes com o tempo de cada um (C, Am7, G/B…, opcionalmente simplificados para maiores/menores). Mostra tudo no painel com a cifra compasso a compasso, e grava `Analise.json`, `Acordes.json`, a cifra `Acordes.txt` e um `Acordes.mid` (acordes em bloco no BPM da música, com os nomes como marcadores) que entra no Estúdio e vai para o Live com **+ Live**. Pode rodar sozinho depois de cada separação; no Estúdio, pela lista Ações (tecla **B**) ou pelo botão na faixa Acordes; com stems, usa o baixo para achar a fundamental. | Basic Pitch (notas) + método próprio de croma/templates com Viterbi; batidas pelo Beat This! (librosa sem internet) |
 | **Click e guias** | Click que segue a grade real de tempos da música (inclusive as variações de andamento da banda), com o 1 do compasso acentuado, colcheias opcionais e contagem. Detecta as partes da música (Intro, Verso, Pré-refrão, Refrão, Ponte, Solo, Interlúdio, Final) e grava uma **voz guia** em português que anuncia cada parte um compasso antes, além da contagem ("um, dois, três, quatro"). As seções aparecem numa faixa no Estúdio, onde dá para arrastar, renomear, apagar, criar e recontar o 1 do compasso antes de **Renderizar guias**. | Rastreador de tempos próprio (librosa) ou `analysis.analyze_rhythm` quando disponível; voz Maria/Daniel do Windows |
@@ -30,6 +31,29 @@ O Click e guias grava `<música> - Click.wav`, `<música> - Guia.wav` (alinhados
 (tempos, compassos e seções), que o Estúdio edita e o Exportar VS usa. Se o click sair no dobro (ou na metade) do
 andamento que a banda sente, use **Pulso → Metade/Dobro** e gere de novo; se o 1 do compasso estiver deslocado, clique
 com o botão direito na faixa de seções do Estúdio → **Este tempo é o 1 do compasso**.
+
+### Fila de processamento
+
+Cada música tem uma cadeia de etapas: a primeira separa a música e as seguintes rodam nos stems que ela gerou
+(Bateria → MIDI no stem *Drums*, Teclado no *Piano*, Baixo no *Bass*). Uma etapa cujo stem não existe (a separação
+descarta stems vazios, e o modelo de 4 stems não tem piano) é **pulada**, não dá erro. As músicas andam em ordem,
+um job por vez na engine, então a primeira fica pronta enquanto as outras ainda rodam.
+
+A fila vive na sessão do plugin (no processador, não na janela) e não na engine:
+- **fechar a janela do plugin não para nada**: a sessão continua enviando as etapas e cada resultado entra na Biblioteca
+  (é a engine que grava o histórico, com as transcrições aninhadas sob a separação);
+- se a engine reiniciar (atualização, crash) e perder o job em andamento, a etapa é enviada de novo;
+- a fila é salva no set do Live / no estado do standalone: ao reabrir, o que faltava continua (um job que terminou
+  enquanto o set estava fechado é reaproveitado se a engine ainda o tiver);
+- se a instância do plugin for removida, o job que já estava na engine termina e vai para a Biblioteca; as etapas
+  seguintes daquela música não rodam.
+
+Onde aparece: os chips *Depois* do Início e as etapas da página Fila são a mesma escolha (setting `queueSteps`);
+soltar várias músicas na página de separação também manda para a Fila. Na lista de resultados da Fila os jobs
+de uma música da fila só aparecem quando terminam (enquanto rodam, a linha da música mostra o andamento).
+
+Novas ferramentas entram na fila com uma linha em `followUpSteps()` (`plugin/Source/Batch.cpp`): tipo do job,
+opções e o stem de entrada (vazio = a música original; `"Piano|Keys"` = alternativas).
 
 ### Criar faixas no Live com um clique (+ Live)
 
@@ -134,6 +158,15 @@ Log da engine iniciada pelo plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
 `SONIDUS_DATA_DIR` troca a pasta de dados (modelos, histórico, cache de voz) da engine **e** do plugin, útil para
 testar com uma biblioteca de rascunho. O renderizador de UI aceita `ui:<chave>=<valor>` para qualquer configuração
 lembrada, por exemplo `SonidusSnapshot.exe out.png page=tool:export_vs ui:vsSong=<id>` (Exportar VS com uma música escolhida).
+Engine de teste ao lado da do usuário (sem tocar em `Documentos\Sonidus` nem no histórico) e a fila de ponta a ponta
+pelo plugin real (a ferramenta de snapshot fecha a janela durante a primeira música e grava o estado no fim):
+
+```powershell
+$env:SONIDUS_OUTPUT_DIR = "C:\tmp\out"; $env:SONIDUS_HISTORY_FILE = "C:\tmp\history.json"
+.venv\Scripts\python -m sonidus_engine.server --port 47911
+$env:SONIDUS_ENGINE_PORT = "47911"
+..\plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\fila.png page=queue "queue=a.wav|b.mp3|c.wav" steps=drums,keys,bass model=full6 closeeditor
+```
 
 ## Licenças dos modelos
 

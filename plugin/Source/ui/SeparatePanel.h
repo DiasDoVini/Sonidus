@@ -15,6 +15,8 @@ public:
 
     /** Called with (input file, engine options) when the user hits Process. */
     std::function<void (const juce::File&, const juce::var&)> onProcess;
+    /** Several songs dropped at once: they go to the processing queue. */
+    std::function<void (const juce::Array<juce::File>&)> onManyFiles;
 
     /** Preselects a file, as if it had been picked (used when the page is opened for a song or lane). */
     void setFile (const juce::File& f) { if (picker.onPick) picker.onPick (f); }
@@ -36,6 +38,7 @@ private:
     juce::Label presetLabel, presetDescription;
     juce::ComboBox preset;
     juce::TextButton process { "Separar stems" };
+    juce::TextButton many { "Várias músicas…"_u };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SeparatePanel)
 };

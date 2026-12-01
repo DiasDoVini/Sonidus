@@ -1,5 +1,6 @@
 #include "DropZone.h"
 #include "SonidusLookAndFeel.h"
+#include "../Batch.h"
 
 namespace sonidus
 {
@@ -93,7 +94,7 @@ void DropZone::mouseUp (const juce::MouseEvent& e)
 bool DropZone::isInterestedInFileDrag (const juce::StringArray& files)
 {
     for (auto& f : files)
-        if (accepts (juce::File (f)))
+        if (accepts (juce::File (f)) || (onMultipleFiles && juce::File (f).isDirectory()))
             return true;
     return false;
 }
@@ -101,6 +102,15 @@ bool DropZone::isInterestedInFileDrag (const juce::StringArray& files)
 void DropZone::filesDropped (const juce::StringArray& files, int, int)
 {
     dragOver = false;
+    if (onMultipleFiles)
+    {
+        if (auto all = collectAudioFiles (files); all.size() > 1)
+        {
+            repaint();
+            onMultipleFiles (all);
+            return;
+        }
+    }
     for (auto& path : files)
     {
         juce::File f (path);

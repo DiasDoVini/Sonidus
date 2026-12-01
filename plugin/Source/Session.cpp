@@ -138,6 +138,8 @@ void Session::run()
 {
     while (! threadShouldExit())
     {
+        advanceBatch();
+
         std::vector<JobState> active;
         {
             const juce::ScopedLock sl (lock);
@@ -196,6 +198,13 @@ void Session::run()
                 int code = 0;
                 if (auto r = engine->getClient().getJob (job.engineId, &code); r && code == 200)
                     updated.updateFromEngine (*r);
+                else if (code == 404 && job.group.isNotEmpty() && job.resubmits < 2)
+                {
+                    updated.engineId.clear();
+                    updated.status = "pending";
+                    updated.message = "A engine reiniciou; enviando de novo";
+                    ++updated.resubmits;
+                }
                 else if (code == 404)
                 {
                     updated.status = "error";

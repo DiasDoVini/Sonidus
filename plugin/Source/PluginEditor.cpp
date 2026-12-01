@@ -29,6 +29,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
       drumsPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
       notesPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
       jobList (p.getSession()),
+      queuePanel (p.getSession(), p.getUiSettings()),
       libraryPanel (*history),
       studioView (p.getPlayer(), *history),
       home (*history, p.getSession(), p.getUiSettings()),
@@ -63,6 +64,15 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     drumsPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("drums2midi", f, o); };
     notesPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("notes2midi", f, o); };
     jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openResult (id, f); };
+    // Running queue jobs show in their song's row; once done they're listed with the other results.
+    jobList.filter = [] (const JobState& j) { return j.group.isEmpty() || ! j.isActive(); };
+    queuePanel.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openResult (id, f); };
+    queuePanel.onLayoutChanged = [this] { if (page == "queue") resized(); };
+    separatePanel.onManyFiles = [this] (const juce::Array<juce::File>& files)
+    {
+        queuePanel.addFiles (files);
+        selectPage ("queue");
+    };
     libraryPanel.onOpen = [this] (const juce::String& id) { openSong (id); };
     libraryPanel.onMakeScore = [this] (const juce::String& id) { SheetPanel::scoreOfEntry (*this, id); };
     libraryPanel.onOpenScore = [] (const juce::File& f) { SheetPanel::openScore (f); };
@@ -98,12 +108,13 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     rail.onSettings = [this] (juce::Component* anchor) { showSettingsMenu (anchor); };
     addAndMakeVisible (rail);
 
-    home.onNewSong = [this] (const juce::File& f, const juce::String& preset)
+    home.onNewSongs = [this] (const juce::Array<juce::File>& files, const juce::String& preset)
     {
-        auto* opts = new juce::DynamicObject();
-        opts->setProperty ("preset", preset);
-        submit ("separate", f, juce::var (opts));
-        notify ("Separando \"" + f.getFileNameWithoutExtension() + "\" — acompanhe na barra de baixo"_u);
+        // Through the queue: the chosen chain (Início chips / Fila) runs on each song after the separation.
+        auto steps = savedChainSteps (getSettings());
+        getSession().enqueue (files, buildChain (getSettings(), preset, steps));
+        notify (files.size() == 1 ? "Separando \"" + files.getFirst().getFileNameWithoutExtension() + "\" — acompanhe na barra de baixo"_u
+                                  : juce::String (files.size()) + " músicas na fila — acompanhe na Fila"_u);
     };
     home.onOpenSong = [this] (const juce::String& id) { openSong (id); };
     home.onOpenTool = [this] (const juce::String& id, const juce::File& f) { openPage (id, f); };
@@ -153,6 +164,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     addChildComponent (studioEmptyButton);
 
     addChildComponent (jobList);
+    addChildComponent (queuePanel);
     addChildComponent (libraryPanel);
     addChildComponent (studioView);
     addChildComponent (palette);
@@ -292,6 +304,7 @@ void SonidusEditor::selectPage (const juce::String& newPage, bool remember)
     show (libraryPanel, page == "library");
     show (studioView, page == "studio");
     show (toolsView, page == "tools");
+    show (queuePanel, page == "queue");
     for (auto& a : actions.all())
         if (a.page != nullptr)
             show (*a.page, page == "tool" && a.id == toolId);
@@ -524,6 +537,8 @@ void SonidusEditor::openPalette()
     add ("Ir para", "Ferramentas", {}, "tools", Colours::textDim, "Ctrl+5", true, [this] { selectPage ("tools"); });
     add ("Ir para", "Escolher uma música para separar…"_u, {}, "upload", Colours::accent, "Ctrl+O", true,
          [this] { selectPage ("home"); home.chooseFile(); });
+    add ("Ir para", "Processar várias músicas…"_u, "Fila", "queue", Colours::accent, {}, true,
+         [this] { selectPage ("queue"); queuePanel.chooseFiles (false); });
     for (auto* a : actions.tools())
         add ("Ferramentas", a->label, a->comingSoon ? juce::String ("em breve") : a->description, a->icon, a->colour, {},
              ! a->comingSoon, [this, id = a->id] { openPage (id); });
@@ -635,7 +650,8 @@ void SonidusEditor::paint (juce::Graphics& g)
         g.drawText ("Fila e resultados", r.removeFromTop (Space::xl + 40).withTrimmedTop (Space::xl), juce::Justification::centredLeft);
         g.setColour (Colours::textDim);
         g.setFont (Type::body());
-        g.drawText ("O que está processando e tudo o que ficou pronto nesta sessão. Arraste os arquivos direto para o Live."_u,
+        g.drawText ("Várias músicas de uma vez, cada uma com as etapas que você escolher. Continua com a janela fechada; "
+                    "arraste os resultados direto para o Live."_u,
                     r.removeFromTop (24), juce::Justification::centredLeft, true);
     }
     if (page == "studio" && ! studioView.hasContent())
@@ -680,7 +696,13 @@ void SonidusEditor::resized()
     else if (page == "library")
         libraryPanel.setBounds (main.reduced (pagePadding, 0).withTrimmedTop (Space::xl).withTrimmedBottom (Space::lg));
     else if (page == "queue")
-        jobList.setBounds (main.reduced (pagePadding, 0).withTrimmedTop (Space::xl + 40 + 24 + Space::md).withTrimmedBottom (Space::lg));
+    {
+        auto r = main.reduced (pagePadding, 0).withTrimmedTop (Space::xl + 40 + 24 + Space::md).withTrimmedBottom (Space::lg);
+        // The queue takes what it needs; the results list keeps at least ~2 rows.
+        queuePanel.setBounds (r.removeFromTop (queuePanel.getPreferredHeight (juce::jmax (120, r.getHeight() - 200))));
+        r.removeFromTop (Space::lg);
+        jobList.setBounds (r);
+    }
     else if (page == "studio")
     {
         auto collapsed = inspectorCollapsed();

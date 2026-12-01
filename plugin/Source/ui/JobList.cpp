@@ -267,6 +267,8 @@ void JobList::rebuild()
 {
     lastVersion = session.getVersion();
     jobs = session.snapshot();
+    if (filter)
+        jobs.erase (std::remove_if (jobs.begin(), jobs.end(), [this] (const JobState& j) { return ! filter (j); }), jobs.end());
 
     // Cheap path: same jobs in the same states, only progress/message moved.
     bool sameStructure = (int) jobs.size() == rows.size();

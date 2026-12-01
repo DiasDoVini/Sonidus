@@ -59,6 +59,12 @@ SeparatePanel::SeparatePanel (juce::var& s, HistoryStore& history)
     addAndMakeVisible (picker);
 
     addAndMakeVisible (drop);
+    drop.onMultipleFiles = [this] (const juce::Array<juce::File>& files) { if (onManyFiles) onManyFiles (files); };
+    many.setTooltip ("Abre a fila: várias músicas (ou uma pasta) de uma vez, com MIDI e outras etapas em seguida"_u);
+    many.getProperties().set ("variant", "ghost");
+    many.getProperties().set ("icon", "queue");
+    many.onClick = [this] { if (onManyFiles) onManyFiles ({}); };
+    addAndMakeVisible (many);
     drop.onFileChosen = [this] (const juce::File& f)
     {
         settings.getDynamicObject()->setProperty ("lastSeparateFile", f.getFullPathName());
@@ -136,6 +142,8 @@ void SeparatePanel::resized()
     auto row = r.removeFromTop (34);
     presetLabel.setBounds (row.removeFromLeft (60));
     process.setBounds (row.removeFromRight (170));
+    row.removeFromRight (8);
+    many.setBounds (row.removeFromRight (130));
     row.removeFromRight (12);
     preset.setBounds (row.removeFromLeft (juce::jmin (280, row.getWidth())));
     r.removeFromTop (4);

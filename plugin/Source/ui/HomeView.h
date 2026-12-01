@@ -16,18 +16,27 @@ public:
     HomeView (HistoryStore&, Session&, juce::var& settings);
     ~HomeView() override;
 
-    /** A file was dropped / chosen: separate it with `preset` (engine id). */
-    std::function<void (const juce::File&, const juce::String& preset)> onNewSong;
+    /** Songs were dropped / chosen (several, or a folder's): separate each with `preset` (engine id), then run the
+        follow-ups picked in the chain chips (setting "queueSteps"). */
+    std::function<void (const juce::Array<juce::File>&, const juce::String& preset)> onNewSongs;
     std::function<void (const juce::String& entryId)> onOpenSong;
     std::function<void (const juce::String& actionId, const juce::File&)> onOpenTool;
     std::function<void()> onOpenLibrary, onOpenQueue, onSearch;
     std::function<void (const juce::String& entryId, juce::Component* anchor)> onSongMenu;
 
-    /** Opens the file chooser (Ctrl+O). */
+    /** Opens the file chooser (Ctrl+O); several songs can be picked. */
     void chooseFile();
 
     void paint (juce::Graphics&) override;
     void resized() override;
+
+    /** What a processing card shows. */
+    struct CardInfo
+    {
+        float progress = 0;
+        juce::String status;
+        std::vector<std::pair<juce::String, Chip::Style>> chips;
+    };
 
 private:
     class Hero;
