@@ -17,6 +17,7 @@ public:
 
         logger.reset (new juce::FileLogger (out.withFileExtension ("log"), "snapshot", 0));
         juce::Logger::setCurrentLogger (logger.get());
+        sonidus::EngineManager::launchAllowed = false; // never start an engine on the real port from a dev tool
         processor = std::make_unique<SonidusProcessor>();
         processor->getUiSettings().getDynamicObject()->removeProperty ("toolName"); // tool=<n> below wins
         if (args.contains ("drums"))

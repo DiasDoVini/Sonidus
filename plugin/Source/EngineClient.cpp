@@ -238,6 +238,11 @@ juce::File EngineManager::getEngineDir()
 
 bool EngineManager::launch (juce::String& error)
 {
+    if (! launchAllowed)
+    {
+        error = "Engine desativada nesta ferramenta de desenvolvimento";
+        return false;
+    }
     auto dir = getEngineDir();
    #if JUCE_WINDOWS
     auto python = dir.getChildFile (".venv/Scripts/python.exe");
@@ -303,7 +308,7 @@ void EngineManager::run()
     {
         if (auto h = client.health (800))
         {
-            if (h->stale && ! h->busy && juce::Time::currentTimeMillis() - staleRestartAtMs > 60000)
+            if (launchAllowed && h->stale && ! h->busy && juce::Time::currentTimeMillis() - staleRestartAtMs > 60000)
             {
                 staleRestartAtMs = juce::Time::currentTimeMillis();
                 const juce::String emptyBody ("{}");

@@ -81,6 +81,9 @@ public:
     /** Asks for the engine to be running; launches the Python process if nothing answers on the port. */
     void ensureRunning();
 
+    /** Dev tools (UI snapshots) set this so they talk to a running engine but never start or replace one. */
+    static inline std::atomic<bool> launchAllowed { true };
+
     Status getStatus() const { return status.load(); }
     EngineInfo getInfo() const;
     juce::String getLastError() const;
