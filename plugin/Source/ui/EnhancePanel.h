@@ -15,6 +15,8 @@ public:
     EnhancePanel (juce::var& settings, HistoryStore& history);
 
     std::function<void (const juce::File&, const juce::var&)> onProcess;
+    /** Preselects a file (opened from a lane in the Estúdio). */
+    void setFile (const juce::File& f) { if (picker.onPick) picker.onPick (f); }
 
     static constexpr int preferredHeight = 484;
 

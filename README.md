@@ -11,8 +11,8 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
 | **Teclado & Baixo → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano ou baixo e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico e baixo) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
-| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. O botão **FX** de cada pista abre a cadeia de efeitos (abaixo). | — |
-| **Tratamento de áudio** | Limpa um stem ou uma gravação (arrastado ou da Biblioteca): remove ruído (por IA em vozes, espectral nos instrumentos), reduz reverb/eco da sala, reduz vazamento de outros instrumentos, remove cliques e normaliza o loudness (BS.1770, sem passar de −1 dBFS). Três intensidades. O resultado é um arquivo novo; vindo da Biblioteca, aparece no Estúdio como pista derivada da música. | DeepFilterNet3 (ONNX, 8 MB, baixado no primeiro uso) para ruído em vozes; o resto é DSP (numpy/scipy) — veja "Licenças" |
+| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. O botão **FX** de cada pista (ou **F**, ou "Tratar áudio: EQ, compressor, reverb" nas Ações da pista) abre a cadeia de efeitos (abaixo). | — |
+| **Tratar áudio** (Ferramentas, ou "Limpar áudio" nas Ações de uma pista) | Limpa um stem ou uma gravação (arrastado, da Biblioteca ou da pista selecionada): remove ruído (por IA em vozes, espectral nos instrumentos), reduz reverb/eco da sala, reduz vazamento de outros instrumentos, remove cliques e normaliza o loudness (BS.1770, sem passar de −1 dBFS). Três intensidades. O resultado é um arquivo novo; vindo da Biblioteca, aparece no Estúdio como pista derivada da música. | DeepFilterNet3 (ONNX, 8 MB, baixado no primeiro uso) para ruído em vozes; o resto é DSP (numpy/scipy) — veja "Licenças" |
 
 Em breve: BPM e tom, click e guias, exportação de VS.
 
@@ -41,6 +41,19 @@ Depois **reinicie o Live** e em **Preferências → Link, Tempo & MIDI → Contr
 O Estúdio mostra "Live conectado". Cada **+ Live** cria uma faixa no fim do set com o clipe no compasso 1 do Arrangement,
 sem warp (todos os stems ficam alinhados sample a sample); o MIDI de bateria vira uma faixa MIDI com um kit de bateria, o de teclado com um piano e o de baixo com um baixo
 (o pedal de sustain é aplicado à duração das notas).
+
+## Interface
+
+Tudo gira em torno da **música**:
+
+- **Início**: solte um arquivo (ou **Ctrl+O**) e escolha o preset. As músicas recentes aparecem como cartões com forma de onda, stems, MIDI e o progresso do que está rodando.
+- **Estúdio**: a música aberta. Selecione uma pista (clique, ↑/↓) e o painel **Ações** mostra o que dá para fazer com ela (→ MIDI, criar no Live, abrir o arquivo) e com a música inteira. O cartão **Próximo passo sugerido** propõe o passo seguinte, por exemplo a bateria em MIDI depois da separação. O `⋯` de cada pista (ou o clique direito) abre as mesmas ações.
+- **Fila**: a barra de baixo sempre mostra o job atual, quantos estão na fila e o último resultado (clique para abrir). A página Fila tem a lista completa.
+- **Ferramentas**: todas as ferramentas, incluindo as que estão por vir.
+- **Ctrl+K** busca músicas, ferramentas e ações. **?** mostra os atalhos.
+- A janela se adapta a tamanhos pequenos: o painel de ações vira uma coluna de ícones (**A** alterna).
+
+Design system, atalhos e como uma nova feature se registra (sem editar o editor): [docs/ui-redesign/README.md](docs/ui-redesign/README.md).
 
 ## Arquitetura
 

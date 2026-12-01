@@ -15,6 +15,9 @@ public:
 
     std::function<void (const juce::File&, const juce::var&)> onProcess;
 
+    /** Preselects a file, as if it had been picked (used when the page is opened for a song or lane). */
+    void setFile (const juce::File& f) { if (picker.onPick) picker.onPick (f); }
+
     /** Engine options for transcribing `instrument` ("keys" | "bass") with the settings last used here. */
     static juce::var optionsFor (const juce::var& settings, const juce::String& instrument, double hostBpm);
 
