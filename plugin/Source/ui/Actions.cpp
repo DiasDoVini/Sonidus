@@ -1,5 +1,6 @@
 #include "Actions.h"
 #include "NotesPanel.h"
+#include "../NoteInstruments.h"
 
 namespace sonidus
 {
@@ -23,15 +24,17 @@ bool ActionContext::hasDerived (const juce::String& type, const juce::String& in
 
 bool ActionContext::hasMidiFor (const juce::String& stem) const
 {
-    // MIDI outputs are named "<Drums|Bass|Piano...> MIDI (...)"; anything not drums or bass is keys.
+    // MIDI outputs are named "<stem label> MIDI (...)" ("Drums", "Bass", "Guitar", "Lead Vocals"...). A label that
+    // isn't one of our stems (a file transcribed from elsewhere) counts as keys, like before.
     auto matches = [&stem] (const JobOutput& o)
     {
         if (o.kind != "midi")
             return false;
         auto label = o.name.upToFirstOccurrenceOf (" MIDI", false, true).trim();
-        if (stem.equalsIgnoreCase ("Drums") || stem.equalsIgnoreCase ("Bass"))
-            return label.equalsIgnoreCase (stem);
-        return ! label.equalsIgnoreCase ("Drums") && ! label.equalsIgnoreCase ("Bass");
+        if (label.equalsIgnoreCase (stem))
+            return true;
+        return stem.equalsIgnoreCase ("Piano") && ! label.equalsIgnoreCase ("Drums")
+               && noteinstruments::forStem (label).isEmpty();
     };
     if (song != nullptr)
         for (auto& o : song->outputs)
@@ -209,8 +212,8 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     {
         Action a;
         a.id = "notes2midi";
-        a.label = "Teclado e baixo → MIDI"_u;
-        a.description = "Notas com duração e dinâmica (piano com pedal de sustain)"_u;
+        a.label = "Notas → MIDI"_u;
+        a.description = "Teclado, baixo, guitarra, outros e melodia da voz em notas com duração e dinâmica"_u;
         a.icon = "keys";
         a.colour = Colours::midi;
         a.group = "Transcrever";
@@ -222,7 +225,7 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
         a.key = juce::KeyPress ('m');
         a.forLane = [] (const ActionContext& c)
         {
-            return c.isAudioLane() && ! c.lane->derived && (c.laneIs ("Piano") || c.laneIs ("Bass"));
+            return c.isAudioLane() && ! c.lane->derived && noteinstruments::forStem (c.lane->name).isNotEmpty();
         };
         a.run = [h] (const ActionContext& c)
         {
@@ -231,18 +234,21 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
             if (c.isAudioLane())
             {
                 file = c.lane->file;
-                instrument = c.laneIs ("Bass") ? "bass" : "keys";
-            }
-            else if (c.songOutput ("Bass").existsAsFile() && ! c.hasMidiFor ("Bass"))
-            {
-                file = c.songOutput ("Bass");
-                instrument = "bass";
+                instrument = noteinstruments::forStem (c.lane->name);
             }
             else
             {
-                file = c.songOutput ("Piano");
-                instrument = "keys";
+                // From the song (a suggestion): the first pitched stem that has no MIDI yet, in suggestion order.
+                for (auto stem : { "Bass", "Piano", "Guitar", "Lead Vocals", "Vocals", "Other", "Backing Vocals" })
+                    if (c.songOutput (stem).existsAsFile() && ! c.hasMidiFor (stem))
+                    {
+                        file = c.songOutput (stem);
+                        instrument = noteinstruments::forStem (stem);
+                        break;
+                    }
             }
+            if (instrument.isEmpty())
+                instrument = "keys";
             if (! file.existsAsFile())
                 return;
             h->submit ("notes2midi", file, NotesPanel::optionsFor (h->getSettings(), instrument, h->getHostBpm()));
@@ -255,6 +261,12 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
                                               : "Transformar a linha de baixo em MIDI?"_u;
             if (c.songOutput ("Piano").existsAsFile() && ! c.hasMidiFor ("Piano"))
                 return "Transformar o teclado em MIDI (notas, dinâmica e pedal)?"_u;
+            // Then the guitar and the sung melody; "Other" and backing vocals stay in the lane menu (less often wanted).
+            if (c.songOutput ("Guitar").existsAsFile() && ! c.hasMidiFor ("Guitar"))
+                return "Transformar a guitarra em MIDI (acordes e notas)?"_u;
+            for (auto stem : { "Lead Vocals", "Vocals" })
+                if (c.songOutput (stem).existsAsFile() && ! c.hasMidiFor (stem))
+                    return "Transformar a melodia da voz em MIDI?"_u;
             return {};
         };
         a.suggestLabel = "Converter para MIDI";
@@ -316,7 +328,6 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     // --- Coming soon (each feature replaces its placeholder by registering the same id) ---
     struct Soon { const char* id; juce::String label, description, icon, group; juce::Colour colour; int order; };
     const Soon soon[] = {
-        { "other2midi", "Guitarra e vozes → MIDI"_u, "Guitarra, outros e vozes em notas MIDI"_u, "guitar", "Transcrever", Colours::midi, 40 },
         { "sheet_music", "Partitura", "MIDI em partitura para imprimir ou compartilhar", "score", "Transcrever", juce::Colour (0xffff5f9e), 50 },
         { "bpm_key", "BPM, tom e acordes", "Andamento, tonalidade e cifra da música"_u, "sharp", "Montar o VS", Colours::warn, 10 },
         { "click_guides", "Click e guias", "Click no tempo da música e guias faladas das partes"_u, "metronome", "Montar o VS", Colours::warn, 20 },

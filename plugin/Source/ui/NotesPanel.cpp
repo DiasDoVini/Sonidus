@@ -1,7 +1,11 @@
 #include "NotesPanel.h"
+#include "../NoteInstruments.h"
 
 namespace sonidus
 {
+
+// Combo ids of the instruments, in the engine's names.
+static const juce::StringArray instrumentIds { "keys", "bass", "guitar", "other", "vocals" };
 
 static void styleCaption (juce::Label& l, const juce::String& text)
 {
@@ -26,13 +30,9 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
     : settings (s), hostBpm (std::move (bpmFn)),
       picker (history, "Do histórico"_u, [this] (const HistoryStore& h)
       {
-          // Stems of this instrument from earlier separations, newest first. Synth / organ parts often land in "Other".
+          // Stems of this instrument from earlier separations, newest first.
           // Reads the saved choice, not the combo: the picker is built (and lists once) before the combo exists.
-          juce::StringArray names;
-          if (settings.getProperty ("notesInstrument", "keys").toString() == "bass")
-              names.add ("Bass");
-          else
-              names.addArray ({ "Piano", "Other" });
+          auto names = noteinstruments::stemsFor (settings.getProperty ("notesInstrument", "keys").toString());
           std::vector<HistoryPicker::Item> items;
           for (auto& name : names)
               for (auto& [entry, output] : h.findOutputs (name))
@@ -46,11 +46,16 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
     addAndMakeVisible (instrumentLabel);
     instrument.addItem ("Teclado / piano", 1);
     instrument.addItem ("Baixo", 2);
-    instrument.setSelectedId (settings.getProperty ("notesInstrument", "keys").toString() == "bass" ? 2 : 1,
+    instrument.addItem ("Guitarra / violão"_u, 3);
+    instrument.addItem ("Outros (synth, pad, cordas)", 4);
+    instrument.addItem ("Voz (melodia)", 5);
+    instrument.setSelectedId (instrumentIds.indexOf (settings.getProperty ("notesInstrument", "keys").toString()) + 1,
                               juce::dontSendNotification);
+    if (instrument.getSelectedId() == 0)
+        instrument.setSelectedId (1, juce::dontSendNotification);
     instrument.onChange = [this]
     {
-        save ("notesInstrument", isBass() ? "bass" : "keys");
+        save ("notesInstrument", currentInstrument());
         picker.refresh();
         updateState();
     };
@@ -131,7 +136,7 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
     {
         if (! onProcess || ! DropZone::isAudioFile (drop.getFile()))
             return;
-        auto opts = optionsFor (settings, isBass() ? "bass" : "keys", hostBpm());
+        auto opts = optionsFor (settings, currentInstrument(), hostBpm());
         if (auto* o = opts.getDynamicObject())
             o->setProperty ("source", source.getSelectedId() == 2 ? "mix" : "stem");
         onProcess (drop.getFile(), opts);
@@ -140,6 +145,11 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
 
     updateState();
     startTimerHz (2); // host tempo can change while the window is open
+}
+
+juce::String NotesPanel::currentInstrument() const
+{
+    return instrumentIds[juce::jmax (0, instrument.getSelectedId() - 1)];
 }
 
 void NotesPanel::save (const juce::Identifier& key, const juce::var& value)
@@ -161,11 +171,16 @@ void NotesPanel::updateState()
     if (useHostBpm.getButtonText() != text)
         useHostBpm.setButtonText (text);
 
-    const bool bass = isBass();
-    const bool piano = ! bass && model.getSelectedId() == 1;
-    model.setVisible (! bass);
-    modelHint.setText (bass ? "Genérico, uma nota por vez (linha de baixo)"_u : juce::String(), juce::dontSendNotification);
-    modelHint.setVisible (bass);
+    const auto inst = currentInstrument();
+    const bool keys = inst == "keys";
+    const bool piano = keys && model.getSelectedId() == 1;
+    model.setVisible (keys);
+    modelHint.setText (inst == "bass"     ? "Genérico, uma nota por vez (linha de baixo)"_u
+                       : inst == "guitar" ? "Genérico, acordes agrupados, até 6 notas juntas"_u
+                       : inst == "other"  ? "Genérico polifônico (synth, pad, cordas, metais)"_u
+                       : inst == "vocals" ? "Melodia, uma nota por vez (segue vibrato e glissando)"_u
+                                          : juce::String(), juce::dontSendNotification);
+    modelHint.setVisible (! keys);
     pedal.setVisible (piano);
 
     auto v = sensitivity.getValue();
@@ -178,7 +193,7 @@ void NotesPanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Teclado & Baixo → MIDI"_u, r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText ("Notas → MIDI"_u, r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
     g.drawText ("Transcreve as notas com duração e velocity, no tempo do projeto, prontas para um instrumento no Live."_u,

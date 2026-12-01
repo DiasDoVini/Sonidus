@@ -46,6 +46,8 @@ public:
     void reload();
 
     static juce::File getFile();
+    /** Dev tools only: read the library from this file instead of the user's. */
+    static inline juce::File fileOverride;
 
 private:
     void timerCallback() override;

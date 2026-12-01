@@ -50,6 +50,18 @@ public:
                 clickButton = a.fromFirstOccurrenceOf ("=", false, false);
             if (a.startsWith ("play="))
                 playAt = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
+            // set=<key>:<value>: a UI setting, e.g. set=notesInstrument:vocals (numbers stay numbers).
+            if (a.startsWith ("set="))
+            {
+                auto kv = a.fromFirstOccurrenceOf ("=", false, false);
+                auto value = kv.fromFirstOccurrenceOf (":", false, false);
+                processor->getUiSettings().getDynamicObject()->setProperty (
+                    kv.upToFirstOccurrenceOf (":", false, false),
+                    value.containsOnly ("0123456789.-") && value.isNotEmpty() ? juce::var (value.getDoubleValue()) : juce::var (value));
+            }
+            // history=<file>: the library comes from this file, not the user's history.json.
+            if (a.startsWith ("history="))
+                sonidus::HistoryStore::fileOverride = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
         }
         for (auto a : args)
             if ((a = a.unquoted()).startsWith ("file="))

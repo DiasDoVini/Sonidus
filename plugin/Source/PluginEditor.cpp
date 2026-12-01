@@ -13,7 +13,8 @@ namespace
         // Settings saved by the previous UI (a list of tools in a sidebar).
         if (name == "Separar stems" || (name.isEmpty() && index == 0)) return "tool:separate";
         if (name == "Bateria → MIDI"_u || (name.isEmpty() && index == 1)) return "tool:drums2midi";
-        if (name == "Teclado & Baixo → MIDI"_u || (name.isEmpty() && index == 2)) return "tool:notes2midi";
+        if (name == "Teclado & Baixo → MIDI"_u || name == "Notas → MIDI"_u || (name.isEmpty() && index == 2))
+            return "tool:notes2midi";
         if (name == "Biblioteca" || (name.isEmpty() && index == 3)) return "library";
         if (name == "Estúdio"_u || (name.isEmpty() && index == 4)) return "studio";
         return "home";

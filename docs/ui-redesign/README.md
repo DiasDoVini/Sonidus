@@ -180,7 +180,6 @@ Register the same id and the "Em breve" entry disappears.
 
 | id | Label | Group |
 |---|---|---|
-| `other2midi` | Guitarra e vozes → MIDI | Transcrever |
 | `sheet_music` | Partitura | Transcrever |
 | `bpm_key` | BPM, tom e acordes | Montar o VS |
 | `click_guides` | Click e guias | Montar o VS |
@@ -191,7 +190,8 @@ Built-in real actions:
 
 - `separate`;
 - `drums2midi` (lane Drums, M);
-- `notes2midi` (lanes Piano/Bass, M);
+- `notes2midi` (lanes Piano, Bass, Guitar, Other, Vocals, Lead Vocals, Backing Vocals, M; it also covers the former
+  `other2midi` placeholder);
 - `live_lane` (L);
 - `reveal_lane`;
 - `live_all` (Shift L);

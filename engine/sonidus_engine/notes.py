@@ -1,9 +1,12 @@
-"""Keys / bass track -> MIDI (pitched notes with duration and velocity).
+"""Pitched track (keys, bass, guitar, other, vocals) -> MIDI (notes with duration and velocity).
 
 Pipeline: (optional) pull the instrument out of a full mix with the 6-stem BS-Roformer -> transcribe:
   * keys, "piano" model: Transkun 2 (MIT) — piano transcription with velocity and sustain/soft pedal;
   * keys, "generic" model, and bass: Basic Pitch (Apache-2.0, vendored ONNX) — instrument-agnostic, so it also
-    copes with organ, synths and electric piano; for bass the notes are reduced to one line afterwards.
+    copes with organ, synths and electric piano; for bass the notes are reduced to one line afterwards;
+  * guitar and "other" (synths, pads, strings): Basic Pitch too, with strums gathered into chords, overtones pruned
+    and the number of simultaneous notes capped (see polyphony.py);
+  * vocals (lead or backing): a monophonic melody from frame-level pitch tracking (pYIN), see melody.py.
 -> one MIDI file at the project tempo, so it lines up with the stems in Live.
 """
 
@@ -39,7 +42,18 @@ class Instrument:
 INSTRUMENTS = {
     "keys": Instrument("keys", "Piano", "piano", 0, 27.5, 4200.0, 0.06),
     "bass": Instrument("bass", "Bass", "bass", 33, 28.0, 650.0, 0.07),
+    # Standard tuning E2 up to the 24th fret of the high E (E6), a little margin for drop tunings.
+    "guitar": Instrument("guitar", "Guitar", "guitar", 25, 70.0, 1400.0, 0.05),
+    "other": Instrument("other", "Other", "other", 89, 27.5, 4200.0, 0.06),
+    # Lead or backing vocals: a melody line. min/max_freq are only informative here (melody.py has its own range).
+    "vocals": Instrument("vocals", "Vocals", "vocals", 53, 65.0, 1100.0, 0.09),
 }
+
+# Stage text when the instrument has to be isolated from a full song first.
+_ISOLATING = {"keys": "o teclado", "bass": "o baixo", "guitar": "a guitarra", "other": "os outros instrumentos",
+              "vocals": "a voz"}
+# How many notes the instrument can sound at once; extra ones are the weakest (bleed, overtones) and go.
+MAX_VOICES = {"guitar": 6, "other": 10}
 
 
 @dataclass
@@ -120,7 +134,7 @@ def transcribe_piano(stereo: np.ndarray, sr: int, sensitivity: float, ctx: JobCo
     return notes, controls
 
 
-# -- Basic Pitch (generic keys, bass) -----------------------------------------------------------------------------
+# -- Basic Pitch (generic keys, bass, guitar, other) --------------------------------------------------------------
 
 def transcribe_generic(mono: np.ndarray, sr: int, inst: Instrument, sensitivity: float,
                        report=None) -> list[Note]:
@@ -138,7 +152,39 @@ def transcribe_generic(mono: np.ndarray, sr: int, inst: Instrument, sensitivity:
         melodia_trick=inst.id != "bass",  # on bass it mostly invents notes out of harmonics and bleed
     )
     notes = [Note(e.start, e.end, e.pitch, 0, e.amplitude) for e in events]
+    if inst.id in MAX_VOICES:
+        from . import polyphony
+
+        n0 = len(notes)
+        if inst.id == "guitar":
+            notes = polyphony.align_strums(notes)
+        notes = polyphony.prune_overtones(notes)
+        notes = polyphony.limit_polyphony(notes, MAX_VOICES[inst.id])
+        log.info("%s: %d -> %d notas depois da limpeza polifônica", inst.label, n0, len(notes))
     notes = _gate_silence(notes, mono, sr, sensitivity)
+    if inst.id in MAX_VOICES:
+        # A held chord the model split in pieces (same pitch back to back, no new strum): one note per pitch.
+        notes = merge_fragments(sorted(notes, key=lambda n: (n.pitch, n.start)), mono, sr, sensitivity)
+        notes.sort(key=lambda n: (n.start, n.pitch))
+    _velocities_from_audio(notes, mono, sr)
+    return notes
+
+
+def transcribe_melody(mono: np.ndarray, sr: int, inst: Instrument, sensitivity: float, report=None) -> list[Note]:
+    """Vocals: one note at a time from pitch tracking (copes with vibrato, scoops and glides). pYIN gives the pitch;
+    Basic Pitch's note activations confirm the sung frames pYIN wasn't sure about."""
+    from . import melody
+    from .vendor import basic_pitch as bp
+
+    def part(lo: float, hi: float):
+        return (lambda f: report(lo + (hi - lo) * f)) if report else None
+
+    act = bp.run_inference(audio_utils.resample(mono[None, :], sr, bp.SAMPLE_RATE)[0], progress=part(0.0, 0.3))
+    times, pitch, prob = melody.track_f0(mono, sr, report=part(0.3, 1.0))
+    min_len = _lerp(inst.min_note_len * 1.4, inst.min_note_len * 0.75, sensitivity)
+    spans = melody.pitch_to_notes(times, pitch, prob, mono, sr, sensitivity, min_len,
+                                  support=melody.note_support(act.note, pitch))
+    notes = [Note(s, e, p, 0, 1.0) for s, e, p in spans]
     _velocities_from_audio(notes, mono, sr)
     return notes
 
@@ -336,7 +382,7 @@ def notes_to_midi(ctx: JobContext) -> None:
     inst = INSTRUMENTS.get(opts.get("instrument", "keys"))
     if inst is None:
         raise ValueError(f"Instrumento desconhecido: {opts.get('instrument')}")
-    model = "generic" if inst.id == "bass" else opts.get("model", "piano")
+    model = opts.get("model", "piano") if inst.id == "keys" else "melody" if inst.id == "vocals" else "generic"
     sensitivity = float(np.clip(opts.get("sensitivity", 0.5), 0.0, 1.0))
     is_full_mix = opts.get("source", "stem") == "mix"
     pedal = opts.get("pedal", True)
@@ -362,7 +408,7 @@ def notes_to_midi(ctx: JobContext) -> None:
         stem_path = inp
         start = 0.03
         if is_full_mix:
-            ctx.stage(f"Isolando {'o teclado' if inst.id == 'keys' else 'o baixo'} da música", 0.03, 0.55)
+            ctx.stage(f"Isolando {_ISOLATING[inst.id]} da música", 0.03, 0.55)
             with progress.capture(ctx.report):
                 stems = pool.run(MODEL_6STEM, inp, work)
             stem_path = stems[inst.stem]
@@ -375,6 +421,9 @@ def notes_to_midi(ctx: JobContext) -> None:
             notes, controls = transcribe_piano(data, MODEL_SAMPLE_RATE, sensitivity)
             if not pedal:
                 controls = []
+        elif model == "melody":
+            ctx.stage("Acompanhando a melodia (pYIN + Basic Pitch)", start, 0.93)
+            notes = transcribe_melody(data.mean(axis=0), MODEL_SAMPLE_RATE, inst, sensitivity, report=ctx.report)
         else:
             ctx.stage("Transcrevendo as notas (Basic Pitch)", start, 0.93)
             mono = data.mean(axis=0)

@@ -1,4 +1,5 @@
 #include "HomeView.h"
+#include "../NoteInstruments.h"
 #include "DropZone.h"
 #include "SeparatePanel.h"
 
@@ -47,7 +48,11 @@ namespace
     {
         if (child.type == "drums2midi") return "MIDI bateria";
         if (child.type == "notes2midi")
-            return child.options.getProperty ("instrument", "keys").toString() == "bass" ? "MIDI baixo" : "MIDI teclado";
+        {
+            auto instrument = child.options.getProperty ("instrument", "keys").toString();
+            return instrument == "bass" ? "MIDI baixo" : instrument == "guitar" ? "MIDI guitarra"
+                 : instrument == "other" ? "MIDI outros" : instrument == "vocals" ? "MIDI voz" : "MIDI teclado";
+        }
         return child.typeLabel();
     }
 }
@@ -117,7 +122,7 @@ public:
         addChip (notesChip, "notes2midi");
         moreChip.setTooltip ("Abrir a ferramenta de separação com todas as opções"_u);
         drumsChip.setTooltip ("Já tem a faixa de bateria? Converta direto para MIDI");
-        notesChip.setTooltip ("Já tem a faixa de teclado ou baixo? Converta direto para MIDI");
+        notesChip.setTooltip ("Já tem a faixa de teclado, baixo, guitarra ou voz? Converta direto para MIDI");
     }
 
     juce::String getPreset() const { return presetIds[juce::jmax (0, preset.getSelectedItemIndex())]; }
@@ -215,7 +220,7 @@ private:
     juce::TextButton choose { "Escolher arquivo…"_u };
     Chip moreChip { "Mais opções"_u, Chip::Style::outline, "settings" },
          drumsChip { "Bateria → MIDI"_u, Chip::Style::outline, "drums" },
-         notesChip { "Teclado e baixo → MIDI"_u, Chip::Style::outline, "keys" };
+         notesChip { "Notas → MIDI"_u, Chip::Style::outline, "keys" };
     juce::Rectangle<int> tile, titleArea, subtitleArea;
     bool dragOver = false;
 };

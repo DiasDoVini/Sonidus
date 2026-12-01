@@ -1,4 +1,5 @@
 #include "StudioView.h"
+#include "../NoteInstruments.h"
 
 namespace sonidus
 {
@@ -45,27 +46,22 @@ namespace
         auto label = outputName.upToFirstOccurrenceOf (" MIDI", false, true).trim();
         if (label.equalsIgnoreCase ("Drums"))
             return "drums";
-        if (label.equalsIgnoreCase ("Bass"))
-            return "bass";
-        return "keys";
+        return noteinstruments::kindForLabel (label);
     }
 
     juce::String midiLaneName (const juce::String& outputName)
     {
         auto label = outputName.upToFirstOccurrenceOf (" MIDI", false, true).trim();
-        auto kind = midiKindOf (outputName);
-        if (kind == "drums") return "MIDI Bateria";
-        if (kind == "bass")  return "MIDI Baixo";
-        return "MIDI " + (label.isNotEmpty() ? label : juce::String ("Teclado"));
+        if (midiKindOf (outputName) == "drums")
+            return "MIDI Bateria";
+        return noteinstruments::laneName (label);
     }
 
     /** "→ MIDI" on an audio lane: which transcription fits this stem, if any. */
     juce::String transcriptionFor (const juce::String& stemName)
     {
         if (stemName.equalsIgnoreCase ("Drums")) return "drums";
-        if (stemName.equalsIgnoreCase ("Piano")) return "keys";
-        if (stemName.equalsIgnoreCase ("Bass"))  return "bass";
-        return {};
+        return noteinstruments::forStem (stemName);
     }
 
     juce::String formatTime (double seconds, bool withTenths)
@@ -240,6 +236,9 @@ public:
             midiButton.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
             midiButton.setTooltip (transcription == "drums" ? "Transcreve esta bateria para MIDI"_u
                                    : transcription == "bass" ? "Transcreve este baixo para MIDI"_u
+                                   : transcription == "guitar" ? "Transcreve esta guitarra para MIDI"_u
+                                   : transcription == "other" ? "Transcreve estes instrumentos (synth, pad, cordas) para MIDI"_u
+                                   : transcription == "vocals" ? "Transcreve a melodia desta voz para MIDI"_u
                                                              : "Transcreve este teclado para MIDI"_u);
             midiButton.onClick = [this, transcription]
             {
