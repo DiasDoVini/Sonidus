@@ -11,9 +11,10 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
 | **Teclado & Baixo → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano ou baixo e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico e baixo) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
-| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
+| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado e do baixo, régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. Uma faixa **Acordes** acima das pistas mostra os compassos e os acordes alinhados com a música (clique num acorde para tocar dali), e o BPM, tom e compasso da música aberta. | — |
+| **BPM e tom** | Descobre o BPM, a grade de batidas e compassos, a fórmula de compasso, o tom (com grau de certeza) e os acordes com o tempo de cada um (C, Am7, G/B…, opcionalmente simplificados para maiores/menores). Mostra tudo no painel com a cifra compasso a compasso, e grava `Analise.json`, `Acordes.json`, a cifra `Acordes.txt` e um `Acordes.mid` (acordes em bloco no BPM da música, com os nomes como marcadores) que entra no Estúdio e vai para o Live com **+ Live**. Pode rodar sozinho depois de cada separação; com stems, usa o baixo para achar a fundamental. | Basic Pitch (notas) + método próprio de croma/templates com Viterbi; batidas pelo librosa ou, se instalado, Beat This! |
 
-Em breve: BPM e tom, click e guias, exportação de VS.
+Em breve: click e guias, exportação de VS.
 
 ### Criar faixas no Live com um clique (+ Live)
 
@@ -78,6 +79,8 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli drums2midi bateria.wav --opt bpm=120
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Piano.wav" --opt instrument=keys --opt model=piano
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Bass.wav" --opt instrument=bass
+.venv\Scripts\python -m sonidus_engine.cli analyze musica.mp3                     # BPM, batidas, compasso, tom
+.venv\Scripts\python -m sonidus_engine.cli chords "Musica - Bass.wav" --opt simplify=true   # + acordes (usa os stems irmãos)
 .venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # precisão com gabarito
 .venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterar nas heurísticas
 ```
@@ -94,3 +97,10 @@ de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e 
   embutidos em `engine/sonidus_engine/vendor/basic_pitch/` (com `LICENSE` e `NOTICE`), porque o pacote oficial
   não instala no Python 3.12 por depender do TensorFlow.
 - MuScriptor foi avaliado e **não** foi incluído por ter licença não comercial.
+- **BPM, tom e acordes** (`engine/sonidus_engine/analysis.py`): método próprio sobre as notas do Basic Pitch (croma de
+  graves e agudos, perfis de tonalidade, templates de acordes, Viterbi), sem modelo novo. As batidas usam o librosa (ISC);
+  se o pacote `beat_this` (Beat This!, CPJKU, código e pesos MIT) estiver instalado, ele é usado e baixa o checkpoint
+  `final0` (~80 MB) em `%LOCALAPPDATA%\Sonidus\models` no primeiro uso. Os modelos do madmom e o Chordino (NNLS) foram
+  descartados (não comercial / GPL).
+- Funções para outras ferramentas: `analysis.analyze_rhythm(path)` → `{bpm, beats, downbeats, time_signature}` e
+  `analysis.analyze_key(path)` → `{key, mode, confidence}`.

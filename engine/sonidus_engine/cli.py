@@ -4,6 +4,8 @@
     python -m sonidus_engine.cli drums2midi drums.wav --opt sensitivity=0.6 --opt bpm=120
     python -m sonidus_engine.cli notes2midi "Song - Piano.wav" --opt instrument=keys --opt model=piano
     python -m sonidus_engine.cli notes2midi "Song - Bass.wav" --opt instrument=bass
+    python -m sonidus_engine.cli analyze song.mp3              # BPM, beat grid, time signature, key
+    python -m sonidus_engine.cli chords "Song - Bass.wav" --opt simplify=true   # + chords (uses the sibling stems)
 """
 
 import argparse
@@ -27,7 +29,7 @@ def _parse_value(v: str):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi"])
+    parser.add_argument("type", choices=["separate", "drums2midi", "notes2midi", "analyze", "chords"])
     parser.add_argument("input")
     parser.add_argument("--out")
     parser.add_argument("--preset", default=None)

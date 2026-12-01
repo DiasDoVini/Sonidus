@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "ui/DrumsPanel.h"
 #include "ui/NotesPanel.h"
+#include "ui/AnalysisPanel.h"
 #include "ui/JobList.h"
 #include "ui/LibraryPanel.h"
 #include "ui/StudioView.h"
@@ -28,13 +29,14 @@ private:
         bool fullPage = false;  // takes the whole area (no results list below)
     };
 
-    static constexpr int firstComingSoon = 5;
+    static constexpr int firstComingSoon = 6;
 
     void timerCallback() override;
     void selectTool (int index);
     void submit (const juce::String& type, const juce::File& input, const juce::var& options);
     void openInStudio (const juce::String& entryId, const juce::File& anyOutput = {});
     void refreshOutputs();
+    void autoAnalyzeSeparations();
 
     SonidusProcessor& sonidusProcessor;
     sonidus::SonidusLookAndFeel lookAndFeel; // declared first: must outlive every child component
@@ -47,6 +49,9 @@ private:
     sonidus::JobList jobList;
     sonidus::LibraryPanel libraryPanel;
     sonidus::StudioView studioView;
+    sonidus::AnalysisPanel analysisPanel;
+    std::set<juce::String> separationsSeen; // finished separations already offered for auto analysis
+    bool separationsSeeded = false;
 
     std::vector<Tool> tools;
     juce::OwnedArray<juce::TextButton> toolButtons;

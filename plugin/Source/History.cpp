@@ -11,12 +11,17 @@ juce::String HistoryEntry::typeLabel() const
         return "Bateria → MIDI"_u;
     if (type == "notes2midi")
         return options.getProperty ("instrument", "keys").toString() == "bass" ? "Baixo → MIDI"_u : "Teclado → MIDI"_u;
+    if (type == "analyze")
+        return "BPM e tom";
+    if (type == "chords")
+        return "BPM, tom e acordes";
     return type;
 }
 
 bool HistoryEntry::isTranscription() const
 {
-    return type == "drums2midi" || type == "notes2midi";
+    return type == "drums2midi" || type == "notes2midi"
+        || type == "analyze" || type == "chords"; // the analysed audio is the reference lane
 }
 
 juce::File HistoryEntry::folder() const
@@ -49,6 +54,9 @@ HistoryStore::~HistoryStore()
 
 juce::File HistoryStore::getFile()
 {
+    // Same override as the engine's DATA_DIR (dev tools and tests use their own library).
+    if (auto dir = juce::SystemStats::getEnvironmentVariable ("SONIDUS_DATA_DIR", {}); dir.isNotEmpty())
+        return juce::File (dir).getChildFile ("history.json");
    #if JUCE_WINDOWS
     return juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile ("Sonidus/history.json");
    #else

@@ -49,6 +49,7 @@ public:
                 auto path = a.fromFirstOccurrenceOf ("file=", false, false);
                 processor->getUiSettings().getDynamicObject()->setProperty ("lastSeparateFile", path);
                 processor->getUiSettings().getDynamicObject()->setProperty ("lastDrumsFile", path);
+                processor->getUiSettings().getDynamicObject()->setProperty ("lastAnalysisFile", path);
             }
 
         // Fake history so the results list has content.

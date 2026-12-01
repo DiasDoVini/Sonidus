@@ -17,13 +17,21 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
       notesPanel (p.getUiSettings(), *history, [&p] { return p.getHostBpm(); }),
       jobList (p.getSession()),
       libraryPanel (*history),
-      studioView (p.getPlayer(), *history)
+      studioView (p.getPlayer(), *history),
+      analysisPanel (p.getUiSettings(), *history, p.getSession())
 {
     setLookAndFeel (&lookAndFeel);
 
     separatePanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("separate", f, o); };
     drumsPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("drums2midi", f, o); };
     notesPanel.onProcess = [this] (const juce::File& f, const juce::var& o) { submit ("notes2midi", f, o); };
+    analysisPanel.onProcess = [this] (const juce::String& type, const juce::File& f, const juce::var& o) { submit (type, f, o); };
+    analysisPanel.onOpenStudio = [this] (const juce::String& id) { openInStudio (id); };
+    studioView.onAnalyze = [this] (const HistoryEntry& e)
+    {
+        auto& ui = sonidusProcessor.getUiSettings();
+        submit (AnalysisPanel::jobTypeFor (ui), SongAnalysis::inputForEntry (e), AnalysisPanel::optionsFor (ui, e));
+    };
     jobList.onOpenStudio = [this] (const juce::String& id, const juce::File& f) { openInStudio (id, f); };
     libraryPanel.onOpen = [this] (const juce::String& id) { openInStudio (id); };
     libraryPanel.onBeforeDelete = [this] (const juce::String& id)
@@ -55,6 +63,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
     addChildComponent (notesPanel);
     addChildComponent (libraryPanel);
     addChildComponent (studioView);
+    addChildComponent (analysisPanel);
     addAndMakeVisible (jobList);
 
     tools = {
@@ -63,7 +72,7 @@ SonidusEditor::SonidusEditor (SonidusProcessor& p)
         { "Teclado & Baixo → MIDI"_u, &notesPanel },
         { "Biblioteca", &libraryPanel, true },
         { "Estúdio"_u, &studioView, true },
-        { "BPM e tom", nullptr },
+        { "BPM e tom", &analysisPanel, true },
         { "Click e guias", nullptr },
         { "Exportar VS", nullptr },
     };
@@ -196,8 +205,44 @@ void SonidusEditor::selectTool (int index)
     resized();
 }
 
+void SonidusEditor::autoAnalyzeSeparations()
+{
+    // "Analisar automaticamente cada música separada": a separation that finishes in this window gets its
+    // BPM, key and chords right away. Separations finished before the window opened are left alone.
+    auto jobs = sonidusProcessor.getSession().snapshot();
+    if (! separationsSeeded)
+    {
+        for (auto& j : jobs)
+            if (j.type == "separate" && ! j.isActive())
+                separationsSeen.insert (j.localId);
+        separationsSeeded = true;
+        return;
+    }
+    auto& ui = sonidusProcessor.getUiSettings();
+    for (auto& j : jobs)
+    {
+        if (j.type != "separate" || j.isActive() || separationsSeen.count (j.localId) > 0)
+            continue;
+        if (j.status != "done" || j.outputs.empty() || ! AnalysisPanel::autoAnalyzeEnabled (ui))
+        {
+            separationsSeen.insert (j.localId);
+            continue;
+        }
+        history->reload();
+        auto* e = history->find (j.engineId);
+        if (e == nullptr)
+            continue; // the engine hasn't written the library yet: next tick
+        separationsSeen.insert (j.localId);
+        submit (AnalysisPanel::jobTypeFor (ui), SongAnalysis::inputForEntry (*e), AnalysisPanel::optionsFor (ui, *e));
+        if (studioView.getOpenId() == e->id)
+            studioView.setAnalysisPending (true);
+    }
+}
+
 void SonidusEditor::timerCallback()
 {
+    autoAnalyzeSeparations();
+
     auto& engine = sonidusProcessor.getSession().getEngine();
     auto info = engine.getInfo();
     juce::String text, detail;
