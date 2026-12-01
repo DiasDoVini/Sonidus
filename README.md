@@ -98,9 +98,9 @@ de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e 
   não instala no Python 3.12 por depender do TensorFlow.
 - MuScriptor foi avaliado e **não** foi incluído por ter licença não comercial.
 - **BPM, tom e acordes** (`engine/sonidus_engine/analysis.py`): método próprio sobre as notas do Basic Pitch (croma de
-  graves e agudos, perfis de tonalidade, templates de acordes, Viterbi), sem modelo novo. As batidas usam o librosa (ISC);
-  se o pacote `beat_this` (Beat This!, CPJKU, código e pesos MIT) estiver instalado, ele é usado e baixa o checkpoint
-  `final0` (~80 MB) em `%LOCALAPPDATA%\Sonidus\models` no primeiro uso. Os modelos do madmom e o Chordino (NNLS) foram
-  descartados (não comercial / GPL).
+  graves e agudos, perfis de tonalidade, templates de acordes, Viterbi). Batidas e compassos: **Beat This!** (CPJKU,
+  código e pesos MIT, dependência `beat-this`); o checkpoint `final0` (~81 MB) é baixado pela engine na primeira análise
+  para `%LOCALAPPDATA%\Sonidus\models` (aparece como etapa do job). Sem internet ou sem o pacote, usa o librosa (ISC).
+  Os modelos do madmom e o Chordino (NNLS) foram descartados (não comercial / GPL).
 - Funções para outras ferramentas: `analysis.analyze_rhythm(path)` → `{bpm, beats, downbeats, time_signature}` e
   `analysis.analyze_key(path)` → `{key, mode, confidence}`.

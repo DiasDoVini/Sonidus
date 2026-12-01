@@ -104,43 +104,93 @@ def find_stems(src: Path, explicit: list[str] | None = None) -> dict[str, Path]:
 # rhythm
 # ================================================================================================================
 
-BEAT_THIS_URL = "https://cloud.cp.jku.at/index.php/s/7ik4RrBKTS273gp/download?path=%2F&files=final0.ckpt"
+# Same file Beat This! itself downloads for checkpoint_path="final0" (its CHECKPOINT_URL + "/final0.ckpt").
+BEAT_THIS_URL = "https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt"
 BEAT_THIS_CKPT = MODELS_DIR / "beat_this-final0.ckpt"
-_beat_this = None
+BEAT_THIS_MIN_BYTES = 50_000_000  # the real file is ~81 MB; anything smaller is an error page or a cut download
+_beat_this = None              # Audio2Beats once loaded; False = package missing (use librosa for good)
+_download_failed_at = 0.0      # offline / server down: retry later, not on every job
 
 
-def _beat_this_model():
-    """Beat This! (MIT). None when the package or its checkpoint isn't available (then we use librosa)."""
+def beat_this_available() -> bool:
+    """The package is installed (the checkpoint may still need downloading)."""
+    import importlib.util
+
+    return importlib.util.find_spec("beat_this") is not None
+
+
+def beat_this_needs_download() -> bool:
+    return beat_this_available() and not BEAT_THIS_CKPT.exists()
+
+
+def download_beat_this(report=None) -> bool:
+    """Fetches the Beat This! checkpoint (MIT, ~81 MB) into MODELS_DIR once. `report(fraction)` gets progress.
+    False (and librosa is used) when offline or the download fails; retried after 10 minutes."""
+    global _download_failed_at
+    import time
+    import urllib.request
+
+    if BEAT_THIS_CKPT.exists():
+        return True
+    if time.time() - _download_failed_at < 600:
+        return False
+    tmp = BEAT_THIS_CKPT.with_name(BEAT_THIS_CKPT.name + ".part")
+    try:
+        BEAT_THIS_CKPT.parent.mkdir(parents=True, exist_ok=True)
+        log.info("Baixando o modelo de batidas Beat This! de %s", BEAT_THIS_URL)
+        req = urllib.request.Request(BEAT_THIS_URL, headers={"User-Agent": "sonidus-engine"})
+        with urllib.request.urlopen(req, timeout=30) as r, open(tmp, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0) or 81_058_141
+            done = 0
+            while chunk := r.read(1 << 20):
+                f.write(chunk)
+                done += len(chunk)
+                if report:
+                    report(min(1.0, done / total))
+        if tmp.stat().st_size < BEAT_THIS_MIN_BYTES:
+            raise IOError(f"download incompleto ({tmp.stat().st_size} bytes)")
+        tmp.replace(BEAT_THIS_CKPT)
+        return True
+    except Exception as e:  # offline, server down, disk full: not worth a traceback
+        log.warning("Não consegui baixar o Beat This! (%s); usando o detector do librosa", e)
+        _download_failed_at = time.time()
+        tmp.unlink(missing_ok=True)
+        return False
+
+
+def _beat_this_model(report=None):
+    """Beat This! (CPJKU, MIT code and weights). None when the package or the checkpoint isn't available."""
     global _beat_this
+    if _beat_this is False:
+        return None
     if _beat_this is None:
-        try:
-            import torch
-            from beat_this.inference import Audio2Beats
-        except Exception:
+        if not beat_this_available():
             _beat_this = False
             return None
-        if not BEAT_THIS_CKPT.exists():
-            try:
-                BEAT_THIS_CKPT.parent.mkdir(parents=True, exist_ok=True)
-                tmp = BEAT_THIS_CKPT.with_suffix(".part")
-                log.info("Baixando o modelo de batidas Beat This! (~80 MB)")
-                torch.hub.download_url_to_file(BEAT_THIS_URL, str(tmp), progress=False)
-                tmp.replace(BEAT_THIS_CKPT)
-            except Exception:
-                log.exception("Não consegui baixar o Beat This!; usando o detector do librosa")
-                _beat_this = False
-                return None
+        if not download_beat_this(report):
+            return None
+        import torch
+        from beat_this.inference import Audio2Beats
+
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        _beat_this = Audio2Beats(checkpoint_path=str(BEAT_THIS_CKPT), device=device, dbn=False)
-    return _beat_this or None
+        try:
+            _beat_this = Audio2Beats(checkpoint_path=str(BEAT_THIS_CKPT), device=device, dbn=False)
+        except Exception:
+            # A corrupt checkpoint: drop it so the next job downloads it again.
+            log.exception("Checkpoint do Beat This! ilegível; apagando para baixar de novo")
+            BEAT_THIS_CKPT.unlink(missing_ok=True)
+            return None
+    return _beat_this
 
 
-def _beats_beat_this(y: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
-    model = _beat_this_model()
+def _beats_beat_this(y: np.ndarray, report=None) -> tuple[np.ndarray, np.ndarray] | None:
+    model = _beat_this_model(report)
     if model is None:
         return None
-    beats, downbeats = model(y, SR)
-    return np.asarray(beats, dtype=float), np.asarray(downbeats, dtype=float)
+    a, b = model(y, SR)
+    a, b = np.asarray(a, dtype=float).ravel(), np.asarray(b, dtype=float).ravel()
+    # (beats, downbeats): the downbeats are the subset, whatever order this version returns them in.
+    return (a, b) if len(a) >= len(b) else (b, a)
 
 
 def _tempo_prior(bpm: np.ndarray) -> np.ndarray:
@@ -230,10 +280,11 @@ def _time_signature(beats: np.ndarray, downbeats: np.ndarray) -> list[int]:
     return [num, 8] if num in (6, 9, 12) else [num, 4]
 
 
-def rhythm_of_signal(y: np.ndarray) -> dict:
+def rhythm_of_signal(y: np.ndarray, report=None) -> dict:
+    """`report(fraction)`: progress of the one-time Beat This! download, if it happens now."""
     res = None
     try:
-        res = _beats_beat_this(y)
+        res = _beats_beat_this(y, report)
     except Exception:
         log.exception("Beat This! falhou; usando o detector do librosa")
     if res is None:
@@ -841,6 +892,15 @@ def _prepare(ctx: JobContext) -> tuple[Path, Path, str, dict[str, Path], np.ndar
     return src, out_dir, audio_utils.safe_name(base), stems, mix
 
 
+def _fetch_beat_model(ctx: JobContext, start: float, end: float) -> None:
+    """First analysis on this machine: download the beat model as its own visible step (falls back to librosa
+    if it can't)."""
+    if beat_this_needs_download():
+        ctx.stage("Baixando o modelo de batidas (~80 MB, só na primeira vez)", start, end)
+        if not download_beat_this(ctx.report):
+            log.warning("Seguindo com o detector de batidas do librosa")
+
+
 def _write_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -848,7 +908,8 @@ def _write_json(path: Path, data: dict) -> None:
 def analyze_task(ctx: JobContext) -> None:
     """Job "analyze": BPM, beat grid, time signature and key -> "<song> - Analise.json"."""
     src, out_dir, base, stems, mix = _prepare(ctx)
-    ctx.stage("Detectando batidas e compasso", 0.08, 0.6)
+    _fetch_beat_model(ctx, 0.08, 0.3)
+    ctx.stage("Detectando batidas e compasso", 0.3, 0.6)
     rhythm = rhythm_of_signal(mix)
     ctx.stage("Detectando o tom", 0.6, 1.0)
     loaded = {k: _load_mono(p) for k, p in stems.items() if k in HARMONIC_STEMS or k == "Bass"}
@@ -869,7 +930,8 @@ def chords_task(ctx: JobContext) -> None:
     """Job "chords": everything "analyze" does plus the chords -> JSON, chord chart (.txt) and chord MIDI."""
     src, out_dir, base, stems, mix = _prepare(ctx)
     simplify = bool(ctx.job.options.get("simplify", False))
-    ctx.stage("Detectando batidas e compasso", 0.08, 0.4)
+    _fetch_beat_model(ctx, 0.08, 0.25)
+    ctx.stage("Detectando batidas e compasso", 0.25, 0.4)
     rhythm = rhythm_of_signal(mix)
     ctx.stage("Ouvindo a harmonia", 0.4, 0.95)
     loaded = {k: _load_mono(p) for k, p in stems.items() if k in HARMONIC_STEMS or k == "Bass"}
