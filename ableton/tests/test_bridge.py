@@ -1,0 +1,159 @@
+"""Exercises the Remote Script against a fake Live API (no Ableton needed).
+
+    python ableton/tests/test_bridge.py
+"""
+
+import json
+import socket
+import sys
+import threading
+import time
+import types
+from pathlib import Path
+
+# ---- fake Live -------------------------------------------------------------------------------
+calls = []
+
+
+class Clip:
+    def __init__(self, kind):
+        self.kind, self.warping, self.notes = kind, True, []
+
+    def add_new_notes(self, specs):
+        self.notes.extend(specs)
+
+
+class Track:
+    def __init__(self, kind):
+        self.kind, self.name, self.arrangement_clips, self.devices = kind, "", [], []
+
+    def create_audio_clip(self, path, pos):
+        assert self.kind == "audio"
+        calls.append(("create_audio_clip", path, pos))
+        self.arrangement_clips.append(Clip("audio"))
+
+    def create_midi_clip(self, start, length):
+        assert self.kind == "midi"
+        calls.append(("create_midi_clip", start, length))
+        self.arrangement_clips.append(Clip("midi"))
+
+    def insert_device(self, name):
+        self.devices.append(name)
+
+
+class View:
+    selected_track = None
+
+
+class Song:
+    tempo = 120.0
+
+    def __init__(self):
+        self.tracks, self.view = [], View()
+
+    def create_audio_track(self, index):
+        self.tracks.append(Track("audio"))
+
+    def create_midi_track(self, index):
+        self.tracks.append(Track("midi"))
+
+
+class BrowserItem:
+    def __init__(self, name, children=(), loadable=False):
+        self.name, self.children, self.is_loadable, self.is_folder = name, list(children), loadable, bool(children)
+
+
+class Browser:
+    drums = BrowserItem("Drums", [BrowserItem("Drum Rack", loadable=True),
+                                  BrowserItem("Kits", [BrowserItem("Kit-Core 808.adg", loadable=True),
+                                                       BrowserItem("Kit-Acoustic Studio.adg", loadable=True)])])
+    sounds = BrowserItem("Sounds", [
+        BrowserItem("Piano & Keys", [BrowserItem("Grand Piano Lo-Fi.adg", loadable=True),
+                                     BrowserItem("Grand Piano.adg", loadable=True)]),
+        BrowserItem("Bass", [BrowserItem("Sub Bass.adg", loadable=True),
+                             BrowserItem("Electric Bass Finger.adg", loadable=True)]),
+    ])
+    instruments = BrowserItem("Instruments", [BrowserItem("Drift", loadable=True)])
+
+    def load_item(self, item):
+        calls.append(("load_item", item.name))
+        song.view.selected_track.devices.append(item.name)
+
+
+class App:
+    browser = Browser()
+
+    def get_major_version(self): return 12
+    def get_minor_version(self): return 4
+    def get_bugfix_version(self): return 6
+
+
+song = Song()
+live = types.ModuleType("Live")
+live.Application = types.SimpleNamespace(get_application=lambda: App())
+live.Clip = types.SimpleNamespace(MidiNoteSpecification=lambda **kw: kw)
+sys.modules["Live"] = live
+
+
+class ControlSurface:
+    def __init__(self, c_instance): self.song = song
+    def log_message(self, *a): print("[log]", *a)
+    def show_message(self, *a): print("[msg]", *a)
+    def update_display(self): pass
+    def disconnect(self): pass
+
+
+for name in ("ableton", "ableton.v2", "ableton.v2.control_surface"):
+    sys.modules[name] = types.ModuleType(name)
+sys.modules["ableton.v2.control_surface"].ControlSurface = ControlSurface
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from Sonidus.sonidus_bridge import PORT, SonidusBridge  # noqa: E402
+
+# ---- run -------------------------------------------------------------------------------------
+bridge = SonidusBridge(None)
+stop = threading.Event()
+
+
+def live_ui_loop():  # Live calls update_display ~10x per second on its main thread
+    while not stop.is_set():
+        bridge.update_display()
+        time.sleep(0.1)
+
+
+threading.Thread(target=live_ui_loop, daemon=True).start()
+
+
+def send(msg):
+    with socket.create_connection(("127.0.0.1", PORT), timeout=5) as s:
+        s.sendall((json.dumps(msg) + "\n").encode())
+        buf = b""
+        while b"\n" not in buf:
+            buf += s.recv(4096)
+        return json.loads(buf.decode())
+
+
+r = send({"cmd": "ping"})
+assert r["ok"] and r["live"] == "12.4.6", r
+r = send({"cmd": "import_audio", "name": "Drums", "path": "C:/x/Drums.wav", "position": 0.0, "warp": False})
+assert r["ok"], r
+t = song.tracks[-1]
+assert t.kind == "audio" and t.name == "Drums" and t.arrangement_clips[-1].warping is False
+r = send({"cmd": "import_midi", "name": "Song - Drums MIDI", "notes": [[36, 0.0, 0.125, 100], [38, 1.0, 0.125, 90]], "length": 8.0})
+assert r["ok"], r
+t = song.tracks[-1]
+assert t.kind == "midi" and len(t.arrangement_clips[-1].notes) == 2
+assert t.devices == ["Kit-Acoustic Studio.adg"], t.devices  # preferred acoustic kit, not the empty rack
+r = send({"cmd": "import_midi", "name": "Song - Piano MIDI", "instrument": "keys",
+          "notes": [[60, 0.0, 2.0, 80], [64, 0.0, 2.0, 70]], "length": 4.0})
+assert r["ok"], r
+assert song.tracks[-1].devices == ["Grand Piano.adg"], song.tracks[-1].devices  # plain preset over the Lo-Fi one
+r = send({"cmd": "import_midi", "name": "Song - Bass MIDI", "instrument": "bass",
+          "notes": [[40, 0.0, 1.0, 100]], "length": 4.0})
+assert r["ok"], r
+assert song.tracks[-1].devices == ["Electric Bass Finger.adg"], song.tracks[-1].devices  # a real bass before "Sub Bass"
+r = send({"cmd": "nope"})
+assert not r["ok"]
+stop.set()
+bridge.disconnect()
+print("OK:", r, "\nchamadas:", calls)

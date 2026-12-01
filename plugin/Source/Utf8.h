@@ -1,0 +1,13 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+namespace sonidus
+{
+/** juce::String (const char*) assumes ASCII; UI text is Portuguese, so literals with accents go through this:
+    "Música"_u. Sources are compiled with /utf-8, so the literal bytes are UTF-8. */
+inline juce::String operator""_u (const char* text, size_t length)
+{
+    return juce::String::fromUTF8 (text, (int) length);
+}
+} // namespace sonidus

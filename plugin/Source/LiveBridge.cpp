@@ -1,0 +1,211 @@
+#include "LiveBridge.h"
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <map>
+
+namespace sonidus
+{
+
+LiveBridge::LiveBridge() : juce::Thread ("Sonidus Live bridge")
+{
+    startThread (juce::Thread::Priority::low);
+}
+
+LiveBridge::~LiveBridge()
+{
+    stopThread (3000);
+}
+
+juce::String LiveBridge::getLiveVersion() const
+{
+    const juce::ScopedLock sl (lock);
+    return liveVersion;
+}
+
+std::optional<juce::var> LiveBridge::send (const juce::var& message, int timeoutMs)
+{
+    juce::StreamingSocket socket;
+    if (! socket.connect ("127.0.0.1", port, 300))
+        return std::nullopt;
+
+    auto line = juce::JSON::toString (message, true) + "\n";
+    if (socket.write (line.toRawUTF8(), (int) line.getNumBytesAsUTF8()) < 0)
+        return std::nullopt;
+
+    // The script answers from Live's UI loop (every ~100 ms), so allow for a few ticks.
+    juce::MemoryBlock received;
+    auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+    char buffer[4096];
+    while (juce::Time::getMillisecondCounter() < deadline && ! threadShouldExit())
+    {
+        auto ready = socket.waitUntilReady (true, 100);
+        if (ready < 0)
+            return std::nullopt;
+        if (ready == 0)
+            continue;
+        auto n = socket.read (buffer, sizeof (buffer), false);
+        if (n <= 0)
+            break;
+        received.append (buffer, (size_t) n);
+        if (received.toString().containsChar ('\n'))
+            break;
+    }
+
+    auto text = juce::String::fromUTF8 (static_cast<const char*> (received.getData()), (int) received.getSize());
+    juce::var reply;
+    if (text.trim().isEmpty() || juce::JSON::parse (text.trim(), reply).failed())
+        return std::nullopt;
+    return reply;
+}
+
+void LiveBridge::enqueue (juce::var message, Callback done)
+{
+    {
+        const juce::ScopedLock sl (lock);
+        queue.push_back ({ std::move (message), std::move (done) });
+    }
+    notify();
+}
+
+void LiveBridge::importAudio (const juce::String& trackName, const juce::File& file, Callback done)
+{
+    auto* m = new juce::DynamicObject();
+    m->setProperty ("cmd", "import_audio");
+    m->setProperty ("name", trackName);
+    m->setProperty ("path", file.getFullPathName());
+    m->setProperty ("position", 0.0);
+    m->setProperty ("warp", false);
+    enqueue (juce::var (m), std::move (done));
+}
+
+namespace
+{
+    struct PedalSpan { double down, up; };
+
+    /** Sustain pedal (CC64) down/up spans of one track, in ticks. */
+    std::vector<PedalSpan> sustainSpans (const juce::MidiMessageSequence& seq)
+    {
+        std::vector<PedalSpan> spans;
+        double downAt = -1.0, last = 0.0;
+        for (int i = 0; i < seq.getNumEvents(); ++i)
+        {
+            const auto& m = seq.getEventPointer (i)->message;
+            last = juce::jmax (last, m.getTimeStamp());
+            if (! m.isController() || m.getControllerNumber() != 64)
+                continue;
+            const bool down = m.getControllerValue() >= 64;
+            if (down && downAt < 0.0)
+                downAt = m.getTimeStamp();
+            else if (! down && downAt >= 0.0)
+            {
+                spans.push_back ({ downAt, m.getTimeStamp() });
+                downAt = -1.0;
+            }
+        }
+        if (downAt >= 0.0)
+            spans.push_back ({ downAt, last });
+        return spans;
+    }
+}
+
+void LiveBridge::importMidi (const juce::String& trackName, const juce::File& midiFile, const juce::String& kind,
+                             Callback done)
+{
+    juce::FileInputStream in (midiFile);
+    juce::MidiFile midi;
+    if (! in.openedOk() || ! midi.readFrom (in))
+    {
+        juce::MessageManager::callAsync ([done] { done (false, "Não consegui ler o MIDI"_u); });
+        return;
+    }
+
+    // Our MIDI files are written at the project's tempo, so beats map 1:1 onto Live's grid.
+    const double tpq = midi.getTimeFormat() > 0 ? (double) midi.getTimeFormat() : 960.0;
+    juce::Array<juce::var> notes;
+    double end = 0.0;
+    for (int t = 0; t < midi.getNumTracks(); ++t)
+    {
+        juce::MidiMessageSequence seq (*midi.getTrack (t));
+        seq.updateMatchedPairs();
+        const auto pedal = kind == "keys" ? sustainSpans (seq) : std::vector<PedalSpan>();
+
+        struct N { int pitch; double start, off; int velocity; };
+        std::vector<N> trackNotes;
+        for (int i = 0; i < seq.getNumEvents(); ++i)
+        {
+            auto* ev = seq.getEventPointer (i);
+            if (! ev->message.isNoteOn())
+                continue;
+            const double start = ev->message.getTimeStamp();
+            double off = ev->noteOffObject != nullptr ? ev->noteOffObject->message.getTimeStamp() : start + tpq / 8.0;
+            // A key released while the pedal is down keeps sounding until the pedal comes up.
+            for (auto& p : pedal)
+                if (off > p.down && off < p.up)
+                    off = p.up;
+            trackNotes.push_back ({ ev->message.getNoteNumber(), start, off, (int) ev->message.getVelocity() });
+        }
+        // ...but not past the next strike of the same key.
+        std::map<int, size_t> lastOfPitch;
+        for (size_t i = 0; i < trackNotes.size(); ++i)
+        {
+            auto& n = trackNotes[i];
+            if (auto it = lastOfPitch.find (n.pitch); it != lastOfPitch.end())
+                trackNotes[it->second].off = juce::jmin (trackNotes[it->second].off, n.start);
+            lastOfPitch[n.pitch] = i;
+        }
+        for (auto& n : trackNotes)
+        {
+            const double start = n.start / tpq, off = n.off / tpq;
+            notes.add (juce::Array<juce::var> { n.pitch, start, juce::jmax (0.01, off - start), n.velocity });
+            end = juce::jmax (end, off);
+        }
+    }
+
+    auto* m = new juce::DynamicObject();
+    m->setProperty ("cmd", "import_midi");
+    m->setProperty ("name", trackName);
+    m->setProperty ("instrument", kind);
+    m->setProperty ("notes", notes);
+    m->setProperty ("length", juce::jmax (4.0, std::ceil (end / 4.0) * 4.0));
+    enqueue (juce::var (m), std::move (done));
+}
+
+void LiveBridge::run()
+{
+    while (! threadShouldExit())
+    {
+        std::vector<Request> pending;
+        {
+            const juce::ScopedLock sl (lock);
+            pending.swap (queue);
+        }
+
+        for (auto& r : pending)
+        {
+            auto reply = send (r.message, 20000);
+            bool ok = reply && (bool) reply->getProperty ("ok", false);
+            juce::String msg = ! reply ? "Live não respondeu. O Remote Script \"Sonidus\" está ativo?"_u
+                                       : ok ? reply->getProperty ("message", "OK").toString()
+                                            : reply->getProperty ("error", "Erro no Live").toString();
+            status = reply ? Status::connected : Status::unavailable;
+            if (r.done)
+                juce::MessageManager::callAsync ([done = r.done, ok, msg] { done (ok, msg); });
+        }
+
+        auto* ping = new juce::DynamicObject();
+        ping->setProperty ("cmd", "ping");
+        if (auto reply = send (juce::var (ping), 1500))
+        {
+            status = Status::connected;
+            const juce::ScopedLock sl (lock);
+            liveVersion = reply->getProperty ("live", "").toString();
+        }
+        else
+        {
+            status = Status::unavailable;
+        }
+
+        wait (3000);
+    }
+}
+
+} // namespace sonidus

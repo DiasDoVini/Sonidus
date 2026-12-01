@@ -1,0 +1,15 @@
+# Python
+engine/.venv/
+engine/.python/
+__pycache__/
+*.pyc
+
+# C++ / JUCE
+plugin/build/
+plugin/external/
+
+# OS / editors
+.vs/
+.vscode/
+*.user
+Thumbs.db

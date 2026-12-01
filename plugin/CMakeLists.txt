@@ -1,0 +1,103 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(Sonidus VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+# Use a local checkout in external/JUCE when present (faster configures), otherwise fetch it.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMakeLists.txt")
+    add_subdirectory(external/JUCE)
+else()
+    include(FetchContent)
+    FetchContent_Declare(JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG 8.0.9
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(JUCE)
+endif()
+
+# Where the plugin looks for the Python engine during development. Can be overridden at runtime
+# through %APPDATA%/Sonidus/settings.json ("engineDir").
+get_filename_component(SONIDUS_ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../engine" ABSOLUTE)
+
+# VST3 goes to the per-user VST3 folder unless an install location is given (the system folder
+# under Program Files needs admin rights).
+set(SONIDUS_VST3_DIR "$ENV{LOCALAPPDATA}/Programs/Common/VST3" CACHE PATH "Where the built VST3 is copied")
+
+juce_add_plugin(Sonidus
+    COMPANY_NAME "Sonidus"
+    COMPANY_WEBSITE "https://sonidus.local"
+    BUNDLE_ID "com.sonidus.sonidus"
+    PLUGIN_MANUFACTURER_CODE Sndu
+    PLUGIN_CODE Snd1
+    FORMATS VST3 Standalone
+    PRODUCT_NAME "Sonidus"
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+    VST3_CATEGORIES Fx Tools
+    COPY_PLUGIN_AFTER_BUILD TRUE
+    VST3_COPY_DIR "${SONIDUS_VST3_DIR}")
+
+target_sources(Sonidus PRIVATE
+    Source/PluginProcessor.cpp
+    Source/PluginEditor.cpp
+    Source/EngineClient.cpp
+    Source/EngineProcess.cpp
+    Source/StandaloneAudio.cpp
+    Source/Session.cpp
+    Source/History.cpp
+    Source/StemPlayer.cpp
+    Source/LiveBridge.cpp
+    Source/ui/SonidusLookAndFeel.cpp
+    Source/ui/HistoryPicker.cpp
+    Source/ui/LibraryPanel.cpp
+    Source/ui/StudioView.cpp
+    Source/ui/DropZone.cpp
+    Source/ui/JobList.cpp
+    Source/ui/SeparatePanel.cpp
+    Source/ui/DrumsPanel.cpp
+    Source/ui/NotesPanel.cpp)
+
+target_include_directories(Sonidus PRIVATE Source)
+
+if(MSVC)
+    target_compile_options(Sonidus PRIVATE /utf-8)
+endif()
+
+target_compile_definitions(Sonidus PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    SONIDUS_ENGINE_DIR="${SONIDUS_ENGINE_DIR}")
+
+option(SONIDUS_BUILD_TOOLS "Build dev tools (UI snapshot renderer)" OFF)
+if(SONIDUS_BUILD_TOOLS)
+    juce_add_gui_app(SonidusSnapshot PRODUCT_NAME "SonidusSnapshot")
+    get_target_property(_sonidus_sources Sonidus SOURCES)
+    list(FILTER _sonidus_sources INCLUDE REGEX "^Source/.*\\.cpp$")
+    target_sources(SonidusSnapshot PRIVATE tools/Snapshot.cpp ${_sonidus_sources})
+    target_include_directories(SonidusSnapshot PRIVATE Source)
+    if(MSVC)
+        target_compile_options(SonidusSnapshot PRIVATE /utf-8)
+    endif()
+    target_compile_definitions(SonidusSnapshot PRIVATE
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+        JucePlugin_Name="Sonidus"
+        SONIDUS_ENGINE_DIR="${SONIDUS_ENGINE_DIR}")
+    target_link_libraries(SonidusSnapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()
+
+target_link_libraries(Sonidus
+    PRIVATE
+        juce::juce_audio_utils
+        juce::juce_audio_formats
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
