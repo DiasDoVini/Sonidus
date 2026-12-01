@@ -27,7 +27,10 @@ def output_folder(job: Job, src: Path) -> Path:
 def registry() -> dict[str, TaskFn]:
     # Imported lazily so the server answers /health before torch finishes loading.
     from .drums import drums_to_midi
+    from .guides import click_and_guides
     from .notes import notes_to_midi
     from .separation import separate
+    from .vsexport import vs_export
 
-    return {"separate": separate, "drums2midi": drums_to_midi, "notes2midi": notes_to_midi}
+    return {"separate": separate, "drums2midi": drums_to_midi, "notes2midi": notes_to_midi,
+            "click": click_and_guides, "vsexport": vs_export}
