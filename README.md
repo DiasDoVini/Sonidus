@@ -124,7 +124,11 @@ Requisitos: Windows 10/11, GPU NVIDIA recomendada (roda em CPU, bem mais lento),
 ```powershell
 scripts\setup-engine.ps1      # Python + PyTorch CUDA + bibliotecas (≈4 GB)
 scripts\build-plugin.ps1      # compila VST3 + Standalone
+scripts\get-soundfont.ps1     # banco General MIDI das pistas MIDI do Estúdio (≈31 MB, opcional)
 ```
+
+O banco vai para `engine\data\soundfonts` (o plugin também procura em `%APPDATA%\Sonidus\soundfonts` ou no
+caminho `"soundFont"` de `%APPDATA%\Sonidus\settings.json`). Sem ele as pistas MIDI tocam com um sintetizador interno.
 
 Os modelos (≈0,7–1,6 GB cada) são baixados na primeira vez que cada ferramenta é usada, em `%LOCALAPPDATA%\Sonidus\models`.
 
@@ -186,6 +190,13 @@ $env:SONIDUS_ENGINE_PORT = "47911"
 Com `-DSONIDUS_BUILD_TOOLS=ON`, `SonidusFxRender.exe <in.wav> <out.wav> <preset> [--live]` renderiza um arquivo com um
 preset de FX e mostra pico/RMS antes e depois (`--live` compara com o processamento em tempo real em blocos);
 `SonidusSnapshot.exe ... fx=<preset>` põe um preset em todas as pistas do Estúdio (só em memória).
+Instrumentos das pistas MIDI, sem host (renderiza o que o Estúdio tocaria e mede a CPU por bloco):
+
+```powershell
+plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\pt.png playtest `
+    "midi=Musica - Drums.mid" "midi=Musica - Piano.mid|gm:4" "audio=Musica - Drums.wav" mutestems `
+    from=30 seconds=20 wav=C:\tmp\drums.wav       # seconds=all = música inteira; log em C:\tmp\pt.log
+```
 
 ## Licenças dos modelos
 
@@ -222,3 +233,7 @@ de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e 
   Copyright Hendrik Schröter; textos das licenças em
   [LICENSE-MIT](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-MIT) e
   [LICENSE-APACHE](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-APACHE).
+- **TinySoundFont** (toca as pistas MIDI do Estúdio): MIT, embutido em `plugin/Source/third_party/tsf/` (com `LICENSE`).
+- **GeneralUser GS** v2.0.3 (S. Christian Collins, banco GM das pistas MIDI): uso livre, inclusive comercial e em
+  software; não vai no git, é baixado por `scripts\get-soundfont.ps1` junto com a licença. O autor pede que sites não
+  apontem direto para os arquivos dele: um instalador público deve levar ou hospedar a própria cópia.

@@ -54,6 +54,7 @@ target_sources(Sonidus PRIVATE
     Source/History.cpp
     Source/StemPlayer.cpp
     Source/LaneFx.cpp
+    Source/MidiInstruments.cpp
     Source/LiveBridge.cpp
     Source/ui/SonidusLookAndFeel.cpp
     Source/ui/HistoryPicker.cpp
@@ -70,6 +71,7 @@ target_sources(Sonidus PRIVATE
     Source/ui/Icons.cpp
     Source/ui/Widgets.cpp
     Source/ui/Actions.cpp
+    Source/ui/MidiLaneActions.cpp
     Source/ui/ActionsPanel.cpp
     Source/ui/CommandPalette.cpp
     Source/ui/HomeView.cpp
@@ -118,7 +120,8 @@ if(SONIDUS_BUILD_TOOLS)
 
     # Renders a file through a lane FX preset, like "Aplicar" in the Estúdio (to check presets numerically).
     juce_add_console_app(SonidusFxRender PRODUCT_NAME "SonidusFxRender")
-    target_sources(SonidusFxRender PRIVATE tools/FxRender.cpp Source/LaneFx.cpp Source/StemPlayer.cpp)
+    target_sources(SonidusFxRender PRIVATE tools/FxRender.cpp Source/LaneFx.cpp Source/StemPlayer.cpp Source/MidiInstruments.cpp
+        Source/EngineClient.cpp Source/EngineProcess.cpp) # the MIDI synth finds its sound bank via EngineManager
     target_include_directories(SonidusFxRender PRIVATE Source)
     if(MSVC)
         target_compile_options(SonidusFxRender PRIVATE /utf-8)

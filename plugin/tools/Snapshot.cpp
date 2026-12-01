@@ -7,9 +7,13 @@
 //   writes <out>-mid.png while it runs, <out>.png at the end and <out>.state.json (the plugin state, queue included).
 // stage=<a|b|folder>: songs/folders put in the queue tool's list (not started).
 // queuestate=<json>: restores a saved queue ({"songs": [...]}) for a static snapshot.
+// playtest: drives the processor like an audio device. To test the MIDI instruments without the library:
+//   playtest midi=<file.mid>[|<patch id>] ... audio=<stem.wav> ... [mutestems] [from=<s>] [seconds=<n>|all]
+//            [wav=<out.wav>]   -> renders what the Estudio would play to a WAV and logs CPU time per block.
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "LaneFx.h"
+#include "MidiInstruments.h"
 
 class SnapshotApp : public juce::JUCEApplication, private juce::Timer
 {
@@ -88,6 +92,28 @@ public:
                 closeEditor = true;
             if (a == "cancelsecond") // presses Cancelar on the 2nd song as soon as it starts
                 cancelSecond = true;
+            if (a.startsWith ("midi="))
+                midiArgs.add (a.fromFirstOccurrenceOf ("=", false, false));
+            if (a.startsWith ("audio="))
+                audioArgs.add (a.fromFirstOccurrenceOf ("=", false, false));
+            if (a.startsWith ("wav="))
+                wavOut = juce::File (a.fromFirstOccurrenceOf ("=", false, false));
+            if (a.startsWith ("from="))
+                playFrom = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
+            if (a.startsWith ("seconds="))
+                playSeconds = a.fromFirstOccurrenceOf ("=", false, false) == "all" ? -1.0
+                                                                                    : a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
+            if (a == "mutestems")
+                muteStems = true;
+            if (a.startsWith ("prefstest=")) // lane choices saved next to a song: write, then read back
+            {
+                juce::File dir (a.fromFirstOccurrenceOf ("=", false, false)), mid (dir.getChildFile ("x.mid"));
+                sonidus::lanePrefs::write (dir, mid, "instrument", "gm:4");
+                sonidus::lanePrefs::write (dir, mid, "mute", false);
+                sonidus::lanePrefs::write (dir, mid, "gain", 0.5);
+                juce::Logger::writeToLog ("prefs read back: " + juce::JSON::toString (sonidus::lanePrefs::read (dir, mid), true)
+                                          + " file: " + dir.getChildFile ("sonidus-studio.json").loadFileAsString());
+            }
         }
         for (auto a : args)
             if ((a = a.unquoted()).startsWith ("file="))
@@ -192,24 +218,78 @@ public:
     {
         auto& player = processor->getPlayer();
         processor->prepareToPlay (48000.0, 512);
+        if (! midiArgs.isEmpty() || ! audioArgs.isEmpty())
+        {
+            juce::Array<juce::File> audio;
+            for (auto& a : audioArgs)
+                audio.add (juce::File (a));
+            player.load (audio);
+            auto t0 = juce::Time::getMillisecondCounterHiRes();
+            auto lanes = std::make_unique<sonidus::MidiLanes>();
+            for (auto& m : midiArgs)
+            {
+                juce::File f (m.upToFirstOccurrenceOf ("|", false, false));
+                auto patch = m.contains ("|") ? m.fromFirstOccurrenceOf ("|", false, false)
+                                              : sonidus::instruments::defaultFor ({}, f.getFileNameWithoutExtension());
+                juce::Logger::writeToLog ("lane " + juce::String (lanes->addLane (f, patch)) + " " + f.getFileName() + " -> " + patch);
+            }
+            juce::Logger::writeToLog ("soundfont=" + (lanes->usesSoundFont() ? sonidus::SoundBank::locate().getFullPathName() : juce::String ("<none: fallback synth>"))
+                                      + " setupMs=" + juce::String (juce::Time::getMillisecondCounterHiRes() - t0, 1));
+            player.setMidiLanes (std::move (lanes));
+            if (muteStems)
+                for (int i = 0; i < audio.size(); ++i)
+                    player.setStemMute (i, true);
+        }
         juce::Logger::writeToLog ("stems=" + juce::String (player.getNumStems()) + " length=" + juce::String (player.getLength()));
+        if (playFrom > 0)
+            player.setPosition (playFrom);
         player.play();
-        juce::AudioBuffer<float> buffer (2, 512);
+
+        const double rate = 48000.0;
+        const int blockSize = 512;
+        const double seconds = playSeconds < 0 ? player.getLength() - playFrom : playSeconds;
+        const int numBlocks = (int) std::ceil (seconds * rate / blockSize);
+        std::unique_ptr<juce::AudioFormatWriter> writer;
+        if (wavOut != juce::File())
+        {
+            wavOut.deleteFile();
+            std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (wavOut);
+            writer = juce::WavAudioFormat().createWriterFor (os, juce::AudioFormatWriterOptions().withSampleRate (rate)
+                                                                     .withNumChannels (2).withBitsPerSample (24));
+        }
+
+        juce::AudioBuffer<float> buffer (2, blockSize);
         juce::MidiBuffer midi;
-        double sumSq = 0.0;
+        double sumSq = 0.0, peak = 0.0, busy = 0.0, worst = 0.0;
         juce::int64 n = 0;
-        for (int block = 0; block < 48000 * 4 / 512; ++block)
+        for (int block = 0; block < numBlocks; ++block)
         {
             buffer.clear();
+            auto start = juce::Time::getHighResolutionTicks();
             processor->processBlock (buffer, midi);
+            auto secs = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start);
+            busy += secs;
+            worst = juce::jmax (worst, secs);
             for (int ch = 0; ch < 2; ++ch)
-                for (int i = 0; i < 512; ++i)
-                    sumSq += buffer.getSample (ch, i) * buffer.getSample (ch, i), ++n;
+                for (int i = 0; i < blockSize; ++i)
+                {
+                    auto s = buffer.getSample (ch, i);
+                    sumSq += s * s, ++n;
+                    peak = juce::jmax (peak, (double) std::abs (s));
+                }
+            if (writer != nullptr)
+                writer->writeFromAudioSampleBuffer (buffer, 0, blockSize);
             if (block % 60 == 0)
                 juce::Thread::sleep (20); // give the read-ahead thread time, like real time would
         }
+        writer.reset();
+        const double audioSecs = numBlocks * (double) blockSize / rate;
         juce::Logger::writeToLog ("playing=" + juce::String ((int) player.isPlaying()) + " position=" + juce::String (player.getPosition())
-                                  + " rmsDb=" + juce::String (juce::Decibels::gainToDecibels (std::sqrt (sumSq / (double) juce::jmax ((juce::int64) 1, n)))));
+                                  + " rmsDb=" + juce::String (juce::Decibels::gainToDecibels (std::sqrt (sumSq / (double) juce::jmax ((juce::int64) 1, n))))
+                                  + " peakDb=" + juce::String (juce::Decibels::gainToDecibels (peak)));
+        juce::Logger::writeToLog ("cpu: rendered " + juce::String (audioSecs, 1) + " s in " + juce::String (busy * 1000.0, 1)
+                                  + " ms of processBlock = " + juce::String (100.0 * busy / audioSecs, 2) + "% of real time; worst block "
+                                  + juce::String (worst * 1000.0, 3) + " ms (budget " + juce::String (1000.0 * blockSize / rate, 2) + " ms)");
     }
 
     // Opens the default audio devices the way the standalone app does (2 in / 2 out), then output-only.
@@ -411,6 +491,10 @@ private:
     double playAt = -1.0;
     juce::Point<int> snapshotSize { 1200, 800 };
     int selectLane = -1;
+    double playFrom = 0.0, playSeconds = 4.0;
+    juce::StringArray midiArgs, audioArgs;
+    juce::File wavOut;
+    bool muteStems = false;
     juce::String clickButton;
     bool clicked = false;
     bool playTest = false;

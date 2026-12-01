@@ -73,6 +73,7 @@ public:
         bool isPitched() const { return isMidi && midiKind != "drums"; }
         bool mute = false, solo = false;
         float gain = 1.0f;
+        juce::String instrument; // MIDI: instruments::Patch id the lane plays with
     };
 
     double timeToX (double t) const { return (t - viewStart) * pixelsPerSecond; }
@@ -83,6 +84,9 @@ public:
     void setTrackMute (int index, bool);
     void setTrackSolo (int index, bool);
     void setTrackGain (int index, float);
+    void setTrackInstrument (int index, const juce::String& patchId);
+    /** Built-in synth instead of the GM SoundFont (no bank installed). */
+    bool midiUsesFallbackSynth() const { return midiFallback; }
     void sendToLive (int index);
     /** Opens (or closes, if already open for it) the effect editor of an audio lane. */
     void toggleFx (int index);
@@ -128,6 +132,8 @@ private:
     juce::AudioThumbnailCache thumbnailCache { 64 };
 
     juce::String openId, title, subtitle;
+    juce::File songFolder; // where per-song lane choices are kept
+    bool midiFallback = false;
     std::vector<std::unique_ptr<Track>> tracks;
     double length = 0.0, viewStart = 0.0, pixelsPerSecond = 20.0;
     bool fitPending = true;

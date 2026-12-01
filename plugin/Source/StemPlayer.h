@@ -7,6 +7,8 @@
 namespace sonidus
 {
 
+class MidiLanes;
+
 /** Plays a set of stems in sync, mixed into the plugin's output (or the standalone app's).
 
     Every stem is streamed from disk through its own read-ahead buffer, and all of them are read at
@@ -32,6 +34,11 @@ public:
     void setStemGain (int index, float gain);
     void setStemMute (int index, bool muted);
     void setStemSolo (int index, bool soloed);
+    /** MIDI lanes played by instruments in the same mix, after the stems (call after load()). Their
+        mute/solo/gain use the indices getNumStems() .. getNumStems() + lanes->size() - 1. */
+    void setMidiLanes (std::unique_ptr<MidiLanes> lanes);
+    /** For switching a lane's instrument while playing (owned by the player; gone after load/unload). */
+    MidiLanes* getMidiLanes() const { return midiLanes.get(); }
 
     /** An effect on one stem (the Studio's lane FX), run at the files' sample rate before the stem's gain. */
     struct Insert
@@ -78,6 +85,7 @@ private:
     std::array<Controls, maxStems> controls;
     std::array<std::shared_ptr<Insert>, maxStems> inserts;
     std::unique_ptr<Mix> mix;
+    std::unique_ptr<MidiLanes> midiLanes;
     std::unique_ptr<juce::ResamplingAudioSource> resampler;
     juce::AudioBuffer<float> scratch;
 

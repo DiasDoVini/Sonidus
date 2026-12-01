@@ -1,6 +1,7 @@
 #include "StudioView.h"
 #include "../NoteInstruments.h"
 #include "ChordLane.h"
+#include "MidiInstruments.h"
 
 namespace sonidus
 {
@@ -222,15 +223,28 @@ public:
         addAndMakeVisible (liveButton);
         addAndMakeVisible (grip);
 
+        addAndMakeVisible (gain);
         if (t.isMidi)
         {
-            // MIDI is shown, not played (it has no sound of its own until it reaches an instrument in Live).
-            muteButton.setEnabled (false);
-            soloButton.setEnabled (false);
+            instrumentButton.getProperties().set ("variant", "subtle");
+            instrumentButton.setTooltip (view.midiUsesFallbackSynth()
+                ? "Instrumento desta pista. Sem banco GM instalado: tocando com o sintetizador interno "
+                  "(rode scripts\\get-soundfont.ps1 para os timbres reais)"_u
+                : "Instrumento que toca esta pista no Estúdio"_u);
+            instrumentButton.onClick = [this]
+            {
+                juce::Component::SafePointer<TrackRow> safe (this);
+                instruments::buildMenu (track().instrument, [safe] (const juce::String& id)
+                {
+                    if (safe != nullptr)
+                        safe->view.setTrackInstrument (safe->index, id);
+                }).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&instrumentButton));
+            };
+            refreshInstrument();
+            addAndMakeVisible (instrumentButton);
         }
         else
         {
-            addAndMakeVisible (gain);
             fxButton.setTooltip ("Efeitos desta pista: EQ, compressor, reverb, delay… (ouve na hora; \"Aplicar\" cria uma nova pista)"_u);
             fxButton.onClick = [this] { view.toggleFx (index); };
             addAndMakeVisible (fxButton);
@@ -429,6 +443,15 @@ public:
         }
         bottom.removeFromRight (6);
         gain.setBounds (bottom);
+        if (track().isMidi)
+            instrumentButton.setBounds (r.withSizeKeepingCentre (r.getWidth(), juce::jmin (22, r.getHeight())).withTrimmedLeft (22));
+    }
+
+    void refreshInstrument()
+    {
+        auto* p = instruments::find (track().instrument);
+        instrumentButton.getProperties().set ("icon", p != nullptr && p->drums ? "drums" : "keys");
+        instrumentButton.setButtonText ((p != nullptr ? juce::String::fromUTF8 (p->name) : juce::String ("Instrumento")) + "  ▾"_u);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -471,7 +494,7 @@ private:
     StudioView& view;
     int index;
     DragGrip grip;
-    juce::TextButton muteButton { "M" }, soloButton { "S" }, liveButton { "+ Live" }, midiButton { "→ MIDI"_u }, fxButton { "FX" }, moreButton;
+    juce::TextButton muteButton { "M" }, soloButton { "S" }, liveButton { "+ Live" }, midiButton { "→ MIDI"_u }, fxButton { "FX" }, moreButton, instrumentButton;
     juce::Slider gain;
 };
 
@@ -607,6 +630,7 @@ void StudioView::open (const juce::String& requestedId)
     const bool wasPlaying = player.isPlaying();
     close();
     openId = entry->id;
+    songFolder = entry->folder();
     title = entry->title;
     subtitle = baseSubtitle = entry->typeLabel() + "  ·  "_u
                               + juce::Time ((juce::int64) (entry->finished * 1000.0)).formatted ("%d/%m/%Y %H:%M");
@@ -698,13 +722,41 @@ void StudioView::open (const juce::String& requestedId)
     sectionLane->setGrid (hasGrid ? &guideGrid : nullptr);
     openSignature = librarySignature (openId);
 
-    if (! audioFiles.isEmpty() && ! player.load (audioFiles))
+    const bool hasMidi = std::any_of (tracks.begin(), tracks.end(), [] (auto& t) { return t->isMidi; });
+    if ((! audioFiles.isEmpty() || hasMidi) && ! player.load (audioFiles))
         notify ("Não consegui abrir os áudios deste processamento"_u, true);
+
+    // MIDI lanes play through instruments, in the same mix as the stems. They start muted (they double
+    // the stem they came from) unless this song remembers otherwise.
+    if (hasMidi)
+    {
+        auto lanes = std::make_unique<MidiLanes>();
+        midiFallback = ! lanes->usesSoundFont();
+        for (auto& t : tracks)
+        {
+            if (! t->isMidi)
+                continue;
+            auto prefs = lanePrefs::read (songFolder, t->file);
+            t->instrument = prefs.getProperty ("instrument", "").toString();
+            if (instruments::find (t->instrument) == nullptr)
+                t->instrument = instruments::defaultFor (t->midiKind, t->name);
+            t->mute = (bool) prefs.getProperty ("mute", true);
+            t->gain = (float) (double) prefs.getProperty ("gain", 1.0);
+            auto lane = lanes->addLane (t->file, t->instrument);
+            if (lane >= 0 && player.getNumStems() + lane < 32)
+                t->playerIndex = player.getNumStems() + lane;
+        }
+        player.setMidiLanes (std::move (lanes));
+    }
     for (auto& t : tracks)
+    {
         if (t->playerIndex >= 0 && t->mute)
             player.setStemMute (t->playerIndex, true);
+        if (t->playerIndex >= 0 && t->gain != 1.0f)
+            player.setStemGain (t->playerIndex, t->gain);
+    }
     for (auto& t : tracks)
-        if (t->playerIndex >= 0)
+        if (t->playerIndex >= 0 && ! t->isMidi)
             player.setStemInsert (t->playerIndex, fxStore->live (t->file)); // the lane's saved FX
     length = juce::jmax (length, player.getLength());
 
@@ -946,7 +998,12 @@ void StudioView::setTrackMute (int index, bool m)
     t.mute = m;
     if (t.playerIndex >= 0)
         player.setStemMute (t.playerIndex, m);
+    if (t.isMidi)
+        lanePrefs::write (songFolder, t.file, "mute", m);
+    rows[index]->refreshToggles(); // also when an action (not the M button) changed it
     rows[index]->repaint();
+    if (onSelectionChanged)
+        onSelectionChanged(); // lane actions depend on mute ("Ouvir o MIDI")
 }
 
 void StudioView::setTrackSolo (int index, bool s)
@@ -955,6 +1012,7 @@ void StudioView::setTrackSolo (int index, bool s)
     t.solo = s;
     if (t.playerIndex >= 0)
         player.setStemSolo (t.playerIndex, s);
+    rows[index]->refreshToggles();
 }
 
 void StudioView::setTrackGain (int index, float g)
@@ -963,7 +1021,22 @@ void StudioView::setTrackGain (int index, float g)
     t.gain = g;
     if (t.playerIndex >= 0)
         player.setStemGain (t.playerIndex, g);
+    if (t.isMidi)
+        lanePrefs::write (songFolder, t.file, "gain", g);
     rows[index]->repaint();
+}
+
+void StudioView::setTrackInstrument (int index, const juce::String& patchId)
+{
+    auto& t = *tracks[(size_t) index];
+    if (! t.isMidi || instruments::find (patchId) == nullptr)
+        return;
+    t.instrument = patchId;
+    // MIDI lanes come after the stems in the player.
+    if (auto* lanes = player.getMidiLanes(); lanes != nullptr && t.playerIndex >= player.getNumStems())
+        lanes->setPatch (t.playerIndex - player.getNumStems(), patchId);
+    lanePrefs::write (songFolder, t.file, "instrument", patchId);
+    rows[index]->refreshInstrument();
 }
 
 void StudioView::notify (const juce::String& message, bool isError)
