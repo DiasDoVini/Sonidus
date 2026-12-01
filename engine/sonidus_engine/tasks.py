@@ -26,10 +26,11 @@ def output_folder(job: Job, src: Path) -> Path:
 
 def registry() -> dict[str, TaskFn]:
     # Imported lazily so the server answers /health before torch finishes loading.
+    from .analysis import analyze_task, chords_task
     from .drums import drums_to_midi
     from .notes import notes_to_midi
     from .separation import separate
     from .sheet import midi_to_sheet
 
     return {"separate": separate, "drums2midi": drums_to_midi, "notes2midi": notes_to_midi,
-            "midi2sheet": midi_to_sheet}
+            "midi2sheet": midi_to_sheet, "analyze": analyze_task, "chords": chords_task}

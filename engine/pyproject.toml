@@ -19,6 +19,8 @@ dependencies = [
     "audioread>=3.1.0",
     "imageio-ffmpeg>=0.6.0",
     "transkun>=2.0.1",
+    # Beat/downbeat tracking (CPJKU, MIT code and weights); its checkpoint is downloaded on first use.
+    "beat-this>=1.1.0",
 ]
 
 [project.scripts]

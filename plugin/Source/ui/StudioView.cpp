@@ -1,5 +1,6 @@
 #include "StudioView.h"
 #include "../NoteInstruments.h"
+#include "ChordLane.h"
 
 namespace sonidus
 {
@@ -354,6 +355,8 @@ public:
     {
         if (t.pitches.empty())
             return;
+        juce::Graphics::ScopedSaveState clip (g);
+        g.reduceClipRegion (lane); // a note held from before the scroll position would spill into the header
         int hi = t.pitches.front() + 1, lo = t.pitches.back() - 1;
         if (hi - lo < 12)
         {
@@ -467,6 +470,17 @@ StudioView::StudioView (StemPlayer& p, HistoryStore& h) : player (p), history (h
     ruler = std::make_unique<Ruler> (*this);
     playhead = std::make_unique<Playhead> (*this);
     addAndMakeVisible (*ruler);
+    chordLane = std::make_unique<ChordLane> (*this);
+    chordLane->setAnalysis (&analysis);
+    chordLane->onAnalyze = [this]
+    {
+        if (auto* e = history.find (openId); e != nullptr && onAnalyze)
+        {
+            onAnalyze (*e);
+            setAnalysisPending (true);
+        }
+    };
+    addAndMakeVisible (*chordLane);
 
     viewport.setViewedComponent (&stack, false);
     viewport.setScrollBarsShown (true, false);
@@ -525,7 +539,27 @@ void StudioView::close()
     tracks.clear();
     openId.clear();
     selectedTrack = -1;
+    analysis = {};
+    chordLane->setPending (false);
     length = 0.0;
+    repaint();
+}
+
+void StudioView::setAnalysisPending (bool p)
+{
+    chordLane->setPending (p && ! analysis.hasChords());
+}
+
+void StudioView::reloadAnalysis()
+{
+    analysis = {};
+    if (auto* e = history.find (openId))
+        analysis = SongAnalysis::loadFor (history, *e);
+    if (analysis.hasRhythm() || analysis.hasChords())
+        chordLane->setPending (false);
+    auto summary = analysis.summary();
+    subtitle = summary.isEmpty() ? baseSubtitle : baseSubtitle + "  ·  "_u + summary;
+    chordLane->setAnalysis (&analysis);
     repaint();
 }
 
@@ -549,11 +583,12 @@ void StudioView::open (const juce::String& requestedId)
     close();
     openId = entry->id;
     title = entry->title;
-    subtitle = entry->typeLabel() + "  ·  "_u + juce::Time ((juce::int64) (entry->finished * 1000.0)).formatted ("%d/%m/%Y %H:%M");
+    subtitle = baseSubtitle = entry->typeLabel() + "  ·  "_u
+                              + juce::Time ((juce::int64) (entry->finished * 1000.0)).formatted ("%d/%m/%Y %H:%M");
 
     auto addOutput = [this] (const JobOutput& o, bool derived)
     {
-        if (! o.file.existsAsFile())
+        if (! o.file.existsAsFile() || (o.kind != "audio" && o.kind != "midi")) // analysis JSON, chord chart
             return;
         auto t = std::make_unique<Track>();
         t->name = o.kind == "midi" ? midiLaneName (o.name) : o.name;
@@ -641,6 +676,7 @@ void StudioView::open (const juce::String& requestedId)
         viewStart = 0.0;
         fitPending = true;
     }
+    reloadAnalysis();
     rebuildRows();
     if (onSelectionChanged)
         onSelectionChanged();
@@ -685,18 +721,26 @@ void StudioView::changeListenerCallback (juce::ChangeBroadcaster* source)
         }
         // A new derived job (e.g. Drums -> MIDI just finished) adds lanes.
         size_t expected = 0;
+        auto isLane = [] (const JobOutput& o) { return (o.kind == "audio" || o.kind == "midi") && o.file.existsAsFile(); };
         if (auto* e = history.find (openId))
         {
             for (auto& o : e->outputs)
-                expected += o.file.existsAsFile() ? 1 : 0;
+                expected += isLane (o) ? 1 : 0;
             if (e->isTranscription() && juce::File (e->source).existsAsFile())
                 ++expected;
             for (auto* c : history.childrenOf (openId))
                 for (auto& o : c->outputs)
-                    expected += o.file.existsAsFile() ? 1 : 0;
+                    expected += isLane (o) ? 1 : 0;
         }
         if (expected != tracks.size())
             open (openId);
+        else if (auto* e = history.find (openId))
+        {
+            // A finished BPM/key analysis adds no lane, only the chord strip and the summary.
+            auto fresh = SongAnalysis::loadFor (history, *e);
+            if (fresh.entryId != analysis.entryId || fresh.chordsId != analysis.chordsId)
+                reloadAnalysis();
+        }
         return;
     }
     // A thumbnail finished loading more of its file.
@@ -730,6 +774,7 @@ void StudioView::scrollBy (double seconds)
     viewStart = juce::jlimit (0.0, juce::jmax (0.0, length - visibleSeconds() * 0.5), viewStart + seconds);
     updateScrollBar();
     ruler->repaint();
+    chordLane->repaint();
     playhead->repaint();
     for (auto* r : rows)
         r->repaint();
@@ -745,6 +790,7 @@ void StudioView::scrollBarMoved (juce::ScrollBar*, double newRangeStart)
 {
     viewStart = newRangeStart;
     ruler->repaint();
+    chordLane->repaint();
     playhead->repaint();
     for (auto* r : rows)
         r->repaint();
@@ -880,6 +926,8 @@ void StudioView::timerCallback()
     playButton.setButtonText (player.isPlaying() ? "Pause" : "Play");
     playButton.getProperties().set ("icon", player.isPlaying() ? "pause" : "play");
     playhead->repaint();
+    if (player.isPlaying() && analysis.hasChords())
+        chordLane->repaint(); // the current chord is highlighted
     repaint (0, 0, getWidth(), 56); // time display and Live status
 
     if (toastUntil != 0 && juce::Time::getMillisecondCounter() > toastUntil)
@@ -943,6 +991,21 @@ void StudioView::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (11.5f).withStyle ("Bold"));
     g.drawText ("PISTAS  (" + juce::String ((int) tracks.size()) + ")", 10, 56, headerWidth - 20, rulerHeight,
                 juce::Justification::centredLeft);
+
+    // Left of the chord strip: what the song is (BPM, key, meter).
+    auto laneHead = juce::Rectangle<int> (0, chordLane->getY(), headerWidth, chordLane->getHeight());
+    g.setColour (Colours::sidebar.darker (0.15f));
+    g.fillRect (laneHead);
+    g.setColour (Colours::outline);
+    g.fillRect (laneHead.removeFromBottom (1));
+    g.setColour (Colours::textDim);
+    g.drawText ("ACORDES", laneHead.withTrimmedLeft (10).withWidth (80), juce::Justification::centredLeft);
+    if (analysis.hasRhythm())
+    {
+        g.setColour (Colours::text);
+        g.setFont (juce::FontOptions (12.5f).withStyle ("Bold"));
+        g.drawText (analysis.summary(), laneHead.withTrimmedLeft (80).withTrimmedRight (10), juce::Justification::centredRight, true);
+    }
 }
 
 void StudioView::paintOverChildren (juce::Graphics& g)
@@ -968,7 +1031,8 @@ void StudioView::resized()
     const bool hasContent = openId.isNotEmpty();
     for (juce::Component* c : { (juce::Component*) &playButton, (juce::Component*) &stopButton, (juce::Component*) &zoomInButton,
                                 (juce::Component*) &zoomOutButton, (juce::Component*) &fitButton, (juce::Component*) &allToLiveButton,
-                                (juce::Component*) ruler.get(), (juce::Component*) &viewport, (juce::Component*) playhead.get(),
+                                (juce::Component*) ruler.get(), (juce::Component*) chordLane.get(),
+                                (juce::Component*) &viewport, (juce::Component*) playhead.get(),
                                 (juce::Component*) &hScroll })
         c->setVisible (hasContent);
     if (! hasContent)
@@ -996,6 +1060,7 @@ void StudioView::resized()
 
     auto rulerRow = r.removeFromTop (rulerHeight);
     ruler->setBounds (rulerRow.withTrimmedLeft (headerWidth));
+    chordLane->setBounds (r.removeFromTop (ChordLane::height).withTrimmedLeft (headerWidth));
     hScroll.setBounds (r.removeFromBottom (10).withTrimmedLeft (headerWidth));
     viewport.setBounds (r);
     playhead->setBounds (r.withTrimmedLeft (headerWidth).withTrimmedRight (viewport.getScrollBarThickness()));

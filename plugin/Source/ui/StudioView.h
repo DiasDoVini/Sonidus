@@ -3,12 +3,15 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "History.h"
 #include "LiveBridge.h"
+#include "SongAnalysis.h"
 #include "StemPlayer.h"
 #include "SonidusLookAndFeel.h"
 #include <set>
 
 namespace sonidus
 {
+
+class ChordLane;
 
 /** DAW-style view of one job: a horizontal lane per stem / MIDI file, synced playback, mute/solo/volume,
     drag-out and "create this track in Live". */
@@ -30,6 +33,13 @@ public:
     std::function<void (const juce::File&)> onConvertDrums;
     /** Asked to transcribe a pitched stem; instrument is "keys", "bass", "guitar", "other" or "vocals". */
     std::function<void (const juce::File&, const juce::String& instrument)> onConvertNotes;
+    /** Asked to find the BPM, key and chords of the open song (the editor starts the job). */
+    std::function<void (const HistoryEntry&)> onAnalyze;
+    /** BPM / key / chords of the open song, if it was analysed. */
+    const SongAnalysis& getAnalysis() const { return analysis; }
+    /** Shows "Analisando…" in the chord lane while a job for the open song runs. */
+    void setAnalysisPending (bool);
+    double getPlayPosition() const { return player.getPosition(); }
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
@@ -93,6 +103,7 @@ private:
     void updateScrollBar();
     void togglePlay();
     double visibleSeconds() const;
+    void reloadAnalysis();
 
     StemPlayer& player;
     HistoryStore& history;
@@ -110,6 +121,9 @@ private:
     juce::TextButton playButton, stopButton, zoomInButton { "+" }, zoomOutButton { "-" }, fitButton { "Ajustar" },
         allToLiveButton { "Todas para o Live" };
     std::unique_ptr<Ruler> ruler;
+    std::unique_ptr<ChordLane> chordLane;
+    SongAnalysis analysis;
+    juce::String baseSubtitle;
     juce::Viewport viewport;
     juce::Component stack;
     juce::OwnedArray<TrackRow> rows;

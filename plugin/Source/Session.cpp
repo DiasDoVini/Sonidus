@@ -13,6 +13,10 @@ static juce::String titleFor (const juce::String& type, const juce::File& input,
         tool = noteinstruments::toolLabel (options.getProperty ("instrument", "keys").toString());
     else if (type == "midi2sheet")
         tool = "Partitura";
+    else if (type == "analyze")
+        tool = "BPM e tom";
+    else if (type == "chords")
+        tool = "BPM, tom e acordes";
     return input.getFileNameWithoutExtension() + "  ·  "_u + tool;
 }
 

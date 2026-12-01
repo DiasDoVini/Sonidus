@@ -70,6 +70,7 @@ public:
                 processor->getUiSettings().getDynamicObject()->setProperty ("lastSeparateFile", path);
                 processor->getUiSettings().getDynamicObject()->setProperty ("lastDrumsFile", path);
                 processor->getUiSettings().getDynamicObject()->setProperty ("lastSheetFile", path);
+                processor->getUiSettings().getDynamicObject()->setProperty ("lastAnalysisFile", path);
             }
 
         // Fake history so the results list has content.
@@ -98,15 +99,17 @@ public:
         startTimer (2500);
     }
 
-    // click=<button text>#<n>: presses the n-th button with that text, like a user would, before the snapshot.
+    // click=<button text or icon name>#<n>: presses the n-th button with that text, like a user would, before the snapshot.
     void clickNamedButton()
     {
-        auto text = clickButton.upToFirstOccurrenceOf ("#", false, false);
-        auto n = clickButton.contains ("#") ? clickButton.fromFirstOccurrenceOf ("#", false, false).getIntValue() : 0;
+        auto text = clickButton.upToFirstOccurrenceOf ("#", false, false).upToFirstOccurrenceOf ("*", false, false);
+        auto times = clickButton.contains ("*") ? juce::jmax (1, clickButton.fromLastOccurrenceOf ("*", false, false).getIntValue()) : 1;
+        auto n = clickButton.contains ("#") ? clickButton.fromFirstOccurrenceOf ("#", false, false).getIntValue() : 0; // "#1*3" -> 1
         std::vector<juce::Button*> found;
         std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
         {
-            if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->getButtonText() == text && b->isShowing())
+            if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->isShowing()
+                && (b->getButtonText() == text || b->getProperties()["icon"].toString() == text)) // icon buttons: click=plus
                 found.push_back (b);
             for (auto* child : c.getChildren())
                 walk (*child);
@@ -114,7 +117,8 @@ public:
         walk (*editor);
         juce::Logger::writeToLog ("buttons found: " + juce::String ((int) found.size()));
         if (juce::isPositiveAndBelow (n, (int) found.size()))
-            found[(size_t) n]->triggerClick();
+            for (int i = 0; i < times; ++i) // click=plus*4: the same button several times
+                found[(size_t) n]->triggerClick();
     }
 
     void walkStudio (juce::Component& c)

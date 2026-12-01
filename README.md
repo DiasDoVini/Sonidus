@@ -13,8 +13,9 @@ com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e out
 | **MIDI → Partitura** | Converte o MIDI do Sonidus (ou qualquer .mid) em partitura **MusicXML** para MuseScore, Finale, Sibelius ou Dorico: estima o pulso e os compassos a partir das notas (o MIDI transcrito não tem grid), detecta fórmula de compasso, anacruse, swing (escrito reto com a indicação "Swing") e tom, quantiza escolhendo por tempo entre colcheias, semicolcheias e tercinas (tercinas só onde existem de verdade) e escreve cada instrumento na sua pauta: piano em pauta dupla com divisão de mãos, baixo em clave de fá, guitarra/violão em sol 8vb, bateria em pauta de percussão com a notação usual (chimbal em "x", bumbo, caixa, tons, pratos). Pedal de sustain, ligaduras entre compassos, pausas e figuras agrupadas por tempo. Opção **partitura da banda**: uma partitura só com todas as partes da música, nos mesmos compassos. Também no Estúdio (ações da pista MIDI, atalho **P**, e **Partitura da música** nas ações da música) e na Biblioteca. | — (algoritmos próprios, sem dependências novas) |
 | **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
 | **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado, baixo, guitarra, outros e voz (botão **→ MIDI** em cada stem com altura definida), régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems juntos e sincronizados, com mudo/solo/volume por pista (espaço = play/pause). Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
+| **BPM, tom e acordes** | Descobre o BPM, a grade de batidas e compassos, a fórmula de compasso, o tom (com grau de certeza) e os acordes com o tempo de cada um (C, Am7, G/B…, opcionalmente simplificados para maiores/menores). Mostra tudo no painel com a cifra compasso a compasso, e grava `Analise.json`, `Acordes.json`, a cifra `Acordes.txt` e um `Acordes.mid` (acordes em bloco no BPM da música, com os nomes como marcadores) que entra no Estúdio e vai para o Live com **+ Live**. Pode rodar sozinho depois de cada separação; no Estúdio, pela lista Ações (tecla **B**) ou pelo botão na faixa Acordes; com stems, usa o baixo para achar a fundamental. | Basic Pitch (notas) + método próprio de croma/templates com Viterbi; batidas pelo Beat This! (librosa sem internet) |
 
-Em breve: BPM e tom, click e guias, exportação de VS.
+Em breve: click e guias, exportação de VS.
 
 ### Criar faixas no Live com um clique (+ Live)
 
@@ -97,6 +98,8 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Lead Vocals.wav" --opt instrument=vocals
 .venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt title="Minha música"
 .venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt "parts=Musica - Drums.mid;Musica - Bass.mid"
+.venv\Scripts\python -m sonidus_engine.cli analyze musica.mp3                     # BPM, batidas, compasso, tom
+.venv\Scripts\python -m sonidus_engine.cli chords "Musica - Bass.wav" --opt simplify=true   # + acordes (usa os stems irmãos)
 .venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # precisão com gabarito
 .venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterar nas heurísticas
 .venv\Scripts\python tests\notes_eval.py synth                                # voz: melodia sintética com gabarito
@@ -128,3 +131,10 @@ de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e 
   a quantização/notação de MIDI transcrito (sem grid) e a pauta de bateria precisavam de lógica própria de qualquer jeito.
   Uma prévia da partitura dentro do plugin **não** foi incluída: o Verovio (renderizador) é **LGPL-3.0** e o SVG dele
   usa recursos que o parser do JUCE não desenha; MuseScore e LilyPond são GPL. O MusicXML abre no app associado.
+- **BPM, tom e acordes** (`engine/sonidus_engine/analysis.py`): método próprio sobre as notas do Basic Pitch (croma de
+  graves e agudos, perfis de tonalidade, templates de acordes, Viterbi). Batidas e compassos: **Beat This!** (CPJKU,
+  código e pesos MIT, dependência `beat-this`); o checkpoint `final0` (~81 MB) é baixado pela engine na primeira análise
+  para `%LOCALAPPDATA%\Sonidus\models` (aparece como etapa do job). Sem internet ou sem o pacote, usa o librosa (ISC).
+  Os modelos do madmom e o Chordino (NNLS) foram descartados (não comercial / GPL).
+- Funções para outras ferramentas: `analysis.analyze_rhythm(path)` → `{bpm, beats, downbeats, time_signature}` e
+  `analysis.analyze_key(path)` → `{key, mode, confidence}`.

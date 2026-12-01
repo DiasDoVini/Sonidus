@@ -72,7 +72,11 @@ target_sources(Sonidus PRIVATE
     Source/ui/QueueDock.cpp
     Source/ui/ToolsView.cpp
     Source/ui/SheetPanel.cpp
-    Source/ui/SheetActions.cpp)
+    Source/ui/SheetActions.cpp
+    Source/SongAnalysis.cpp
+    Source/ui/ChordLane.cpp
+    Source/ui/AnalysisPanel.cpp
+    Source/ui/AnalysisAction.cpp)
 
 target_include_directories(Sonidus PRIVATE Source)
 
