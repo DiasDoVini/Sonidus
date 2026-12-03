@@ -123,10 +123,16 @@ Histórico: `%LOCALAPPDATA%\Sonidus\history.json` (escrito só pela engine, lido
 Requisitos: Windows 10/11, GPU NVIDIA recomendada (roda em CPU, bem mais lento), Visual Studio 2022 Build Tools (C++), CMake.
 
 ```powershell
-scripts\setup-engine.ps1      # Python + PyTorch CUDA + bibliotecas (≈4 GB)
+scripts\setup-engine.ps1      # Python + PyTorch CUDA + bibliotecas (≈4 GB), na pasta engine\ do código
 scripts\build-plugin.ps1      # compila VST3 + Standalone
 scripts\get-soundfont.ps1     # banco General MIDI das pistas MIDI do Estúdio (≈31 MB, opcional)
 ```
+
+Onde o plugin procura a engine: `"engineDir"` de `%APPDATA%\Sonidus\settings.json` (o `setup-engine.ps1` aponta para
+`engine\` do código), depois a instalação por usuário em `%LOCALAPPDATA%\Sonidus\engine` e, só em build de
+desenvolvimento, a pasta `engine\` de onde foi compilado. `scripts\install-engine.ps1` instala a engine nesse lugar
+fixo, separada do código (é o que o instalador usa), e roda de novo para atualizar. Um build para distribuir usa
+`-DSONIDUS_DEV_ENGINE=OFF` no CMake, para o binário não guardar caminhos da máquina de build.
 
 O banco vai para `engine\data\soundfonts` (o plugin também procura em `%APPDATA%\Sonidus\soundfonts` ou no
 caminho `"soundFont"` de `%APPDATA%\Sonidus\settings.json`). Sem ele as pistas MIDI tocam com um sintetizador interno.

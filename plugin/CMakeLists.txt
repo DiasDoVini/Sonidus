@@ -18,9 +18,16 @@ else()
     FetchContent_MakeAvailable(JUCE)
 endif()
 
-# Where the plugin looks for the Python engine during development. Can be overridden at runtime
-# through %APPDATA%/Sonidus/settings.json ("engineDir").
-get_filename_component(SONIDUS_ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../engine" ABSOLUTE)
+# The plugin finds the Python engine through %APPDATA%/Sonidus/settings.json ("engineDir"), then in the per-user
+# install folder (%LOCALAPPDATA%/Sonidus/engine, scripts/install-engine.ps1). Development builds also fall back to
+# this source tree's engine/ folder; builds for distribution turn that off (-DSONIDUS_DEV_ENGINE=OFF), so the
+# binary carries no path of the build machine.
+option(SONIDUS_DEV_ENGINE "Fall back to the source tree's engine/ folder" ON)
+set(SONIDUS_ENGINE_DEFINE "")
+if(SONIDUS_DEV_ENGINE)
+    get_filename_component(SONIDUS_ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../engine" ABSOLUTE)
+    set(SONIDUS_ENGINE_DEFINE "SONIDUS_ENGINE_DIR=\"${SONIDUS_ENGINE_DIR}\"")
+endif()
 
 # VST3 goes to the per-user VST3 folder unless an install location is given (the system folder
 # under Program Files needs admin rights).
@@ -101,7 +108,7 @@ target_compile_definitions(Sonidus PUBLIC
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0
-    SONIDUS_ENGINE_DIR="${SONIDUS_ENGINE_DIR}")
+    ${SONIDUS_ENGINE_DEFINE})
 
 option(SONIDUS_BUILD_TOOLS "Build dev tools (UI snapshot renderer)" OFF)
 if(SONIDUS_BUILD_TOOLS)
@@ -116,7 +123,7 @@ if(SONIDUS_BUILD_TOOLS)
     target_compile_definitions(SonidusSnapshot PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JucePlugin_Name="Sonidus"
-        SONIDUS_ENGINE_DIR="${SONIDUS_ENGINE_DIR}")
+        ${SONIDUS_ENGINE_DEFINE})
     target_link_libraries(SonidusSnapshot PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
 
     # Renders a file through a lane FX preset, like "Aplicar" in the Estúdio (to check presets numerically).
@@ -127,7 +134,7 @@ if(SONIDUS_BUILD_TOOLS)
     if(MSVC)
         target_compile_options(SonidusFxRender PRIVATE /utf-8)
     endif()
-    target_compile_definitions(SonidusFxRender PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 SONIDUS_ENGINE_DIR="${SONIDUS_ENGINE_DIR}")
+    target_compile_definitions(SonidusFxRender PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 ${SONIDUS_ENGINE_DEFINE})
     target_link_libraries(SonidusFxRender PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
 endif()
 

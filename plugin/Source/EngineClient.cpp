@@ -232,9 +232,27 @@ juce::File EngineManager::getStartupLogFile()
     return getLogFile().getSiblingFile ("engine-startup.log");
 }
 
+static bool hasEnvironment (const juce::File& dir)
+{
+   #if JUCE_WINDOWS
+    return dir.getChildFile (".venv/Scripts/python.exe").existsAsFile();
+   #else
+    return dir.getChildFile (".venv/bin/python").existsAsFile();
+   #endif
+}
+
+juce::File EngineManager::getInstalledEngineDir()
+{
+   #if JUCE_WINDOWS
+    return juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile ("Sonidus/engine");
+   #else
+    return getDataDir().getChildFile ("engine");
+   #endif
+}
+
 juce::File EngineManager::getEngineDir()
 {
-    // settings.json lets an installed copy point at the engine without rebuilding the plugin.
+    // settings.json can point anywhere (scripts\setup-engine.ps1 points it at the source tree while developing).
     auto settings = getDataDir().getChildFile ("settings.json");
     if (settings.existsAsFile())
     {
@@ -243,7 +261,16 @@ juce::File EngineManager::getEngineDir()
         if (dir.isNotEmpty() && juce::File (dir).isDirectory())
             return juce::File (dir);
     }
-    return juce::File (SONIDUS_ENGINE_DIR);
+    auto installed = getInstalledEngineDir();
+    if (hasEnvironment (installed))
+        return installed;
+   #ifdef SONIDUS_ENGINE_DIR
+    // Development builds only (CMake option SONIDUS_DEV_ENGINE): a release build must not depend on the folder it
+    // was built in.
+    if (juce::File dev (SONIDUS_ENGINE_DIR); hasEnvironment (dev))
+        return dev;
+   #endif
+    return installed;
 }
 
 bool EngineManager::launch (juce::String& error)
@@ -261,7 +288,8 @@ bool EngineManager::launch (juce::String& error)
    #endif
     if (! python.existsAsFile())
     {
-        error = "Engine não encontrada em "_u + dir.getFullPathName() + " (rode scripts/setup-engine.ps1)";
+        error = "Engine não encontrada em "_u + dir.getFullPathName()
+                + " (reinstale o Sonidus, ou rode scripts\\install-engine.ps1)";
         return false;
     }
 
@@ -281,7 +309,7 @@ bool EngineManager::launch (juce::String& error)
         if (! basePython.existsAsFile())
         {
             error = "O Python da engine não existe em "_u + home.getFullPathName()
-                    + " (rode scripts/setup-engine.ps1 num terminal fora do app Claude)";
+                    + " (reinstale o Sonidus, ou rode scripts\\install-engine.ps1)";
             return false;
         }
         break;

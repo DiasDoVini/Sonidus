@@ -92,7 +92,12 @@ public:
     juce::String getLastError() const;
     const EngineClient& getClient() const { return client; }
 
+    /** Where the engine is: settings.json "engineDir", else the per-user install (getInstalledEngineDir), else,
+        in a development build, the source tree's engine/ folder. When none has an environment, the install folder
+        (so an error names the place the installer uses). */
     static juce::File getEngineDir();
+    /** %LOCALAPPDATA%\Sonidus\engine: where scripts\install-engine.ps1 and the installer put the engine. */
+    static juce::File getInstalledEngineDir();
     static juce::File getDataDir();
     static juce::File getLogFile();
     /** stdout/stderr of the engine process: where a crash before its own logging starts ends up. */

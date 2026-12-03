@@ -1,5 +1,6 @@
-# Creates the engine's Python environment (Python 3.12 + PyTorch CUDA 12.8 + models' libraries)
-# and tells the plugin where the engine lives.
+# Development setup: creates the Python environment of the engine in this source folder (Python 3.12 + PyTorch
+# CUDA 12.8 + models' libraries) and points the plugin at it. To install it apart from the source, as a user's
+# copy would be, use scripts\install-engine.ps1.
 #   -Force   run even from a packaged app's terminal (its AppData writes are not visible to Ableton)
 param([switch]$Force)
 $ErrorActionPreference = "Stop"
@@ -30,6 +31,10 @@ try {
 # The plugin reads engineDir from here, so a VST3 built elsewhere still finds this engine.
 $settingsDir = Join-Path $env:APPDATA "Sonidus"
 New-Item -ItemType Directory -Force $settingsDir | Out-Null
-@{ engineDir = $engine } | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $settingsDir "settings.json")
+# Other settings (e.g. "soundFont") are kept.
+$settingsFile = Join-Path $settingsDir "settings.json"
+$settings = if (Test-Path $settingsFile) { Get-Content -Raw $settingsFile | ConvertFrom-Json } else { [pscustomobject]@{} }
+$settings | Add-Member -Force -NotePropertyName engineDir -NotePropertyValue $engine
+$settings | ConvertTo-Json | Out-File -Encoding utf8 $settingsFile
 
 Write-Host "Engine pronta em $engine"
