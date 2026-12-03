@@ -201,8 +201,10 @@ plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\pt.png
 
 ## Licenças dos modelos
 
-Os pesos são baixados pelo `audio-separator` dos repositórios dos autores; verifique a licença de cada modelo antes
-de distribuir comercialmente. O ADTOF (transcrição de bateria) foi avaliado e **não** foi incluído por ser CC BY-NC-SA.
+A lista completa, com a licença de cada pacote e de cada peso de modelo, está em
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Os pesos de separação são baixados pelo `audio-separator` dos
+repositórios dos autores, e quatro deles (BS-Roformer SW, BS-Roformer voz, Mel-Roformer Karaoke e MDX23C DrumSep)
+não têm licença declarada: não distribua o Sonidus comercialmente sem resolver isso. O ADTOF (transcrição de bateria) foi avaliado e **não** foi incluído por ser CC BY-NC-SA.
 
 - **Transkun** (piano → MIDI): MIT, instalado como dependência Python com o próprio checkpoint.
 - **Basic Pitch** (Spotify, genérico/baixo/guitarra/outros → MIDI, e confirmação das notas da voz): Apache-2.0. O modelo ONNX e a decodificação de notas estão
