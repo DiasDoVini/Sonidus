@@ -60,7 +60,10 @@ O Sonidus não redistribui estes arquivos: a engine baixa cada um da fonte origi
   FoxJoy, Gabox e unwa publicados sem licença. Por isso de-reverb, vazamento, cliques e loudness são DSP próprio.
 - Rubber Band (GPL), Verovio (LGPL-3.0), MuseScore e LilyPond (GPL), PESTO (LGPL-3.0).
 
-## Pendente
+## Modelos sem licença declarada
 
-A licença dos quatro modelos de separação marcados como "não declarada" decide o que o Sonidus pode oferecer por
-padrão. As opções estão no quadro do projeto (pedido ao Vini sobre os modelos de separação).
+Decisão de 2026-12-03: o Sonidus é gratuito e de código aberto (AGPLv3, veja o [LICENSE](LICENSE)) e continua
+usando os quatro modelos de separação marcados como "não declarada" nos presets em que são os melhores. Ele não
+redistribui esses pesos: cada um é baixado da fonte original na máquina de quem usa, e a primeira execução avisa que
+os autores não publicaram uma licença. Quem for redistribuir os pesos ou usar o Sonidus comercialmente deve conferir
+com os autores; o `htdemucs_ft` (Demucs, Meta) é a alternativa mais clara.

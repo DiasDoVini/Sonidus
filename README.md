@@ -214,12 +214,24 @@ plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\pt.png
     from=30 seconds=20 wav=C:\tmp\drums.wav       # seconds=all = música inteira; log em C:\tmp\pt.log
 ```
 
+## Licença
+
+Copyright (C) 2026 DiasDoVini.
+
+O Sonidus é software livre e de código aberto, sob a [GNU Affero General Public License v3.0](LICENSE)
+(AGPLv3): qualquer pessoa pode usar, estudar, modificar e redistribuir, inclusive comercialmente, desde que mantenha
+os avisos de copyright e os créditos do autor, indique o que mudou e distribua as versões modificadas sob a
+mesma licença, com o código-fonte (também quando oferecidas como serviço pela rede). O JUCE e o VST3 SDK são usados
+sob as licenças abertas deles (AGPLv3 e GPLv3), compatíveis com a AGPLv3.
+
 ## Licenças dos modelos
 
 A lista completa, com a licença de cada pacote e de cada peso de modelo, está em
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Os pesos de separação são baixados pelo `audio-separator` dos
-repositórios dos autores, e quatro deles (BS-Roformer SW, BS-Roformer voz, Mel-Roformer Karaoke e MDX23C DrumSep)
-não têm licença declarada: não distribua o Sonidus comercialmente sem resolver isso. O ADTOF (transcrição de bateria) foi avaliado e **não** foi incluído por ser CC BY-NC-SA.
+repositórios dos autores, na máquina de quem usa: o Sonidus não os redistribui. Quatro deles (BS-Roformer SW,
+BS-Roformer voz, Mel-Roformer Karaoke e MDX23C DrumSep) não têm licença declarada pelos autores; o Sonidus,
+gratuito e aberto, continua usando esses modelos e avisa isso na primeira execução. Quem quiser redistribuir os
+pesos ou vender algo baseado neles deve conferir com os autores. O ADTOF (transcrição de bateria) foi avaliado e **não** foi incluído por ser CC BY-NC-SA.
 
 - **Transkun** (piano → MIDI): MIT, instalado como dependência Python com o próprio checkpoint.
 - **Basic Pitch** (Spotify, genérico/baixo/guitarra/outros → MIDI, e confirmação das notas da voz): Apache-2.0. O modelo ONNX e a decodificação de notas estão
