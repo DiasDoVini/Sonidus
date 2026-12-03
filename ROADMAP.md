@@ -53,7 +53,7 @@ Auditoria de 2026-12-03, feita só por leitura (sem build, sem testes executados
 
 ### P0: proteger e destravar
 - [ ] Criar repositório **privado** `DiasDoVini/Sonidus` e fazer push. Pronto quando `git remote -v` e o GitHub mostrarem os 34 commits. (S)
-- [ ] Decidir a licença (ver abaixo) e adicionar `LICENSE` e `THIRD_PARTY_NOTICES`. (M)
+- [x] Decidir a licença (ver abaixo) e adicionar `LICENSE` e `THIRD_PARTY_NOTICES`. (M) AGPLv3, decidido pelo Vini em 03/12/2026.
 - [ ] Levantar a licença de **cada** peso baixado pelo `audio-separator`; trocar ou marcar como opcional o que não permitir o uso pretendido. (M)
 - [ ] Confirmar no Live real o envio para o Session. (S)
 
