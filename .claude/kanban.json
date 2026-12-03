@@ -1,0 +1,8 @@
+{
+  "slug": "sonidus",
+  "project_id": 10,
+  "view_id": 44,
+  "board": "http://localhost:3456/projects/10/44",
+  "cli": "python C:/Users/Vini/Dev/project-manager/pm.py",
+  "docs": "Skill `kanban` e seção 'Gestão do projeto' no CLAUDE.md"
+}
