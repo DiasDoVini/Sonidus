@@ -6,6 +6,9 @@ __pycache__/
 
 # C++ / JUCE
 plugin/build/
+plugin/build-release/
+installer/stage/
+installer/output/
 plugin/external/
 
 # OS / editors

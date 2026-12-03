@@ -134,6 +134,15 @@ desenvolvimento, a pasta `engine\` de onde foi compilado. `scripts\install-engin
 fixo, separada do código (é o que o instalador usa), e roda de novo para atualizar. Um build para distribuir usa
 `-DSONIDUS_DEV_ENGINE=OFF` no CMake, para o binário não guardar caminhos da máquina de build.
 
+### Instalador Windows
+
+`scripts\build-installer.ps1` compila o build de distribuição (`plugin\build-release`), monta os arquivos em
+`installer\stage` e gera `installer\output\Sonidus-<versão>-Setup.exe` com o Inno Setup 6 (`installer\Sonidus.iss`;
+`-StageOnly` para parar antes do Inno Setup). O instalador põe o VST3 em `Common Files\VST3`, o app em
+`Program Files\Sonidus`, instala o Remote Script e, para quem instalou, a engine em `%LOCALAPPDATA%\Sonidus\engine`
+(o Python e o PyTorch, ≈5 GB, são baixados nessa hora; o instalador fica pequeno). Os modelos continuam sendo baixados
+no primeiro uso de cada ferramenta.
+
 O banco vai para `engine\data\soundfonts` (o plugin também procura em `%APPDATA%\Sonidus\soundfonts` ou no
 caminho `"soundFont"` de `%APPDATA%\Sonidus\settings.json`). Sem ele as pistas MIDI tocam com um sintetizador interno.
 
