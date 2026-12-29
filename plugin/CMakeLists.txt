@@ -53,6 +53,7 @@ juce_add_plugin(Sonidus
 target_sources(Sonidus PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/I18n.cpp
     Source/EngineClient.cpp
     Source/EngineProcess.cpp
     Source/StandaloneAudio.cpp
@@ -126,10 +127,10 @@ if(SONIDUS_BUILD_TOOLS)
         ${SONIDUS_ENGINE_DEFINE})
     target_link_libraries(SonidusSnapshot PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
 
-    # Renders a file through a lane FX preset, like "Aplicar" in the Estúdio (to check presets numerically).
+    # Renders a file through a lane FX preset, like "Apply" in the Studio (to check presets numerically).
     juce_add_console_app(SonidusFxRender PRODUCT_NAME "SonidusFxRender")
     target_sources(SonidusFxRender PRIVATE tools/FxRender.cpp Source/LaneFx.cpp Source/StemPlayer.cpp Source/MidiInstruments.cpp
-        Source/EngineClient.cpp Source/EngineProcess.cpp) # the MIDI synth finds its sound bank via EngineManager
+        Source/EngineClient.cpp Source/EngineProcess.cpp Source/I18n.cpp) # the MIDI synth finds its sound bank via EngineManager
     target_include_directories(SonidusFxRender PRIVATE Source)
     if(MSVC)
         target_compile_options(SonidusFxRender PRIVATE /utf-8)

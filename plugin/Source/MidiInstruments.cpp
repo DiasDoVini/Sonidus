@@ -1,4 +1,5 @@
 #include "MidiInstruments.h"
+#include "I18n.h"
 #include "EngineClient.h"
 #include "Utf8.h"
 #include <array>
@@ -24,83 +25,83 @@ namespace instruments
     const std::vector<Patch>& catalog()
     {
         static const std::vector<Patch> patches {
-            { "gm:0",   "Pianos", "Piano acústico", 0, false },
-            { "gm:1",   "Pianos", "Piano brilhante", 1, false },
-            { "gm:2",   "Pianos", "Piano elétrico de cauda", 2, false },
-            { "gm:4",   "Pianos", "Rhodes", 4, false },
-            { "gm:5",   "Pianos", "Piano elétrico FM", 5, false },
-            { "gm:6",   "Pianos", "Cravo", 6, false },
-            { "gm:7",   "Pianos", "Clavinet", 7, false },
+            { "gm:0",   tr ("Pianos"), tr ("Acoustic piano"), 0, false },
+            { "gm:1",   tr ("Pianos"), tr ("Bright piano"), 1, false },
+            { "gm:2",   tr ("Pianos"), tr ("Electric grand piano"), 2, false },
+            { "gm:4",   tr ("Pianos"), "Rhodes", 4, false },
+            { "gm:5",   tr ("Pianos"), tr ("FM electric piano"), 5, false },
+            { "gm:6",   tr ("Pianos"), tr ("Harpsichord"), 6, false },
+            { "gm:7",   tr ("Pianos"), "Clavinet", 7, false },
 
-            { "gm:16",  "Órgãos e teclas", "Órgão Hammond", 16, false },
-            { "gm:17",  "Órgãos e teclas", "Órgão percussivo", 17, false },
-            { "gm:18",  "Órgãos e teclas", "Órgão de rock", 18, false },
-            { "gm:19",  "Órgãos e teclas", "Órgão de igreja", 19, false },
-            { "gm:21",  "Órgãos e teclas", "Acordeão", 21, false },
-            { "gm:8",   "Órgãos e teclas", "Celesta", 8, false },
-            { "gm:11",  "Órgãos e teclas", "Vibrafone", 11, false },
-            { "gm:12",  "Órgãos e teclas", "Marimba", 12, false },
-            { "gm:14",  "Órgãos e teclas", "Sinos", 14, false },
+            { "gm:16",  tr ("Organs and keys"), tr ("Hammond organ"), 16, false },
+            { "gm:17",  tr ("Organs and keys"), tr ("Percussive organ"), 17, false },
+            { "gm:18",  tr ("Organs and keys"), tr ("Rock organ"), 18, false },
+            { "gm:19",  tr ("Organs and keys"), tr ("Church organ"), 19, false },
+            { "gm:21",  tr ("Organs and keys"), tr ("Accordion"), 21, false },
+            { "gm:8",   tr ("Organs and keys"), "Celesta", 8, false },
+            { "gm:11",  tr ("Organs and keys"), tr ("Vibraphone"), 11, false },
+            { "gm:12",  tr ("Organs and keys"), "Marimba", 12, false },
+            { "gm:14",  tr ("Organs and keys"), tr ("Bells"), 14, false },
 
-            { "gm:24",  "Violões e guitarras", "Violão de nylon", 24, false },
-            { "gm:25",  "Violões e guitarras", "Violão de aço", 25, false },
-            { "gm:26",  "Violões e guitarras", "Guitarra jazz", 26, false },
-            { "gm:27",  "Violões e guitarras", "Guitarra limpa", 27, false },
-            { "gm:28",  "Violões e guitarras", "Guitarra abafada", 28, false },
-            { "gm:29",  "Violões e guitarras", "Guitarra overdrive", 29, false },
-            { "gm:30",  "Violões e guitarras", "Guitarra distorcida", 30, false },
+            { "gm:24",  tr ("Acoustic and electric guitars"), tr ("Nylon acoustic guitar"), 24, false },
+            { "gm:25",  tr ("Acoustic and electric guitars"), tr ("Steel acoustic guitar"), 25, false },
+            { "gm:26",  tr ("Acoustic and electric guitars"), tr ("Jazz guitar"), 26, false },
+            { "gm:27",  tr ("Acoustic and electric guitars"), tr ("Clean guitar"), 27, false },
+            { "gm:28",  tr ("Acoustic and electric guitars"), tr ("Muted guitar"), 28, false },
+            { "gm:29",  tr ("Acoustic and electric guitars"), tr ("Overdrive guitar"), 29, false },
+            { "gm:30",  tr ("Acoustic and electric guitars"), tr ("Distortion guitar"), 30, false },
 
-            { "gm:33",  "Baixos", "Baixo elétrico (dedo)", 33, false },
-            { "gm:34",  "Baixos", "Baixo elétrico (palheta)", 34, false },
-            { "gm:32",  "Baixos", "Baixo acústico", 32, false },
-            { "gm:35",  "Baixos", "Baixo fretless", 35, false },
-            { "gm:36",  "Baixos", "Baixo slap", 36, false },
-            { "gm:38",  "Baixos", "Synth bass 1", 38, false },
-            { "gm:39",  "Baixos", "Synth bass 2", 39, false },
+            { "gm:33",  tr ("Basses"), tr ("Electric bass (finger)"), 33, false },
+            { "gm:34",  tr ("Basses"), tr ("Electric bass (pick)"), 34, false },
+            { "gm:32",  tr ("Basses"), tr ("Acoustic bass"), 32, false },
+            { "gm:35",  tr ("Basses"), tr ("Fretless bass"), 35, false },
+            { "gm:36",  tr ("Basses"), tr ("Slap bass"), 36, false },
+            { "gm:38",  tr ("Basses"), "Synth bass 1", 38, false },
+            { "gm:39",  tr ("Basses"), "Synth bass 2", 39, false },
 
-            { "gm:48",  "Cordas", "Cordas (naipe)", 48, false },
-            { "gm:49",  "Cordas", "Cordas lentas", 49, false },
-            { "gm:50",  "Cordas", "Synth strings", 50, false },
-            { "gm:40",  "Cordas", "Violino", 40, false },
-            { "gm:42",  "Cordas", "Violoncelo", 42, false },
-            { "gm:45",  "Cordas", "Pizzicato", 45, false },
-            { "gm:46",  "Cordas", "Harpa", 46, false },
+            { "gm:48",  tr ("Strings"), tr ("Strings (ensemble)"), 48, false },
+            { "gm:49",  tr ("Strings"), tr ("Slow strings"), 49, false },
+            { "gm:50",  tr ("Strings"), "Synth strings", 50, false },
+            { "gm:40",  tr ("Strings"), tr ("Violin"), 40, false },
+            { "gm:42",  tr ("Strings"), tr ("Cello"), 42, false },
+            { "gm:45",  tr ("Strings"), "Pizzicato", 45, false },
+            { "gm:46",  tr ("Strings"), tr ("Harp"), 46, false },
 
-            { "gm:61",  "Metais e sopros", "Naipe de metais", 61, false },
-            { "gm:56",  "Metais e sopros", "Trompete", 56, false },
-            { "gm:57",  "Metais e sopros", "Trombone", 57, false },
-            { "gm:60",  "Metais e sopros", "Trompa", 60, false },
-            { "gm:65",  "Metais e sopros", "Sax alto", 65, false },
-            { "gm:66",  "Metais e sopros", "Sax tenor", 66, false },
-            { "gm:71",  "Metais e sopros", "Clarinete", 71, false },
-            { "gm:73",  "Metais e sopros", "Flauta", 73, false },
+            { "gm:61",  tr ("Brass and winds"), tr ("Brass section"), 61, false },
+            { "gm:56",  tr ("Brass and winds"), tr ("Trumpet"), 56, false },
+            { "gm:57",  tr ("Brass and winds"), "Trombone", 57, false },
+            { "gm:60",  tr ("Brass and winds"), tr ("French horn"), 60, false },
+            { "gm:65",  tr ("Brass and winds"), tr ("Alto sax"), 65, false },
+            { "gm:66",  tr ("Brass and winds"), tr ("Tenor sax"), 66, false },
+            { "gm:71",  tr ("Brass and winds"), tr ("Clarinet"), 71, false },
+            { "gm:73",  tr ("Brass and winds"), tr ("Flute"), 73, false },
 
-            { "gm:85",  "Vozes", "Lead voz", 85, false },
-            { "gm:53",  "Vozes", "Vozes \"uuh\"", 53, false },
-            { "gm:52",  "Vozes", "Coral \"aah\"", 52, false },
-            { "gm:54",  "Vozes", "Voz sintetizada", 54, false },
+            { "gm:85",  tr ("Voices"), tr ("Voice lead"), 85, false },
+            { "gm:53",  tr ("Voices"), tr ("\"Ooh\" voices"), 53, false },
+            { "gm:52",  tr ("Voices"), tr ("\"Aah\" choir"), 52, false },
+            { "gm:54",  tr ("Voices"), tr ("Synth voice"), 54, false },
 
-            { "gm:80",  "Synths", "Lead quadrada", 80, false },
-            { "gm:81",  "Synths", "Lead serra", 81, false },
+            { "gm:80",  "Synths", tr ("Square lead"), 80, false },
+            { "gm:81",  "Synths", tr ("Saw lead"), 81, false },
             { "gm:84",  "Synths", "Lead charang", 84, false },
-            { "gm:87",  "Synths", "Lead baixo + quinta", 87, false },
+            { "gm:87",  "Synths", tr ("Bass + fifth lead"), 87, false },
 
-            { "gm:89",  "Pads", "Pad quente", 89, false },
+            { "gm:89",  "Pads", tr ("Warm pad"), 89, false },
             { "gm:88",  "Pads", "Pad new age", 88, false },
             { "gm:90",  "Pads", "Pad polysynth", 90, false },
-            { "gm:91",  "Pads", "Pad coral", 91, false },
-            { "gm:92",  "Pads", "Pad arco", 92, false },
+            { "gm:91",  "Pads", tr ("Choir pad"), 91, false },
+            { "gm:92",  "Pads", tr ("Bowed pad"), 92, false },
             { "gm:94",  "Pads", "Pad halo", 94, false },
             { "gm:95",  "Pads", "Pad sweep", 95, false },
 
-            { "kit:0",  "Baterias", "Bateria padrão", 0, true },
-            { "kit:8",  "Baterias", "Bateria de sala", 8, true },
-            { "kit:16", "Baterias", "Bateria power", 16, true },
-            { "kit:24", "Baterias", "Bateria eletrônica", 24, true },
-            { "kit:25", "Baterias", "TR-808", 25, true },
-            { "kit:32", "Baterias", "Bateria jazz", 32, true },
-            { "kit:40", "Baterias", "Vassourinha", 40, true },
-            { "kit:48", "Baterias", "Orquestra", 48, true },
+            { "kit:0",  tr ("Drum kits"), tr ("Standard kit"), 0, true },
+            { "kit:8",  tr ("Drum kits"), tr ("Room kit"), 8, true },
+            { "kit:16", tr ("Drum kits"), tr ("Power kit"), 16, true },
+            { "kit:24", tr ("Drum kits"), tr ("Electronic kit"), 24, true },
+            { "kit:25", tr ("Drum kits"), "TR-808", 25, true },
+            { "kit:32", tr ("Drum kits"), tr ("Jazz kit"), 32, true },
+            { "kit:40", tr ("Drum kits"), tr ("Brushes"), 40, true },
+            { "kit:48", tr ("Drum kits"), tr ("Orchestra"), 48, true },
         };
         return patches;
     }
@@ -141,18 +142,18 @@ namespace instruments
         juce::PopupMenu menu;
         juce::StringArray order;
         for (auto& p : catalog())
-            order.addIfNotAlreadyThere (juce::String::fromUTF8 (p.category));
+            order.addIfNotAlreadyThere (p.category);
         for (auto& category : order)
         {
             juce::PopupMenu sub;
             bool holdsCurrent = false;
             for (auto& p : catalog())
             {
-                if (juce::String::fromUTF8 (p.category) != category)
+                if (p.category != category)
                     continue;
                 const bool ticked = currentId == p.id;
                 holdsCurrent = holdsCurrent || ticked;
-                sub.addItem (juce::String::fromUTF8 (p.name), true, ticked, [onPick, id = juce::String (p.id)] { onPick (id); });
+                sub.addItem (p.name, true, ticked, [onPick, id = juce::String (p.id)] { onPick (id); });
             }
             menu.addSubMenu (category, sub, true, nullptr, holdsCurrent);
         }
@@ -700,7 +701,7 @@ struct MidiLanes::Lane
                 engine->pitchWheel (e.d1 | (e.d2 << 7));
                 break;
             default:
-                break; // program changes etc.: the lane's instrument is chosen in the Estúdio
+                break; // program changes etc.: the lane's instrument is chosen in the Studio
         }
     }
 };

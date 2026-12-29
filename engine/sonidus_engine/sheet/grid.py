@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..i18n import t
 from .midi_in import MidiData, is_quantized
 
 log = logging.getLogger("sonidus.sheet")
@@ -161,7 +162,7 @@ def _regularize(beats: np.ndarray, onsets, length: float) -> tuple[np.ndarray, b
 
         win = min(len(beats) - (1 - len(beats) % 2), 9)
         fitted = savgol_filter(beats, win, 1) if win >= 5 else beats.astype(float)
-    log.info("Grade: %.2f BPM, desvio %.0f ms -> %s", 60.0 / p, rms * 1000, "tempo fixo" if steady else "tempo livre")
+    log.info("Grid: %.2f BPM, deviation %.0f ms -> %s", 60.0 / p, rms * 1000, "steady tempo" if steady else "free tempo")
 
     # Extend one pulse at a time with the edge period until the grid covers the file (plus a margin).
     period0 = fitted[1] - fitted[0]
@@ -227,9 +228,9 @@ def _feel(positions: np.ndarray) -> tuple[bool, float | None, float | None]:
         and swing16 is None
     if compound:
         swing8 = None
-    log.info("Subdivisões: 1/3=%d 2/3=%d 1/2=%d sw8=%s sw16=%s -> %s", trip1, trip2, eighth,
+    log.info("Subdivisions: 1/3=%d 2/3=%d 1/2=%d sw8=%s sw16=%s -> %s", trip1, trip2, eighth,
              f"{swing8:.2f}" if swing8 else "-", f"{swing16:.2f}" if swing16 else "-",
-             "composto" if compound else "swing" if swing8 else "binário")
+             "compound" if compound else "swing" if swing8 else "binary")
     return compound, swing8, swing16
 
 
@@ -280,7 +281,7 @@ def estimate(context: list[tuple[MidiData, str]], grid_source: tuple[MidiData, s
     conversions of the same song get the same bars. `grid_source`: the song's drums when available."""
     all_notes = [n for d, _ in context for n in d.notes]
     if not all_notes:
-        raise ValueError("O MIDI não tem notas")
+        raise ValueError(t("The MIDI has no notes"))
 
     forced_m, forced_compound = None, None
     if time_signature and time_signature != "auto":
@@ -354,6 +355,6 @@ def estimate(context: list[tuple[MidiData, str]], grid_source: tuple[MidiData, s
 
     ibi = float(np.median(np.diff(beats)))
     grid = Grid(m, compound, bar0, pickup, swing8, swing16, 60.0 / ibi, False, beats, steady)
-    log.info("Compasso %d/%d, anacruse %d, swing %s/%s, %.1f BPM", *grid.time_signature, pickup, swing8, swing16,
+    log.info("Meter %d/%d, pickup %d, swing %s/%s, %.1f BPM", *grid.time_signature, pickup, swing8, swing16,
              grid.bpm)
     return grid

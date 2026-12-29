@@ -1,4 +1,5 @@
 #include "LaneFxEditor.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -56,7 +57,7 @@ LaneFxEditor::LaneFxEditor (LaneFxStore& s, juce::File f, juce::String name)
     auto& presets = FxSettings::presets();
     for (int i = 0; i < (int) presets.size(); ++i)
         preset.addItem (presets[(size_t) i].first, i + 1);
-    preset.setTooltip ("Pontos de partida para stems de VS; ajuste à vontade depois"_u);
+    preset.setTooltip (tr ("Starting points for VS stems; tweak freely afterwards"));
     preset.onChange = [this]
     {
         auto idx = preset.getSelectedItemIndex();
@@ -70,7 +71,7 @@ LaneFxEditor::LaneFxEditor (LaneFxStore& s, juce::File f, juce::String name)
     };
     addAndMakeVisible (preset);
 
-    bypass.setTooltip ("Liga/desliga a cadeia inteira para comparar antes e depois"_u);
+    bypass.setTooltip (tr ("Turns the whole chain on/off to compare before and after"));
     bypass.onClick = [this]
     {
         settings.bypass = bypass.getToggleState();
@@ -78,8 +79,7 @@ LaneFxEditor::LaneFxEditor (LaneFxStore& s, juce::File f, juce::String name)
     };
     addAndMakeVisible (bypass);
 
-    matchLoudness.setTooltip ("Compensa o ganho para a pista tratada ter o mesmo loudness do original (medido na música "
-                              "inteira): o equilíbrio da mix não muda e o A/B fica justo"_u);
+    matchLoudness.setTooltip (tr ("Compensates the gain so the treated track has the same loudness as the original (measured over the whole song): the mix balance does not change and the A/B is fair"));
     matchLoudness.onClick = [this]
     {
         settings.matchLoudness = matchLoudness.getToggleState();
@@ -92,7 +92,7 @@ LaneFxEditor::LaneFxEditor (LaneFxStore& s, juce::File f, juce::String name)
     addAndMakeVisible (closeButton);
 
     resetButton.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
-    resetButton.setTooltip ("Desliga todos os efeitos desta pista"_u);
+    resetButton.setTooltip (tr ("Turns off all effects on this track"));
     resetButton.onClick = [this]
     {
         settings = FxSettings::presets().front().second;
@@ -101,8 +101,7 @@ LaneFxEditor::LaneFxEditor (LaneFxStore& s, juce::File f, juce::String name)
     addAndMakeVisible (resetButton);
 
     renderButton.setColour (juce::TextButton::buttonColourId, Colours::accent);
-    renderButton.setTooltip ("Grava este stem com os efeitos num arquivo novo, que entra na Biblioteca como pista derivada "
-                             "(pronta para \"+ Live\")"_u);
+    renderButton.setTooltip (tr ("Writes this stem with the effects to a new file, which enters the Library as a derived track (ready for \"+ Live\")"));
     renderButton.onClick = [this] { startRender(); };
     addAndMakeVisible (renderButton);
 
@@ -112,41 +111,41 @@ LaneFxEditor::LaneFxEditor (LaneFxStore& s, juce::File f, juce::String name)
 
     // Columns: filters & output | EQ | dynamics | space.
     auto& hpS = addSection ("Passa-altas", [] (FxSettings& x) -> bool& { return x.hpOn; });
-    addParam (hpS, "Corte", 20, 1000, 1, " Hz", [] (FxSettings& x) -> float& { return x.hpFreq; }, 120);
+    addParam (hpS, tr ("Cutoff"), 20, 1000, 1, " Hz", [] (FxSettings& x) -> float& { return x.hpFreq; }, 120);
     auto& lpS = addSection ("Passa-baixas", [] (FxSettings& x) -> bool& { return x.lpOn; });
-    addParam (lpS, "Corte", 1000, 20000, 10, " Hz", [] (FxSettings& x) -> float& { return x.lpFreq; }, 6000);
-    auto& satS = addSection ("Saturação"_u, {});
+    addParam (lpS, tr ("Cutoff"), 1000, 20000, 10, " Hz", [] (FxSettings& x) -> float& { return x.lpFreq; }, 6000);
+    auto& satS = addSection (tr ("Saturation"), {});
     addParam (satS, "Drive", 0, 1, 0.01, "", [] (FxSettings& x) -> float& { return x.saturation; });
-    auto& outS = addSection ("Saída"_u, {});
-    addParam (outS, "Largura", 0, 2, 0.01, "x", [] (FxSettings& x) -> float& { return x.width; });
-    addParam (outS, "Ganho", -24, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.outputDb; });
-    auto& limS = addSection ("Limitador"_u, [] (FxSettings& x) -> bool& { return x.limiterOn; });
-    addParam (limS, "Teto", -12, 0, 0.1, " dB", [] (FxSettings& x) -> float& { return x.ceilingDb; });
+    auto& outS = addSection (tr ("Output"), {});
+    addParam (outS, tr ("Width"), 0, 2, 0.01, "x", [] (FxSettings& x) -> float& { return x.width; });
+    addParam (outS, tr ("Gain"), -24, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.outputDb; });
+    auto& limS = addSection (tr ("Limiter"), [] (FxSettings& x) -> bool& { return x.limiterOn; });
+    addParam (limS, tr ("Ceiling"), -12, 0, 0.1, " dB", [] (FxSettings& x) -> float& { return x.ceilingDb; });
 
-    auto& eqS = addSection ("Equalizador", [] (FxSettings& x) -> bool& { return x.eqOn; });
-    addParam (eqS, "Graves", -12, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.low.gainDb; });
-    addParam (eqS, "  freq.", 30, 400, 1, " Hz", [] (FxSettings& x) -> float& { return x.low.freq; }, 100);
-    addParam (eqS, "Méd.-graves"_u, -12, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.lowMid.gainDb; });
-    addParam (eqS, "  freq.", 150, 1500, 1, " Hz", [] (FxSettings& x) -> float& { return x.lowMid.freq; }, 450);
-    addParam (eqS, "Méd.-agudos"_u, -12, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.highMid.gainDb; });
-    addParam (eqS, "  freq.", 1000, 8000, 10, " Hz", [] (FxSettings& x) -> float& { return x.highMid.freq; }, 3000);
-    addParam (eqS, "Agudos", -12, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.high.gainDb; });
-    addParam (eqS, "  freq.", 3000, 16000, 10, " Hz", [] (FxSettings& x) -> float& { return x.high.freq; }, 8000);
+    auto& eqS = addSection (tr ("Equaliser"), [] (FxSettings& x) -> bool& { return x.eqOn; });
+    addParam (eqS, tr ("Low"), -12, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.low.gainDb; });
+    addParam (eqS, tr ("  freq."), 30, 400, 1, " Hz", [] (FxSettings& x) -> float& { return x.low.freq; }, 100);
+    addParam (eqS, tr ("Low-mid"), -12, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.lowMid.gainDb; });
+    addParam (eqS, tr ("  freq."), 150, 1500, 1, " Hz", [] (FxSettings& x) -> float& { return x.lowMid.freq; }, 450);
+    addParam (eqS, tr ("High-mid"), -12, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.highMid.gainDb; });
+    addParam (eqS, tr ("  freq."), 1000, 8000, 10, " Hz", [] (FxSettings& x) -> float& { return x.highMid.freq; }, 3000);
+    addParam (eqS, tr ("High"), -12, 12, 0.1, " dB", [] (FxSettings& x) -> float& { return x.high.gainDb; });
+    addParam (eqS, tr ("  freq."), 3000, 16000, 10, " Hz", [] (FxSettings& x) -> float& { return x.high.freq; }, 8000);
 
     auto& compS = addSection ("Compressor", [] (FxSettings& x) -> bool& { return x.compOn; });
-    addParam (compS, "Limiar", -48, 0, 0.5, " dB", [] (FxSettings& x) -> float& { return x.compThreshold; });
-    addParam (compS, "Taxa", 1, 20, 0.1, ":1", [] (FxSettings& x) -> float& { return x.compRatio; }, 4);
-    addParam (compS, "Ataque", 0.5, 100, 0.5, " ms", [] (FxSettings& x) -> float& { return x.compAttack; }, 15);
+    addParam (compS, tr ("Threshold"), -48, 0, 0.5, " dB", [] (FxSettings& x) -> float& { return x.compThreshold; });
+    addParam (compS, tr ("Rate"), 1, 20, 0.1, ":1", [] (FxSettings& x) -> float& { return x.compRatio; }, 4);
+    addParam (compS, tr ("Attack"), 0.5, 100, 0.5, " ms", [] (FxSettings& x) -> float& { return x.compAttack; }, 15);
     addParam (compS, "Release", 20, 1000, 1, " ms", [] (FxSettings& x) -> float& { return x.compRelease; }, 150);
-    addParam (compS, "Ganho", 0, 18, 0.1, " dB", [] (FxSettings& x) -> float& { return x.compMakeup; });
+    addParam (compS, tr ("Gain"), 0, 18, 0.1, " dB", [] (FxSettings& x) -> float& { return x.compMakeup; });
 
     auto& delS = addSection ("Delay", [] (FxSettings& x) -> bool& { return x.delayOn; });
-    addParam (delS, "Tempo", 20, 2000, 1, " ms", [] (FxSettings& x) -> float& { return x.delayMs; }, 350);
-    addParam (delS, "Repetições"_u, 0, 0.9, 0.01, "", [] (FxSettings& x) -> float& { return x.delayFeedback; });
+    addParam (delS, tr ("Tempo"), 20, 2000, 1, " ms", [] (FxSettings& x) -> float& { return x.delayMs; }, 350);
+    addParam (delS, tr ("Repeats"), 0, 0.9, 0.01, "", [] (FxSettings& x) -> float& { return x.delayFeedback; });
     addParam (delS, "Mix", 0, 1, 0.01, "", [] (FxSettings& x) -> float& { return x.delayMix; });
     auto& revS = addSection ("Reverb", [] (FxSettings& x) -> bool& { return x.reverbOn; });
-    addParam (revS, "Tamanho", 0, 1, 0.01, "", [] (FxSettings& x) -> float& { return x.reverbSize; });
-    addParam (revS, "Abafado", 0, 1, 0.01, "", [] (FxSettings& x) -> float& { return x.reverbDamping; });
+    addParam (revS, tr ("Size"), 0, 1, 0.01, "", [] (FxSettings& x) -> float& { return x.reverbSize; });
+    addParam (revS, tr ("Damping"), 0, 1, 0.01, "", [] (FxSettings& x) -> float& { return x.reverbDamping; });
     addParam (revS, "Mix", 0, 1, 0.01, "", [] (FxSettings& x) -> float& { return x.reverbMix; });
 
     refresh();
@@ -250,7 +249,7 @@ void LaneFxEditor::refresh()
     if (found > 0)
         preset.setSelectedId (found, juce::dontSendNotification);
     else
-        preset.setText (settings.preset.isNotEmpty() ? settings.preset : juce::String ("Personalizado"), juce::dontSendNotification);
+        preset.setText (settings.preset.isNotEmpty() ? settings.preset : juce::String (tr ("Custom")), juce::dontSendNotification);
 
     const bool rendering = renderer != nullptr;
     FxSettings audible = settings;
@@ -266,12 +265,12 @@ void LaneFxEditor::updateStatus()
         return;
     FxSettings audible = settings;
     audible.bypass = false;
-    juce::String text = settings.bypass ? "Bypass: você está ouvindo o original"_u
-                      : audible.isNeutral() ? "Nenhum efeito ligado"_u
-                                            : "Ativo: "_u + audible.summary();
+    juce::String text = settings.bypass ? tr ("Bypass: you are hearing the original")
+                      : audible.isNeutral() ? tr ("No effect enabled")
+                                            : tr ("Active: ") + audible.summary();
     if (! audible.isNeutral() && settings.matchLoudness)
-        text << "   ·   " << (store.isMeasuring (stem) ? "medindo volume…"_u
-                                                     : "volume compensado: "_u + juce::String (store.getAutoGainDb (stem), 1) + " dB");
+        text << "   ·   " << (store.isMeasuring (stem) ? tr ("measuring level…")
+                                                     : tr ("level compensated: ") + juce::String (store.getAutoGainDb (stem), 1) + " dB");
     if (status.getText() != text)
         status.setText (text, juce::dontSendNotification);
 }
@@ -283,7 +282,7 @@ void LaneFxEditor::startRender()
     auto tmp = stem.getParentDirectory().getNonexistentChildFile (stem.getFileNameWithoutExtension() + " FX.render", ".tmp.wav", false);
     renderer = std::make_unique<Renderer> (stem, tmp, settings);
     renderer->startThread (juce::Thread::Priority::low);
-    status.setText ("Renderizando…"_u, juce::dontSendNotification);
+    status.setText (tr ("Rendering…"), juce::dontSendNotification);
     renderButton.setEnabled (false);
 }
 
@@ -296,7 +295,7 @@ void LaneFxEditor::timerCallback()
     }
     if (! renderer->finished.load())
     {
-        status.setText ("Renderizando… "_u + juce::String (juce::roundToInt (renderer->progress.load() * 100.0f)) + "%",
+        status.setText (tr ("Rendering… ") + juce::String (juce::roundToInt (renderer->progress.load() * 100.0f)) + "%",
                         juce::dontSendNotification);
         return;
     }
@@ -304,15 +303,15 @@ void LaneFxEditor::timerCallback()
     r->stopThread (1000);
     if (r->ok)
     {
-        status.setText ("Pronto — registrando a nova pista na Biblioteca…"_u, juce::dontSendNotification);
+        status.setText (tr ("Done — registering the new track in the Library…"), juce::dontSendNotification);
         if (onRendered)
             onRendered (stem, r->output, r->settings);
     }
     else
     {
-        status.setText ("Falhou: "_u + r->error, juce::dontSendNotification);
+        status.setText (tr ("Failed: ") + r->error, juce::dontSendNotification);
         if (onMessage)
-            onMessage ("Não consegui renderizar: "_u + r->error, true);
+            onMessage (tr ("Could not render: ") + r->error, true);
     }
     renderButton.setEnabled (true);
 }
@@ -327,10 +326,10 @@ void LaneFxEditor::paint (juce::Graphics& g)
 
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (17.0f).withStyle ("Bold"));
-    g.drawText ("Tratamento  ·  "_u + laneName, 18, 10, getWidth() - 200, 26, juce::Justification::centredLeft, true);
+    g.drawText (tr ("Treatment  ·  ") + laneName, 18, 10, getWidth() - 200, 26, juce::Justification::centredLeft, true);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (12.0f));
-    g.drawText ("Ouça em tempo real no Estúdio; \"Aplicar\" grava um novo arquivo com o mesmo efeito."_u,
+    g.drawText (tr ("Listen in real time in the Studio; \"Apply\" writes a new file with the same effect."),
                 18, 34, getWidth() - 200, 18, juce::Justification::centredLeft, true);
 
     for (auto* s : sections)

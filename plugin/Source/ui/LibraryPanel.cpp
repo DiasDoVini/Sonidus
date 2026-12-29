@@ -1,4 +1,5 @@
 #include "LibraryPanel.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -12,8 +13,8 @@ public:
         openButton.onClick = [this] { if (panel.onOpen) panel.onOpen (entry.id); };
         if (entry.isScore())
         {
-            openButton.setButtonText ("Abrir partitura");
-            openButton.setTooltip ("Abre no app de partituras do Windows (MuseScore, Finale, Sibelius...)"_u);
+            openButton.setButtonText (tr ("Open sheet music"));
+            openButton.setTooltip (tr ("Opens in the Windows sheet-music app (MuseScore, Finale, Sibelius...)"));
             openButton.onClick = [this]
             {
                 for (auto& o : entry.outputs)
@@ -24,8 +25,8 @@ public:
         else if (hasMidi (p.history, entry, child))
         {
             scoreButton.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
-            scoreButton.setTooltip (child ? "Partitura deste MIDI"_u
-                                          : "Partitura da música: uma pauta para cada MIDI transcrito"_u);
+            scoreButton.setTooltip (child ? tr ("Sheet music for this MIDI")
+                                          : tr ("Sheet music for the song: one staff for each transcribed MIDI"));
             scoreButton.onClick = [this] { if (panel.onMakeScore) panel.onMakeScore (entry.id); };
             addAndMakeVisible (scoreButton);
         }
@@ -38,7 +39,7 @@ public:
         deleteButton.onClick = [this] { panel.askDelete (entry, &deleteButton); };
         for (auto* b : { &folderButton, &deleteButton })
             b->setColour (juce::TextButton::buttonColourId, Colours::panelHi);
-        deleteButton.setTooltip ("Remover da biblioteca ou excluir os arquivos"_u);
+        deleteButton.setTooltip (tr ("Remove from the library or delete the files"));
         addAndMakeVisible (openButton);
         addAndMakeVisible (folderButton);
         addAndMakeVisible (deleteButton);
@@ -68,12 +69,12 @@ public:
             parts.add (entry.typeLabel());
         parts.add (juce::Time ((juce::int64) (entry.finished * 1000.0)).formatted ("%d/%m/%Y %H:%M"));
         if (audio > 0)
-            parts.add (juce::String (audio) + (audio == 1 ? " áudio"_u : " áudios"_u));
+            parts.add (juce::String (audio) + (audio == 1 ? tr (" audio file") : tr (" audio files")));
         if (midi > 0)
             parts.add (juce::String (midi) + " MIDI");
         auto preset = entry.options.getProperty ("preset", "").toString();
         if (preset.isNotEmpty())
-            parts.add (preset == "full6" ? "6 stems" : preset == "full6_bv" ? "6 stems + backing vocals"
+            parts.add (preset == "full6" ? "6 stems" : preset == "full6_bv" ? tr ("6 stems + backing vocals")
                        : preset == "fast4" ? "4 stems" : preset == "vocals2" ? "voz/playback" : preset);
         if ((bool) entry.options.getProperty ("imported", false))
             parts.add ("importado");
@@ -113,14 +114,14 @@ private:
     LibraryPanel& panel;
     HistoryEntry entry; // a copy: the store may reload while this row is on screen
     bool isChild;
-    juce::TextButton openButton { "Abrir no Estúdio"_u }, folderButton { "Pasta" }, deleteButton { "Excluir" },
-        scoreButton { "Partitura" };
+    juce::TextButton openButton { tr ("Open in Studio") }, folderButton { tr ("Folder") }, deleteButton { tr ("Delete") },
+        scoreButton { tr ("Sheet music") };
 };
 
 //==============================================================================
 LibraryPanel::LibraryPanel (HistoryStore& h) : history (h)
 {
-    search.setTextToShowWhenEmpty ("Buscar música…"_u, Colours::textDim);
+    search.setTextToShowWhenEmpty (tr ("Search a song…"), Colours::textDim);
     search.setFont (juce::FontOptions (14.0f));
     search.setIndents (10, 7);
     search.onTextChange = [this] { rebuild(); };
@@ -175,8 +176,8 @@ void LibraryPanel::rebuild()
 void LibraryPanel::askDelete (const HistoryEntry& entry, juce::Component* anchor)
 {
     juce::PopupMenu menu;
-    menu.addItem (1, "Remover da biblioteca (manter os arquivos)");
-    menu.addItem (2, "Excluir também os arquivos do disco…"_u);
+    menu.addItem (1, tr ("Remove from the library (keep the files)"));
+    menu.addItem (2, tr ("Also delete the files from disk…"));
 
     juce::Component::SafePointer<LibraryPanel> safe (this);
     auto id = entry.id;
@@ -193,11 +194,11 @@ void LibraryPanel::askDelete (const HistoryEntry& entry, juce::Component* anchor
             safe->history.remove (id, false);
             return;
         }
-        auto message = "Os arquivos de \""_u + title + "\" serão apagados do disco"_u
-                       + (children > 0 ? " (incluindo o MIDI e as peças derivados)."_u : juce::String ("."))
-                       + "\nIsso não pode ser desfeito."_u;
-        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, "Excluir arquivos?", message,
-                                            "Excluir", "Cancelar", safe.getComponent(),
+        auto message = tr ("The files of \"") + title + tr ("\" will be deleted from disk")
+                       + (children > 0 ? tr (" (including the derived MIDI and pieces).") : juce::String ("."))
+                       + tr ("\nThis cannot be undone.");
+        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, tr ("Delete files?"), message,
+                                            tr ("Delete"), tr ("Cancel"), safe.getComponent(),
                                             juce::ModalCallbackFunction::create ([safe, id] (int result)
                                             {
                                                 if (safe == nullptr || result != 1)
@@ -215,18 +216,18 @@ void LibraryPanel::paint (juce::Graphics& g)
     auto head = r.removeFromTop (34);
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Biblioteca", head, juce::Justification::centredLeft);
+    g.drawText (tr ("Library"), head, juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText (juce::String (shownCount) + (shownCount == 1 ? " música processada"_u : " músicas processadas"_u),
+    g.drawText (juce::String (shownCount) + (shownCount == 1 ? tr (" processed song") : tr (" processed songs")),
                 r.removeFromTop (20), juce::Justification::centredLeft);
 
     if (rows.isEmpty())
     {
         g.setFont (juce::FontOptions (14.0f));
         g.drawFittedText (search.getText().isEmpty()
-                              ? "Nada processado ainda. Separe uma música ou converta uma bateria e ela aparece aqui."_u
-                              : "Nenhuma música encontrada."_u,
+                              ? tr ("Nothing processed yet. Separate a song or convert a drum track and it shows up here.")
+                              : tr ("No songs found."),
                           getLocalBounds().withTrimmedTop (110).reduced (40), juce::Justification::centredTop, 2);
     }
 }

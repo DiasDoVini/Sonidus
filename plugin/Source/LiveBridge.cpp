@@ -1,4 +1,5 @@
 #include "LiveBridge.h"
+#include "I18n.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <map>
 
@@ -230,7 +231,7 @@ void LiveBridge::importMidi (const juce::String& trackName, const juce::File& mi
     double end = 0.0;
     if (! readMidiNotes (midiFile, kind, 0.0, notes, end))
     {
-        juce::MessageManager::callAsync ([done] { done (false, "Não consegui ler o MIDI"_u); });
+        juce::MessageManager::callAsync ([done] { done (false, tr ("Could not read the MIDI")); });
         return;
     }
 
@@ -257,9 +258,9 @@ void LiveBridge::run()
         {
             auto reply = send (r.message, 20000);
             bool ok = reply && (bool) reply->getProperty ("ok", false);
-            juce::String msg = ! reply ? "Live não respondeu. O Remote Script \"Sonidus\" está ativo?"_u
+            juce::String msg = ! reply ? tr ("Live did not respond. Is the \"Sonidus\" Remote Script active?")
                                        : ok ? reply->getProperty ("message", "OK").toString()
-                                            : reply->getProperty ("error", "Erro no Live").toString();
+                                            : reply->getProperty ("error", tr ("Live error")).toString();
             status = reply ? Status::connected : Status::unavailable;
             if (r.done)
                 juce::MessageManager::callAsync ([done = r.done, ok, msg] { done (ok, msg); });

@@ -1,4 +1,5 @@
 #include "SeparatePanel.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -15,10 +16,10 @@ namespace
     const std::vector<PresetInfo>& presets()
     {
         static const std::vector<PresetInfo> list {
-            { "full6", "Completo (6 stems)"_u, "Voz, bateria, baixo, guitarra, piano e outros  ·  BS-Roformer SW"_u },
-            { "full6_bv", "Completo + backing vocals"_u, "6 stems com a voz dividida em voz principal e backing vocals"_u },
-            { "fast4", "Rápido (4 stems)"_u, "Voz, bateria, baixo e outros  ·  Demucs v4 fine-tuned"_u },
-            { "vocals2", "Voz / Playback"_u, "Só a voz e o instrumental  ·  BS-Roformer"_u },
+            { "full6", tr ("Full (6 stems)"), tr ("Vocals, drums, bass, guitar, piano and other  ·  BS-Roformer SW") },
+            { "full6_bv", tr ("Full + backing vocals"), tr ("6 stems with the vocals split into lead vocals and backing vocals") },
+            { "fast4", tr ("Fast (4 stems)"), tr ("Vocals, drums, bass and other  ·  Demucs v4 fine-tuned") },
+            { "vocals2", tr ("Vocals / Playback"), tr ("Only the vocals and the instrumental  ·  BS-Roformer") },
         };
         return list;
     }
@@ -34,7 +35,7 @@ std::vector<std::pair<juce::String, juce::String>> SeparatePanel::presetChoices(
 
 SeparatePanel::SeparatePanel (juce::var& s, HistoryStore& history)
     : settings (s),
-      picker (history, "Recentes", [] (const HistoryStore& h)
+      picker (history, tr ("Recent"), [] (const HistoryStore& h)
       {
           // Songs already separated (to try another model) - each original file once.
           std::vector<HistoryPicker::Item> items;
@@ -60,7 +61,7 @@ SeparatePanel::SeparatePanel (juce::var& s, HistoryStore& history)
 
     addAndMakeVisible (drop);
     drop.onMultipleFiles = [this] (const juce::Array<juce::File>& files) { if (onManyFiles) onManyFiles (files); };
-    many.setTooltip ("Abre a fila: várias músicas (ou uma pasta) de uma vez, com MIDI e outras etapas em seguida"_u);
+    many.setTooltip (tr ("Opens the queue: several songs (or a folder) at once, with MIDI and other steps afterwards"));
     many.getProperties().set ("variant", "ghost");
     many.getProperties().set ("icon", "queue");
     many.onClick = [this] { if (onManyFiles) onManyFiles ({}); };
@@ -74,7 +75,7 @@ SeparatePanel::SeparatePanel (juce::var& s, HistoryStore& history)
     if (DropZone::isAudioFile (last))
         drop.setFile (last);
 
-    presetLabel.setText ("Modelo", juce::dontSendNotification);
+    presetLabel.setText (tr ("Model"), juce::dontSendNotification);
     presetLabel.setColour (juce::Label::textColourId, Colours::textDim);
     presetLabel.setFont (juce::FontOptions (13.0f));
     addAndMakeVisible (presetLabel);
@@ -123,10 +124,10 @@ void SeparatePanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Separar instrumentos", r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("Separate instruments"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Gera uma faixa por instrumento, alinhadas sample a sample com a original — pronto para montar o VS."_u,
+    g.drawText (tr ("Creates one track per instrument, sample-aligned with the original — ready to build the VS."),
                 r.removeFromTop (20), juce::Justification::centredLeft);
 }
 

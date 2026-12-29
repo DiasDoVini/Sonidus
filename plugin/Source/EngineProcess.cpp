@@ -1,4 +1,5 @@
 #include "EngineProcess.h"
+#include "I18n.h"
 #include "Utf8.h"
 
 #if JUCE_WINDOWS
@@ -104,7 +105,7 @@ bool EngineProcess::start (const juce::StringArray& args, const juce::File& work
     {
         if (logHandle != INVALID_HANDLE_VALUE) CloseHandle (logHandle);
         if (nulHandle != INVALID_HANDLE_VALUE) CloseHandle (nulHandle);
-        error = "Não consegui criar "_u + outputLog.getFullPathName();
+        error = tr ("Could not create ") + outputLog.getFullPathName();
         return false;
     }
 
@@ -141,7 +142,7 @@ bool EngineProcess::start (const juce::StringArray& args, const juce::File& work
 
     if (! ok)
     {
-        error = "Falha ao iniciar a engine (erro " + juce::String ((int) lastError) + ")";
+        error = tr ("Failed to start the engine (error ") + juce::String ((int) lastError) + ")";
         return false;
     }
     CloseHandle (pi.hThread);
@@ -162,7 +163,7 @@ bool EngineProcess::start (const juce::StringArray& args, const juce::File&, con
 {
     if (child.start (args, 0))
         return true;
-    error = "Falha ao iniciar " + args[0];
+    error = tr ("Failed to start ") + args[0];
     return false;
 }
 

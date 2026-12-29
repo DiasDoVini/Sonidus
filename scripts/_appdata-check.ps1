@@ -16,7 +16,7 @@ function Assert-RealAppData([switch]$Force) {
     }
     if (-not $redirected) { return }
 
-    $msg = "Este terminal roda dentro do app empacotado '$($redirected.Name)': o que ele grava em AppData fica " +
-           "numa copia privada que o Ableton nao ve. Rode este script num PowerShell/Windows Terminal normal."
+    $msg = "This terminal runs inside the packaged app '$($redirected.Name)': what it writes to AppData lands in " +
+           "a private copy that Ableton cannot see. Run this script from a regular PowerShell / Windows Terminal."
     if ($Force) { Write-Warning $msg } else { throw $msg }
 }

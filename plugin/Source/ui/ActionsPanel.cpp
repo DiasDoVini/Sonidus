@@ -1,4 +1,5 @@
 #include "ActionsPanel.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -30,7 +31,7 @@ public:
                             shortcut (shortcutText (a.key))
     {
         setEnabled (! comingSoon);
-        setTooltip (comingSoon ? "Em breve: " + a.description : a.description
+        setTooltip (comingSoon ? tr ("Coming soon: ") + a.description : a.description
                                      + (shortcut.isNotEmpty() ? "  (" + shortcut + ")" : juce::String()));
         setMouseCursor (comingSoon ? juce::MouseCursor::NormalCursor : juce::MouseCursor::PointingHandCursor);
     }
@@ -51,7 +52,7 @@ public:
             return;
         area.removeFromLeft (Space::md - 2);
         if (comingSoon)
-            area.removeFromRight (Paint::badge (g, "Em breve", area, Colours::panelHi, Colours::textDim) + 2);
+            area.removeFromRight (Paint::badge (g, tr ("Coming soon"), area, Colours::panelHi, Colours::textDim) + 2);
         else if (shortcut.isNotEmpty())
             area.removeFromRight (Paint::kbd (g, shortcut, area) + 2);
         g.setColour (Colours::text.withMultipliedAlpha (alpha));
@@ -76,7 +77,7 @@ public:
         accept.onClick = [this] { if (panel.onAcceptSuggestion) panel.onAcceptSuggestion (actionId); };
         dismiss.getProperties().set ("variant", "subtle");
         dismiss.getProperties().set ("icon", "close");
-        dismiss.setTooltip ("Agora não"_u);
+        dismiss.setTooltip (tr ("Not now"));
         dismiss.onClick = [this] { if (panel.onDismiss) panel.onDismiss (actionId); };
         addAndMakeVisible (accept);
         addAndMakeVisible (dismiss);
@@ -110,7 +111,7 @@ public:
         auto head = c.removeFromTop (22);
         Icons::draw (g, "spark", head.removeFromLeft (14).toFloat().withSizeKeepingCentre (13, 13), Colours::accentText);
         head.removeFromLeft (6);
-        Paint::caption (g, "Próximo passo sugerido"_u, head, juce::Justification::centredLeft, Colours::accentText);
+        Paint::caption (g, tr ("Suggested next step"), head, juce::Justification::centredLeft, Colours::accentText);
         c.removeFromTop (Space::sm);
         layoutText (c.getWidth()).draw (g, c.removeFromTop (textHeight (c.getWidth())).toFloat());
     }
@@ -187,7 +188,7 @@ void ActionsPanel::setCollapsed (bool c)
 {
     collapsed = c;
     toggle.getProperties().set ("icon", collapsed ? "left" : "right");
-    toggle.setTooltip (collapsed ? "Mostrar o painel de ações (A)"_u : "Recolher o painel de ações (A)"_u);
+    toggle.setTooltip (collapsed ? tr ("Show the actions panel (A)") : tr ("Collapse the actions panel (A)"));
     for (auto* rows : { &laneRows, &songRows })
         for (auto* r : *rows)
             r->compact = collapsed;
@@ -257,18 +258,18 @@ void ActionsPanel::layout()
     if (! hasSong)
     {
         if (! collapsed)
-            content.texts.push_back ({ "Abra uma música (Início ou Biblioteca) para ver o que dá para fazer com ela."_u, { 4, y, w - 8, 60 }, false });
+            content.texts.push_back ({ tr ("Open a song (Home or Library) to see what you can do with it."), { 4, y, w - 8, 60 }, false });
         content.setSize (juce::jmax (1, w), y + 60);
         return;
     }
 
     if (! collapsed)
     {
-        content.texts.push_back ({ hasLane ? "Pista  ·  "_u + laneName : juce::String ("Pista"), { 4, y, w - 8, captionHeight }, true });
+        content.texts.push_back ({ hasLane ? tr ("Track  ·  ") + laneName : juce::String (tr ("Track")), { 4, y, w - 8, captionHeight }, true });
         y += captionHeight;
         if (! hasLane)
         {
-            content.texts.push_back ({ "Clique numa pista (ou use ↑ ↓) para ver o que dá para fazer com ela."_u, { 4, y, w - 8, 40 }, false });
+            content.texts.push_back ({ tr ("Click a track (or use ↑ ↓) to see what you can do with it."), { 4, y, w - 8, 40 }, false });
             y += 44;
         }
     }
@@ -281,7 +282,7 @@ void ActionsPanel::layout()
     if (! collapsed)
     {
         y += Space::sm;
-        content.texts.push_back ({ "Música"_u, { 4, y, w - 8, captionHeight }, true });
+        content.texts.push_back ({ tr ("Song"), { 4, y, w - 8, captionHeight }, true });
         y += captionHeight;
     }
     else
@@ -299,7 +300,7 @@ void ActionsPanel::paint (juce::Graphics& g)
     g.setColour (Colours::outline);
     g.fillRect (0, 0, 1, getHeight());
     if (! collapsed)
-        Paint::caption (g, "Ações"_u, getLocalBounds().reduced (pad + 4, 0).removeFromTop (48));
+        Paint::caption (g, tr ("Actions"), getLocalBounds().reduced (pad + 4, 0).removeFromTop (48));
 }
 
 void ActionsPanel::resized()

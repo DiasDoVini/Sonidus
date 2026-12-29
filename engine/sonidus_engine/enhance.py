@@ -1,4 +1,4 @@
-"""Tratamento de áudio: cleans up a stem or a mix, and registers lane-FX renders made by the plugin.
+"""Audio treatment: cleans up a stem or a mix, and registers lane-FX renders made by the plugin.
 
 Denoise on voices uses DeepFilterNet3 (MIT/Apache-2.0, see dfn.py), downloaded on first use; everything else is
 plain DSP (numpy/scipy), and so is denoise on instruments or when the model can't be fetched (offline). The UVR /
@@ -18,6 +18,7 @@ import soundfile as sf
 from scipy import ndimage, signal
 
 from . import audio_utils
+from .i18n import t
 from .jobs import JobContext
 
 log = logging.getLogger("sonidus.enhance")
@@ -345,17 +346,17 @@ def enhance(ctx: JobContext) -> None:
     job = ctx.job
     src = Path(job.input)
     if not src.exists():
-        raise FileNotFoundError(f"Arquivo não encontrado: {src}")
+        raise FileNotFoundError(t("File not found: {src}", src=src))
     o = job.options
     steps = [k for k in ("declick", "denoise", "dereverb", "debleed", "normalize") if o.get(k)]
     if not steps:
-        raise ValueError("Nenhum tratamento escolhido")
+        raise ValueError(t("No treatment chosen"))
     strength = float(min(max(o.get("strength", 0.65), 0.0), 1.0))
 
     from .tasks import output_folder
 
     out_dir = output_folder(job, src)
-    ctx.stage("Lendo o áudio", 0.0, 0.05)
+    ctx.stage(t("Reading the audio"), 0.0, 0.05)
     data, sr = audio_utils.load(src)
     length = data.shape[1]
     before = measure(data, sr)
@@ -367,25 +368,25 @@ def enhance(ctx: JobContext) -> None:
     pos = 0.05
 
     if "declick" in steps:
-        ctx.stage("Removendo cliques", pos, pos + span)
+        ctx.stage(t("Removing clicks"), pos, pos + span)
         data, n = declick(data, sr, strength)
-        notes.append(f"{n} cliques")
+        notes.append(t("{n} clicks", n=n))
         pos += span
 
     if engine == "ai":
         from . import dfn
 
-        ctx.stage("Removendo ruído (IA)", pos, pos + span)
+        ctx.stage(t("Removing noise (AI)"), pos, pos + span)
         data = dfn.denoise(data, sr, strength, ctx.report)
         pos += span
     if engine:
         o["denoise_engine_used"] = engine
-        notes.append("ruído: IA (DeepFilterNet)" if engine == "ai" else "ruído: espectral")
+        notes.append(t("noise: AI (DeepFilterNet)") if engine == "ai" else t("noise: spectral"))
 
     if spectral:
-        ctx.stage("Analisando o espectro", pos, pos + 0.02)
+        ctx.stage(t("Analyzing the spectrum"), pos, pos + 0.02)
         z = _stft(data, sr)
-        labels = {"denoise": "Removendo ruído", "dereverb": "Reduzindo reverb e eco", "debleed": "Reduzindo vazamento"}
+        labels = {"denoise": t("Removing noise"), "dereverb": t("Reducing reverb and echo"), "debleed": t("Reducing bleed")}
         for s in spectral:
             ctx.stage(labels[s], pos, pos + span)
             z = {"denoise": spectral_denoise, "dereverb": dereverb, "debleed": debleed}[s](z, sr, strength)
@@ -393,22 +394,23 @@ def enhance(ctx: JobContext) -> None:
         data = _istft(z, sr, length)
 
     if "normalize" in steps:
-        ctx.stage("Normalizando loudness", pos, pos + span)
+        ctx.stage(t("Normalizing loudness"), pos, pos + span)
         target = float(o.get("target_lufs", -16.0))
         data, gain_db, limited = normalize(data, sr, target)
-        notes.append(f"{gain_db:+.1f} dB" + (" (limitado pelo pico)" if limited else ""))
+        notes.append(f"{gain_db:+.1f} dB" + (t(" (limited by the peak)") if limited else ""))
 
     # No peak rescaling here: stems are float WAVs whose level relative to the other stems matters more than
     # staying under 0 dBFS (separation keeps it the same way). Only "normalize" changes the level, with a ceiling.
 
-    ctx.stage("Gravando", 0.92, 1.0)
+    ctx.stage(t("Writing"), 0.92, 1.0)
     after = measure(data, sr)
     label = f"{_stem_label(src)} tratado"
     final = audio_utils.unique_path(out_dir / f"{audio_utils.safe_name(src.stem)} (tratado).wav")
     sf.write(str(final), data.T, sr, subtype="FLOAT")
     ctx.add_output("audio", label, str(final))
-    log.info("Tratamento %s: antes %s, depois %s", steps, before, after)
-    notes.append(f"ruído de fundo {before['noise_floor_db']:.0f} → {after['noise_floor_db']:.0f} dB")
+    log.info("Treatment %s: before %s, after %s", steps, before, after)
+    notes.append(t("noise floor {before:.0f} → {after:.0f} dB", before=before["noise_floor_db"],
+                   after=after["noise_floor_db"]))
     if "normalize" in steps:
         notes.append(f"{before['lufs']:.1f} → {after['lufs']:.1f} LUFS")
     ctx.note = ", ".join(notes)
@@ -416,7 +418,7 @@ def enhance(ctx: JobContext) -> None:
 
 
 def apply_fx(ctx: JobContext) -> None:
-    """Registers a stem the plugin rendered through a lane's FX chain (Estúdio → FX → Aplicar).
+    """Registers a stem the plugin rendered through a lane's FX chain (Studio → FX → Apply).
 
     The plugin renders with the exact chain the user heard; the engine owns the library, so it moves the file
     next to the song and records it as derived from the original stem.
@@ -425,10 +427,10 @@ def apply_fx(ctx: JobContext) -> None:
     src = Path(job.input)
     rendered = Path(job.options.get("rendered", ""))
     if not rendered.is_file():
-        raise FileNotFoundError(f"Render não encontrado: {rendered}")
+        raise FileNotFoundError(t("Render not found: {path}", path=rendered))
     from .tasks import output_folder
 
-    ctx.stage("Gravando a nova pista", 0.0, 1.0)
+    ctx.stage(t("Writing the new track"), 0.0, 1.0)
     out_dir = output_folder(job, src)
     name = str(job.options.get("name") or f"{_stem_label(src)} FX")
     base = audio_utils.safe_name(src.stem.rsplit(" - ", 1)[0] if " - " in src.stem else src.stem)
@@ -445,4 +447,4 @@ def apply_fx(ctx: JobContext) -> None:
     job.options.pop("rendered", None)
     job.options["measurements"] = {"after": m}
     ctx.add_output("audio", name, str(final))
-    ctx.note = f"pico {m['peak_db']:.1f} dBFS, {m['lufs']:.1f} LUFS"
+    ctx.note = t("peak {peak:.1f} dBFS, {lufs:.1f} LUFS", peak=m["peak_db"], lufs=m["lufs"])

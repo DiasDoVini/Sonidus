@@ -1,9 +1,12 @@
-"""Click e guias: a click that follows the song's real beat grid and spoken section cues, sample-aligned with
+"""Click and guides: a click that follows the song's real beat grid and spoken section cues, sample-aligned with
 the song's stems.
 
 The job writes "<song> - Click.wav", "<song> - Guia.wav" and "<song> - Guias.json" (beat grid + sections). The
-Estúdio edits the sections in that JSON and asks for a re-render (option `grid_file`), which skips the analysis.
-Exportar VS re-renders from the same JSON, adding the count-in before the song when it doesn't fit.
+Studio edits the sections in that JSON and asks for a re-render (option `grid_file`), which skips the analysis.
+Export VS re-renders from the same JSON, adding the count-in before the song when it doesn't fit.
+
+Kept for compatibility (the plugin and saved libraries read them): the file names "- Click.wav", "- Guia.wav",
+"- Guias.json", the output names "Click" / "Guia" and the JSON keys. Their "Guia" is Portuguese on purpose.
 """
 
 import json
@@ -20,7 +23,9 @@ from . import audio_utils, beatgrid, sections
 from .beatgrid import Grid
 from .jobs import JobContext
 from .separation import STEM_LABELS
-from .voice import COUNT_WORDS, CueVoice, normalize_key
+from .i18n import t
+from .sections import localize_label
+from .voice import CueVoice, count_word, normalize_key
 
 log = logging.getLogger("sonidus.guides")
 
@@ -89,9 +94,9 @@ class GuideSettings:
     subdivide: bool = False    # quiet eighth notes between the beats
     click_level_db: float = 0.0
     guide_level_db: float = 0.0
-    voice: str = "maria"
+    voice: str = "auto"        # "maria"/"daniel" (female/male of the language), "zira", "david", "mark" or "auto"
     recordings: str = ""
-    speak_count: bool = True   # "Um, dois, três, quatro" in the count-in
+    speak_count: bool = True   # "One, Two, Three, Four" in the count-in
 
     @staticmethod
     def from_options(o: dict, fallback: dict | None = None) -> "GuideSettings":
@@ -101,7 +106,7 @@ class GuideSettings:
             return o[k] if k in o else f.get(k, d)
         return GuideSettings(int(pick("count_in", 1)), bool(pick("accent", True)), bool(pick("subdivide", False)),
                              float(pick("click_level_db", 0.0)), float(pick("guide_level_db", 0.0)),
-                             str(pick("voice", "maria")), str(pick("recordings", "") or ""),
+                             str(pick("voice", "auto")), str(pick("recordings", "") or ""),
                              bool(pick("speak_count", True)))
 
 
@@ -115,7 +120,7 @@ def save_grid(path: Path, grid: Grid, secs: list[dict], info: dict) -> None:
 def load_grid(path: Path) -> tuple[dict, Grid, list[dict]]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     grid = Grid.from_dict(data)
-    secs = sorted(({"time": float(s["time"]), "label": str(s["label"]).strip() or "Seção"}
+    secs = sorted(({"time": float(s["time"]), "label": str(s["label"]).strip() or t("Section")}
                    for s in data.get("sections", [])), key=lambda s: s["time"])
     return data, grid, secs
 
@@ -200,13 +205,13 @@ def guide_events(grid: Grid, secs: list[dict], s: GuideSettings) -> list[tuple[f
         if at < (ci[0] if ci else 0.0) - 1e-3 or (ci and abs(start - grid.downbeats[0]) < 0.25):
             # The first section: the count-in announces it (below) instead of overlapping the numbers.
             continue
-        events.append((at, sec["label"], normalize_key(sec["label"])))
+        events.append((at, localize_label(sec["label"]), normalize_key(sec["label"])))
     if ci and s.speak_count:
         bars = [ci[k:k + ts] for k in range(0, len(ci), ts)]
         if len(bars) >= 2 and secs:
-            events.append((bars[0][0], secs[0]["label"], normalize_key(secs[0]["label"])))
+            events.append((bars[0][0], localize_label(secs[0]["label"]), normalize_key(secs[0]["label"])))
         for k, t in enumerate(bars[-1]):
-            events.append((t, COUNT_WORDS.get(k + 1, str(k + 1)), str(k + 1)))
+            events.append((t, count_word(k + 1), str(k + 1)))
     return sorted(events)
 
 
@@ -214,7 +219,7 @@ def render_guide(grid: Grid, secs: list[dict], s: GuideSettings, sr: int, frames
                  voice: CueVoice | None = None) -> tuple[np.ndarray, CueVoice]:
     events = guide_events(grid, secs, s)
     voice = voice or CueVoice(s.voice, sr, s.recordings or None)
-    # Count numbers are spoken faster so "três" ends before "quatro" even at a quick tempo.
+    # Count numbers are spoken faster so "Three" ends before "Four" even at a quick tempo.
     counter = CueVoice(s.voice, sr, s.recordings or None, rate=4)
     words = [e for e in events if not e[2].isdigit()]
     counts = [e for e in events if e[2].isdigit()]
@@ -224,7 +229,7 @@ def render_guide(grid: Grid, secs: list[dict], s: GuideSettings, sr: int, frames
     level = 10 ** (s.guide_level_db / 20)
     for at, text, key in events:
         if key.isdigit():
-            # Recordings named "1.wav" or "um.wav" both work for the count.
+            # Recordings named "1.wav", "One.wav" or "Um.wav" all work for the count.
             y = counter.get(key) if key in counter.recordings else counter.get(text)
         else:
             y = voice.get(text)
@@ -245,25 +250,25 @@ def write_mono(path: Path, y: np.ndarray, sr: int, subtype: str = "PCM_24") -> N
         try:
             os.replace(tmp, path)
             return
-        except PermissionError:  # still open in the Estúdio / Live: give it a moment
+        except PermissionError:  # still open in the Studio / Live: give it a moment
             time.sleep(0.25)
     tmp.unlink(missing_ok=True)
-    raise PermissionError(f"O arquivo está em uso (feche-o no Live ou no Estúdio): {path.name}")
+    raise PermissionError(t("The file is in use (close it in Live or in the Studio): {name}", name=path.name))
 
 
 # -- task --------------------------------------------------------------------------------------------------------------
 
 def analyze_song(stems: dict[str, Path], ctx: JobContext | None = None, tempo_scale: float = 1.0) -> tuple[Grid, list[dict]]:
     if ctx:
-        ctx.stage("Encontrando os tempos e compassos", 0.05, 0.55)
+        ctx.stage(t("Finding the tempo and time signature"), 0.05, 0.55)
     src, extra = rhythm_sources(stems)
     grid = beatgrid.analyze(src, extra)
     if tempo_scale != 1.0:
         grid.rescale(tempo_scale)
     if len(grid.beats) < 8:
-        raise RuntimeError("Não encontrei um pulso estável nesta música")
+        raise RuntimeError(t("Couldn't find a steady pulse in this song"))
     if ctx:
-        ctx.stage("Detectando as partes da música", 0.55, 0.85)
+        ctx.stage(t("Detecting the song's sections"), 0.55, 0.85)
     secs = sections.detect(grid, main_stems(stems))
     return grid, [{"time": round(s.time, 4), "label": s.label} for s in secs]
 
@@ -272,7 +277,7 @@ def click_and_guides(ctx: JobContext) -> None:
     job = ctx.job
     src = Path(job.input)
     if not src.exists():
-        raise FileNotFoundError(f"Arquivo não encontrado: {src}")
+        raise FileNotFoundError(t("File not found: {src}", src=src))
     opts = job.options
     from .tasks import output_folder
 
@@ -280,7 +285,7 @@ def click_and_guides(ctx: JobContext) -> None:
     grid_file = Path(opts["grid_file"]) if opts.get("grid_file") else None
 
     if grid_file is not None and grid_file.exists():
-        ctx.stage("Lendo as seções editadas", 0.0, 0.1)
+        ctx.stage(t("Reading the edited sections"), 0.0, 0.1)
         data, grid, secs = load_grid(grid_file)
         base = data.get("song") or split_label(src.stem)[0]
         stems = {k: Path(v) for k, v in data.get("stems", {}).items()}
@@ -288,7 +293,7 @@ def click_and_guides(ctx: JobContext) -> None:
         sr, frames = int(data["sr"]), int(data["frames"])
         out_dir = grid_file.parent
     else:
-        ctx.stage("Lendo a música", 0.0, 0.05)
+        ctx.stage(t("Reading the song"), 0.0, 0.05)
         base, stems = find_stems(src, opts.get("stems"))
         settings = GuideSettings.from_options(opts)
         ref = next(iter(main_stems(stems).values()))
@@ -297,7 +302,7 @@ def click_and_guides(ctx: JobContext) -> None:
         grid_file = out_dir / f"{base} - Guias.json"
         data = {}
 
-    ctx.stage("Gravando o click e a voz guia", 0.85, 1.0)
+    ctx.stage(t("Rendering the click and guide voice"), 0.85, 1.0)
     click = render_click(grid, settings, sr, frames)
     guide, voice = render_guide(grid, secs, settings, sr, frames)
     click_path = out_dir / f"{base} - Click.wav"
@@ -314,20 +319,20 @@ def click_and_guides(ctx: JobContext) -> None:
     bpm = grid.bpm
     ctx.add_output("audio", "Click", str(click_path))
     ctx.add_output("audio", "Guia", str(guide_path))
-    ctx.add_output("grid", f"Seções ({len(secs)}, {bpm:.0f} BPM)", str(grid_file))
-    notes = [f"{bpm:.0f} BPM", f"{len(secs)} seções"]
+    ctx.add_output("grid", t("Sections ({n}, {bpm:.0f} BPM)", n=len(secs), bpm=bpm), str(grid_file))
+    notes = [f"{bpm:.0f} BPM", t("{n} sections", n=len(secs))]
     if settings.count_in and song_start(grid, settings) < -1e-3:
-        notes.append("a contagem não cabe antes da música (o Exportar VS adiciona o espaço)")
+        notes.append(t("the count-in doesn't fit before the song (Export VS adds the room)"))
     if voice.used_recordings:
-        notes.append(f"{len(voice.used_recordings)} gravações próprias")
+        notes.append(t("{n} own recordings", n=len(voice.used_recordings)))
     ctx.note = " · ".join(notes)
 
     replaces = opts.get("replaces")
     if replaces:
-        # A re-render after editing in the Estúdio: the new entry takes the old one's place in the library.
+        # A re-render after editing in the Studio: the new entry takes the old one's place in the library.
         from . import history
 
         try:
             history.delete(str(replaces), delete_files=False)
         except Exception:
-            log.exception("Não consegui substituir o item %s da biblioteca", replaces)
+            log.exception("Could not replace library item %s", replaces)

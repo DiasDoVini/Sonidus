@@ -1,4 +1,5 @@
 #include "Batch.h"
+#include "I18n.h"
 #include "Session.h"
 #include "ui/DropZone.h"
 #include "ui/NotesPanel.h"
@@ -29,8 +30,8 @@ const std::vector<StepTemplate>& followUpSteps()
     // Options mirror what each tool's panel sends, from the same saved settings. Tempo is always detected per
     // song (bpm 0): the host tempo belongs to the Live set, not to every song in the queue.
     static const std::vector<StepTemplate> list {
-        { "drums", "Bateria → MIDI"_u, "Transcreve a bateria (stem Drums) e separa bumbo, caixa, pratos..."_u,
-          "drums2midi", "Drums", "Bateria → MIDI"_u,
+        { "drums", tr ("Drums → MIDI"), tr ("Transcribes the drums (Drums stem) and splits kick, snare, cymbals..."),
+          "drums2midi", "Drums", tr ("Drums → MIDI"),
           [] (const juce::var& s)
           {
               auto* o = new juce::DynamicObject();
@@ -40,19 +41,19 @@ const std::vector<StepTemplate>& followUpSteps()
               o->setProperty ("bpm", 0.0);
               return juce::var (o);
           } },
-        { "keys", "Teclado → MIDI"_u, "Transcreve o stem Piano (pulado se a música não tiver piano)"_u,
-          "notes2midi", "Piano", "Teclado → MIDI"_u,
+        { "keys", tr ("Keys → MIDI"), tr ("Transcribes the Piano stem (skipped if the song has no piano)"),
+          "notes2midi", "Piano", tr ("Keys → MIDI"),
           [] (const juce::var& s) { return NotesPanel::optionsFor (s, "keys", 0.0); } },
-        { "bass", "Baixo → MIDI"_u, "Transcreve o stem Bass", "notes2midi", "Bass", "Baixo → MIDI"_u,
+        { "bass", tr ("Bass → MIDI"), tr ("Transcribes the Bass stem"), "notes2midi", "Bass", tr ("Bass → MIDI"),
           [] (const juce::var& s) { return NotesPanel::optionsFor (s, "bass", 0.0); } },
-        { "guitar", "Guitarra → MIDI"_u, "Transcreve o stem Guitar (pulado se a música não tiver guitarra)"_u,
-          "notes2midi", "Guitar", "Guitarra → MIDI"_u,
+        { "guitar", tr ("Guitar → MIDI"), tr ("Transcribes the Guitar stem (skipped if the song has no guitar)"),
+          "notes2midi", "Guitar", tr ("Guitar → MIDI"),
           [] (const juce::var& s) { return NotesPanel::optionsFor (s, "guitar", 0.0); } },
-        { "other", "Outros → MIDI"_u, "Transcreve o stem Other (synth, pad, cordas)"_u,
-          "notes2midi", "Other", "Outros → MIDI"_u,
+        { "other", tr ("Other → MIDI"), tr ("Transcribes the Other stem (synth, pad, strings)"),
+          "notes2midi", "Other", tr ("Other → MIDI"),
           [] (const juce::var& s) { return NotesPanel::optionsFor (s, "other", 0.0); } },
-        { "vocals", "Voz → MIDI"_u, "Transcreve a melodia da voz principal (stem Lead Vocals ou Vocals)"_u,
-          "notes2midi", "Lead Vocals|Vocals", "Voz → MIDI"_u,
+        { "vocals", tr ("Vocals → MIDI"), tr ("Transcribes the lead vocal melody (Lead Vocals or Vocals stem)"),
+          "notes2midi", "Lead Vocals|Vocals", tr ("Vocals → MIDI"),
           [] (const juce::var& s) { return NotesPanel::optionsFor (s, "vocals", 0.0); } },
     };
     return list;
@@ -61,10 +62,10 @@ const std::vector<StepTemplate>& followUpSteps()
 const std::vector<ChainPreset>& chainPresets()
 {
     static const std::vector<ChainPreset> list {
-        { "sep", "Só separar"_u, {}, "Só stems"_u },
-        { "sep_drums", "Separar + Bateria → MIDI"_u, { "drums" }, "+ Bateria MIDI" },
-        { "sep_keysbass", "Separar + Teclado & Baixo → MIDI"_u, { "keys", "bass" }, "+ Teclado e baixo MIDI" },
-        { "sep_all", "Separar + MIDI de tudo"_u, { "drums", "keys", "bass", "guitar", "other", "vocals" }, "+ MIDI de tudo" },
+        { "sep", tr ("Separate only"), {}, tr ("Stems only") },
+        { "sep_drums", tr ("Separate + Drums → MIDI"), { "drums" }, tr ("+ Drums MIDI") },
+        { "sep_keysbass", tr ("Separate + Keys & Bass → MIDI"), { "keys", "bass" }, tr ("+ Keys and bass MIDI") },
+        { "sep_all", tr ("Separate + MIDI for everything"), { "drums", "keys", "bass", "guitar", "other", "vocals" }, tr ("+ MIDI for everything") },
     };
     return list;
 }
@@ -123,7 +124,7 @@ SongProgress songProgress (const BatchSong& song, const std::vector<JobState>& j
             p.activeProgress = progressOf (step);
             for (auto& j : jobs)
                 if (j.localId == step.localId)
-                    p.activeMessage = j.status == "running" && j.message.isNotEmpty() ? j.message : juce::String ("Aguardando a IA…"_u);
+                    p.activeMessage = j.status == "running" && j.message.isNotEmpty() ? j.message : juce::String (tr ("Waiting for the AI…"));
         }
     return p;
 }
@@ -378,8 +379,8 @@ namespace
                     if (o.kind == "audio" && outputMatches (o, name) && o.file.existsAsFile())
                         return o.file;
             }
-        whyNot = earlierFailed ? juce::String ("a etapa anterior não terminou"_u)
-                               : "sem stem " + step.input.replace ("|", " / ") + " nesta música"_u;
+        whyNot = earlierFailed ? juce::String (tr ("the previous step did not finish"))
+                               : tr ("no stem ") + step.input.replace ("|", " / ") + tr (" in this song");
         return {};
     }
 }
@@ -428,7 +429,7 @@ void Session::cancelSong (const juce::String& songId)
                 if (s.status == "waiting")
                 {
                     s.status = "cancelled";
-                    s.note = "Cancelado";
+                    s.note = tr ("Cancelled");
                 }
                 else if (s.status == "active")
                     toCancel.add (s.localId); // flips to cancelled once the engine confirms
@@ -555,7 +556,7 @@ void Session::restoreBatch (const juce::var& v)
                     job.title = song.file.getFileNameWithoutExtension() + "  ·  "_u + s.label;
                     job.input = resolveInput (song, (size_t) (&s - song.steps.data()), whyNot);
                     job.status = s.engineId.isNotEmpty() ? "queued" : "pending";
-                    job.message = "Retomando";
+                    job.message = tr ("Resuming");
                     jobs.insert (jobs.begin(), std::move (job));
                 }
                 batch.push_back (std::move (song));
@@ -600,7 +601,7 @@ void Session::advanceBatch()
             {
                 // Removed from the results list by hand (only possible once finished): nothing left to follow.
                 step.status = "error";
-                step.note = "Removido da lista";
+                step.note = tr ("Removed from the list");
                 any = true;
                 continue;
             }
@@ -633,10 +634,10 @@ void Session::advanceBatch()
             else if (job->status == "cancelled")
             {
                 step.status = "cancelled";
-                step.note = "Cancelado";
+                step.note = tr ("Cancelled");
                 for (auto& later : song.steps) // cancelling a song's job cancels the rest of that song
                     if (later.status == "waiting")
-                        later.status = "cancelled", later.note = "Cancelado";
+                        later.status = "cancelled", later.note = tr ("Cancelled");
                 any = true;
             }
             else
@@ -660,7 +661,7 @@ void Session::advanceBatch()
                 if (input == juce::File() || ! input.existsAsFile())
                 {
                     step.status = "skipped";
-                    step.note = input == juce::File() ? whyNot : "arquivo não encontrado: "_u + input.getFileName();
+                    step.note = input == juce::File() ? whyNot : tr ("file not found: ") + input.getFileName();
                     any = true;
                     continue;
                 }
@@ -672,7 +673,7 @@ void Session::advanceBatch()
                 job.group = song.id;
                 job.title = song.file.getFileNameWithoutExtension() + "  ·  "_u + step.label;
                 job.status = "pending";
-                job.message = "Aguardando engine de IA";
+                job.message = tr ("Waiting for the AI engine");
                 step.status = "active";
                 step.localId = job.localId;
                 step.engineId.clear();

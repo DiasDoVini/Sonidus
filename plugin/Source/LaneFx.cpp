@@ -1,4 +1,5 @@
 #include "LaneFx.h"
+#include "I18n.h"
 #include "Utf8.h"
 
 namespace sonidus
@@ -17,13 +18,13 @@ bool FxSettings::isNeutral() const
 juce::String FxSettings::summary() const
 {
     juce::StringArray parts;
-    if (hpOn || lpOn) parts.add ("Filtro");
+    if (hpOn || lpOn) parts.add (tr ("Filter"));
     if (eqOn) parts.add ("EQ");
     if (compOn) parts.add ("Comp");
     if (saturation > 0.0f) parts.add ("Sat");
     if (delayOn) parts.add ("Delay");
     if (reverbOn) parts.add ("Reverb");
-    if (std::abs (width - 1.0f) >= 0.01f) parts.add (width < 1.0f ? "Mono" : "Largura");
+    if (std::abs (width - 1.0f) >= 0.01f) parts.add (width < 1.0f ? "Mono" : tr ("Width"));
     return parts.joinIntoString (" · "_u);
 }
 
@@ -127,7 +128,7 @@ const std::vector<std::pair<juce::String, FxSettings>>& FxSettings::presets()
 
         FxSettings none;
         none.limiterOn = false;
-        add ("Nenhum", none);
+        add (tr ("None"), none);
 
         // Guide vocal for the band's in-ears: dry, upfront and steady, without low rumble.
         FxSettings guide;
@@ -141,7 +142,7 @@ const std::vector<std::pair<juce::String, FxSettings>>& FxSettings::presets()
         guide.compOn = true; guide.compThreshold = -22.0f; guide.compRatio = 4.0f;
         guide.compAttack = 6.0f; guide.compRelease = 110.0f; guide.compMakeup = 8.5f;
         guide.saturation = 0.08f;
-        add ("Voz guia limpa", guide);
+        add (tr ("Clean guide vocal"), guide);
 
         // Lead vocal for the playback: present, with a short slap and a bit of room.
         FxSettings lead = guide;
@@ -152,7 +153,7 @@ const std::vector<std::pair<juce::String, FxSettings>>& FxSettings::presets()
         lead.compThreshold = -20.0f; lead.compRatio = 3.0f; lead.compMakeup = 7.0f;
         lead.delayOn = true; lead.delayMs = 320.0f; lead.delayFeedback = 0.22f; lead.delayMix = 0.09f;
         lead.reverbOn = true; lead.reverbSize = 0.62f; lead.reverbDamping = 0.5f; lead.reverbMix = 0.16f;
-        add ("Voz principal", lead);
+        add (tr ("Lead vocal"), lead);
 
         // Drums: more kick weight and attack, less box, transients left through by a slow attack.
         FxSettings drums;
@@ -165,7 +166,7 @@ const std::vector<std::pair<juce::String, FxSettings>>& FxSettings::presets()
         drums.compOn = true; drums.compThreshold = -18.0f; drums.compRatio = 4.0f;
         drums.compAttack = 25.0f; drums.compRelease = 90.0f; drums.compMakeup = 4.2f;
         drums.saturation = 0.15f;
-        add ("Bateria punch", drums);
+        add (tr ("Punchy drums"), drums);
 
         // Bass: steady level, mono, a little grit so it reads on small speakers.
         FxSettings bass;
@@ -180,14 +181,14 @@ const std::vector<std::pair<juce::String, FxSettings>>& FxSettings::presets()
         bass.compAttack = 15.0f; bass.compRelease = 150.0f; bass.compMakeup = 7.0f;
         bass.saturation = 0.22f;
         bass.width = 0.0f;
-        add ("Baixo firme", bass);
+        add (tr ("Tight bass"), bass);
 
         // A big, dark hall: long tail, lows kept out of the reverb so the mix doesn't get muddy.
         FxSettings church;
         church.hpOn = true; church.hpFreq = 60.0f;
         church.reverbOn = true; church.reverbSize = 0.9f; church.reverbDamping = 0.35f; church.reverbMix = 0.32f;
         church.width = 1.15f;
-        add ("Ambiência de igreja"_u, church);
+        add (tr ("Church ambience"), church);
 
         // Pads and keys: wider and airier.
         FxSettings keys;
@@ -199,7 +200,7 @@ const std::vector<std::pair<juce::String, FxSettings>>& FxSettings::presets()
         keys.high = { 9000.0f, 2.5f, 0.71f };
         keys.reverbOn = true; keys.reverbSize = 0.7f; keys.reverbDamping = 0.45f; keys.reverbMix = 0.14f;
         keys.width = 1.35f;
-        add ("Teclado aberto", keys);
+        add (tr ("Open keys"), keys);
 
         // Acoustic / electric guitar: less boom, more pick.
         FxSettings guitar;
@@ -211,7 +212,7 @@ const std::vector<std::pair<juce::String, FxSettings>>& FxSettings::presets()
         guitar.high = { 10000.0f, 2.5f, 0.71f };
         guitar.compOn = true; guitar.compThreshold = -20.0f; guitar.compRatio = 2.5f;
         guitar.compAttack = 12.0f; guitar.compRelease = 140.0f; guitar.compMakeup = 2.5f;
-        add ("Violão brilhante"_u, guitar);
+        add (tr ("Bright acoustic guitar"), guitar);
 
         // Band-limited "radio" voice for intros and breaks.
         FxSettings radio;
@@ -226,7 +227,7 @@ const std::vector<std::pair<juce::String, FxSettings>>& FxSettings::presets()
         radio.compAttack = 3.0f; radio.compRelease = 80.0f; radio.compMakeup = 12.5f;
         radio.saturation = 0.45f;
         radio.width = 0.0f;
-        add ("Efeito rádio"_u, radio);
+        add (tr ("Radio effect"), radio);
         return l;
     }();
     return list;
@@ -745,7 +746,7 @@ bool renderFxToFile (const juce::File& input, const juce::File& output, const Fx
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (input));
     if (reader == nullptr)
     {
-        error = "Não consegui ler "_u + input.getFileName();
+        error = tr ("Could not read ") + input.getFileName();
         return false;
     }
 
@@ -764,7 +765,7 @@ bool renderFxToFile (const juce::File& input, const juce::File& output, const Fx
         });
         if (cancelled)
         {
-            error = "Cancelado";
+            error = tr ("Cancelled");
             return false;
         }
     }
@@ -773,7 +774,7 @@ bool renderFxToFile (const juce::File& input, const juce::File& output, const Fx
     std::unique_ptr<juce::OutputStream> stream (new juce::FileOutputStream (output));
     if (static_cast<juce::FileOutputStream*> (stream.get())->failedToOpen())
     {
-        error = "Não consegui criar "_u + output.getFullPathName();
+        error = tr ("Could not create ") + output.getFullPathName();
         return false;
     }
     juce::WavAudioFormat wav;
@@ -784,7 +785,7 @@ bool renderFxToFile (const juce::File& input, const juce::File& output, const Fx
                                                    .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
     if (writer == nullptr)
     {
-        error = "Formato de saída não suportado"_u;
+        error = tr ("Unsupported output format");
         return false;
     }
 
@@ -807,7 +808,7 @@ bool renderFxToFile (const juce::File& input, const juce::File& output, const Fx
         chain.process (buffer, 0, n);
         if (! writer->writeFromAudioSampleBuffer (buffer, 0, n))
         {
-            error = "Falha ao gravar (disco cheio?)";
+            error = tr ("Failed to write (disk full?)");
             return false;
         }
         const auto done = (float) ((double) (pos + n) / (double) juce::jmax ((juce::int64) 1, total));
@@ -815,7 +816,7 @@ bool renderFxToFile (const juce::File& input, const juce::File& output, const Fx
         {
             writer.reset();
             output.deleteFile();
-            error = "Cancelado";
+            error = tr ("Cancelled");
             return false;
         }
     }

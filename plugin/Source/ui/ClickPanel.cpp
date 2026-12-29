@@ -1,4 +1,5 @@
 #include "ClickPanel.h"
+#include "I18n.h"
 #include "Actions.h"
 
 namespace sonidus
@@ -56,7 +57,7 @@ const HistoryEntry* clickEntryOf (const HistoryStore& h, const juce::String& son
 //==============================================================================
 ClickPanel::ClickPanel (juce::var& s, HistoryStore& h)
     : settings (s), history (h),
-      picker (h, "Da biblioteca", [] (const HistoryStore& hs) { return librarySongs (hs); })
+      picker (h, tr ("From the library"), [] (const HistoryStore& hs) { return librarySongs (hs); })
 {
     picker.onPick = [this] (const juce::File& f)
     {
@@ -75,14 +76,13 @@ ClickPanel::ClickPanel (juce::var& s, HistoryStore& h)
     if (DropZone::isAudioFile (last))
         drop.setFile (last);
 
-    styleCaption (countLabel, "Contagem");
-    countIn.addItem ("Sem contagem", 1);
-    countIn.addItem ("1 compasso", 2);
-    countIn.addItem ("2 compassos", 3);
+    styleCaption (countLabel, tr ("Count-in"));
+    countIn.addItem (tr ("No count-in"), 1);
+    countIn.addItem (tr ("1 bar"), 2);
+    countIn.addItem (tr ("2 bars"), 3);
     countIn.setSelectedId ((int) settings.getProperty ("clickCountIn", 1) + 1, juce::dontSendNotification);
     countIn.onChange = [this] { save ("clickCountIn", countIn.getSelectedId() - 1); updateState(); };
-    countIn.setTooltip ("Compassos de click antes da música começar. Se não houver espaço antes do primeiro tempo, "
-                        "o Exportar VS adiciona o silêncio necessário."_u);
+    countIn.setTooltip (tr ("Bars of click before the song starts. If there is no room before the first beat, Export VS adds the silence needed."));
     speakCount.setToggleState ((bool) settings.getProperty ("clickSpeakCount", true), juce::dontSendNotification);
     speakCount.onClick = [this] { save ("clickSpeakCount", speakCount.getToggleState()); };
 
@@ -91,28 +91,27 @@ ClickPanel::ClickPanel (juce::var& s, HistoryStore& h)
     accent.onClick = [this] { save ("clickAccent", accent.getToggleState()); };
     subdivide.setToggleState ((bool) settings.getProperty ("clickSubdivide", false), juce::dontSendNotification);
     subdivide.onClick = [this] { save ("clickSubdivide", subdivide.getToggleState()); };
-    subdivide.setTooltip ("Um click mais baixo no meio de cada tempo: ajuda em músicas lentas"_u);
+    subdivide.setTooltip (tr ("A quieter click in the middle of each beat: helps with slow songs"));
 
-    styleCaption (pulseLabel, "Pulso");
-    pulse.addItem ("Como detectado", 1);
-    pulse.addItem ("Metade (balada contada em dobro)", 2);
-    pulse.addItem ("Dobro (contado na metade)", 3);
+    styleCaption (pulseLabel, tr ("Pulse"));
+    pulse.addItem (tr ("As detected"), 1);
+    pulse.addItem (tr ("Half (ballad counted double)"), 2);
+    pulse.addItem (tr ("Double (counted in half)"), 3);
     auto scale = (double) settings.getProperty ("clickTempoScale", 1.0);
     pulse.setSelectedId (scale < 0.75 ? 2 : scale > 1.5 ? 3 : 1, juce::dontSendNotification);
     pulse.onChange = [this] { save ("clickTempoScale", pulse.getSelectedId() == 2 ? 0.5 : pulse.getSelectedId() == 3 ? 2.0 : 1.0); };
-    pulse.setTooltip ("Se o click sair no dobro (ou na metade) do andamento que a banda sente, ajuste aqui e gere de novo"_u);
+    pulse.setTooltip (tr ("If the click comes out at double (or half) the tempo the band feels, adjust here and generate again"));
 
-    styleCaption (voiceLabel, "Voz guia");
-    voice.addItem ("Maria (voz do Windows)", 1);
-    voice.addItem ("Daniel (voz do Windows)", 2);
+    styleCaption (voiceLabel, tr ("Guide voice"));
+    voice.addItem (tr ("Female Windows voice"), 1);
+    voice.addItem (tr ("Male Windows voice"), 2);
     voice.setSelectedId (settings.getProperty ("clickVoice", "maria").toString() == "daniel" ? 2 : 1, juce::dontSendNotification);
     voice.onChange = [this] { save ("clickVoice", voice.getSelectedId() == 2 ? "daniel" : "maria"); };
     recordingsButton.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
-    recordingsButton.setTooltip ("Uma pasta com suas gravações, um arquivo por fala: Intro.wav, Verso.wav, Refrão.wav, "
-                                 "1.wav, 2.wav… Cada gravação substitui a voz do Windows naquela fala."_u);
+    recordingsButton.setTooltip (tr ("A folder with your recordings, one file per cue: Intro.wav, Verse.wav, Chorus.wav, 1.wav, 2.wav… (the Portuguese names such as Verso.wav and Refrão.wav also work). Each recording replaces the Windows voice for that cue."));
     recordingsButton.onClick = [this] { chooseRecordings(); };
     clearRecordings.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
-    clearRecordings.setTooltip ("Usar só a voz do Windows"_u);
+    clearRecordings.setTooltip (tr ("Use the Windows voice only"));
     clearRecordings.onClick = [this] { save ("clickRecordings", ""); updateState(); };
     styleCaption (recordingsInfo, {});
 
@@ -169,7 +168,7 @@ juce::var ClickPanel::buildOptions (const HistoryEntry* song) const
 
 void ClickPanel::chooseRecordings()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Pasta com as gravações da guia"_u,
+    chooser = std::make_unique<juce::FileChooser> (tr ("Folder with the guide recordings"),
                                                    juce::File (settings.getProperty ("clickRecordings", "").toString()));
     juce::Component::SafePointer<ClickPanel> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
@@ -192,8 +191,8 @@ void ClickPanel::updateState()
 {
     juce::File rec (settings.getProperty ("clickRecordings", "").toString());
     const bool hasRec = rec.isDirectory();
-    recordingsInfo.setText (hasRec ? rec.getFileName() + " (substitui a voz quando tiver a fala)"
-                                   : juce::String ("Nenhuma: tudo na voz do Windows"),
+    recordingsInfo.setText (hasRec ? rec.getFileName() + tr (" (replaces the voice when it has the cue)")
+                                   : juce::String (tr ("None: everything in the Windows voice")),
                             juce::dontSendNotification);
     clearRecordings.setVisible (hasRec);
     speakCount.setEnabled (countIn.getSelectedId() > 1);
@@ -206,14 +205,14 @@ void ClickPanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Click e guias", r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("Click and guides"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Click no tempo real da música (com as variações da banda) e uma voz que anuncia cada parte um compasso antes."_u,
+    g.drawText (tr ("Click at the song's real tempo (with the band's variations) and a voice announcing each part one bar ahead."),
                 r.removeFromTop (20), juce::Justification::centredLeft, true);
 
     g.setFont (juce::FontOptions (12.5f));
-    g.drawText ("Depois, confira as seções no Estúdio: arraste, renomeie e clique em Renderizar guias."_u,
+    g.drawText (tr ("Then check the sections in the Studio: drag, rename and click Render guides."),
                 process.getBounds().withX (process.getRight() + 14).withRight (getWidth()), juce::Justification::centredLeft, true);
 }
 
@@ -262,7 +261,7 @@ void ClickPanel::resized()
 }
 
 //==============================================================================
-// "Click e guias" in the action registry: tool page, Estúdio (Música), suggestion, and the Estúdio's
+// "Click and guides" in the action registry: tool page, Studio (Song), suggestion, and the Studio's
 // "Renderizar guias" button.
 static ActionRegistry::Registration registration ([] (ActionRegistry& registry, ActionHost& host)
 {
@@ -279,16 +278,16 @@ static ActionRegistry::Registration registration ([] (ActionRegistry& registry, 
 
     Action a;
     a.id = "click_guides";
-    a.label = "Click e guias";
-    a.description = "Click no tempo real da música e voz guia anunciando as partes"_u;
+    a.label = tr ("Click and guides");
+    a.description = tr ("Click at the song's real tempo and a guide voice announcing the parts");
     a.icon = "metronome";
     a.colour = Colours::warn;
-    a.group = "Montar o VS";
+    a.group = tr ("Build the VS");
     a.order = 120;
     a.pageHeight = ClickPanel::preferredHeight;
     a.setPageFile = [panel] (const juce::File& f) { panel->setFile (f); };
     a.forSong = [] (const ActionContext& c) { return preferredStem (*c.song).existsAsFile(); };
-    a.contextLabel = "Gerar click e guias";
+    a.contextLabel = tr ("Generate click and guides");
     a.run = [h, panel] (const ActionContext& c)
     {
         auto file = preferredStem (*c.song);
@@ -299,15 +298,15 @@ static ActionRegistry::Registration registration ([] (ActionRegistry& registry, 
         if (c.hasDerived ("click"))
             h->getStudio().prepareForRender (songId); // the new run rewrites the Click/Guia files it is playing
         h->submit ("click", file, options);
-        h->notify ("Gerando click e guias: as pistas Click e Guia e as seções aparecem aqui quando terminar"_u);
+        h->notify (tr ("Generating click and guides: the Click and Guide tracks and the sections appear here when done"));
     };
     a.suggest = [] (const ActionContext& c) -> juce::String
     {
         if (preferredStem (*c.song).existsAsFile() && ! c.hasDerived ("click"))
-            return "Gerar um click no tempo real da música e uma voz guia que anuncia cada parte?"_u;
+            return tr ("Generate a click at the song's real tempo and a guide voice that announces each part?");
         return {};
     };
-    a.suggestLabel = "Gerar click e guias";
+    a.suggestLabel = tr ("Generate click and guides");
     registry.add (std::move (a), std::move (page));
 });
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "I18n.h"
 #include "SonidusLookAndFeel.h"
 #include "../Utf8.h"
 
@@ -8,7 +9,7 @@ namespace sonidus
 {
 
 /** The song's beat grid and sections, as written by the engine's Click e guias job ("<song> - Guias.json").
-    The Estúdio edits the sections (and which beat is the "1") and saves them back to the same file. */
+    The Studio edits the sections (and which beat is the "1") and saves them back to the same file. */
 struct GuideGrid
 {
     struct Section { double time; juce::String label; };
@@ -31,7 +32,7 @@ struct GuideGrid
     static juce::StringArray standardLabels();
 };
 
-/** Lane under the Estúdio's ruler: one block per section, moved by dragging (snaps to bar lines), renamed or
+/** Lane under the Studio's ruler: one block per section, moved by dragging (snaps to bar lines), renamed or
     removed with a click, added with a right click. "Renderizar guias" re-renders Click and Guia. */
 class SectionLane : public juce::Component
 {
@@ -73,7 +74,7 @@ private:
     int dragging = -1, selected = -1;
     double dragOrigin = 0.0;
     bool moved = false;
-    juce::TextButton renderButton { "Renderizar guias" };
+    juce::TextButton renderButton { tr ("Render guides") };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SectionLane)
 };

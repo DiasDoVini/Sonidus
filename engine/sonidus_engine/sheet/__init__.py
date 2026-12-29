@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import audio_utils
+from ..i18n import t
 from ..jobs import JobContext
 from . import grid as gridmod
 from . import midi_in, musicxml, notation, pitch, quantize
@@ -31,14 +32,14 @@ class Instrument:
 
 
 INSTRUMENTS = {
-    "piano": Instrument("piano", "Piano", "Pno.", 0, "keyboard.piano"),
-    "keys": Instrument("piano", "Teclado", "Tecl.", 4, "keyboard.piano.electric"),
-    "bass": Instrument("bass", "Baixo", "Bx.", 33, "pluck.bass.electric"),
-    "guitar": Instrument("guitar", "Guitarra", "Gtr.", 27, "pluck.guitar.electric"),
-    "acoustic": Instrument("guitar", "Violão", "Vl.", 25, "pluck.guitar.acoustic"),
-    "vocals": Instrument("melody", "Voz", "Voz", 53, "voice.vocals"),
-    "melody": Instrument("melody", "Melodia", "Mel.", 73, "wind.flutes.flute"),
-    "drums": Instrument("drums", "Bateria", "Bat.", 0, "drum.group.set"),
+    "piano": Instrument("piano", t("Piano"), t("Pno."), 0, "keyboard.piano"),
+    "keys": Instrument("piano", t("Keys"), t("Kbd."), 4, "keyboard.piano.electric"),
+    "bass": Instrument("bass", t("Bass"), t("Bs."), 33, "pluck.bass.electric"),
+    "guitar": Instrument("guitar", t("Electric guitar"), t("Gtr."), 27, "pluck.guitar.electric"),
+    "acoustic": Instrument("guitar", t("Acoustic guitar"), t("Ac. Gtr."), 25, "pluck.guitar.acoustic"),
+    "vocals": Instrument("melody", t("Vocals"), t("Vox"), 53, "voice.vocals"),
+    "melody": Instrument("melody", t("Melody"), t("Mel."), 73, "wind.flutes.flute"),
+    "drums": Instrument("drums", t("Drums"), t("Dr."), 0, "drum.group.set"),
 }
 ORDER = {"melody": 0, "guitar": 1, "piano": 2, "bass": 3, "drums": 4}
 
@@ -106,7 +107,7 @@ def _song_siblings(paths: list[Path]) -> list[tuple[midi_in.MidiData, str]]:
         try:
             d = midi_in.read(sib)
         except Exception:
-            log.warning("Não consegui ler %s", sib.name)
+            log.warning("Could not read %s", sib.name)
             continue
         if d.notes and not midi_in.is_quantized(d):
             out.append((d, INSTRUMENTS[detect_instrument(d)].kind))
@@ -152,25 +153,25 @@ def build_score(paths: list[Path], opts: dict, ctx: JobContext | None = None):
         if ctx:
             ctx.stage(msg, a, b)
 
-    stage("Lendo o MIDI", 0.0, 0.1)
+    stage(t("Reading the MIDI"), 0.0, 0.1)
     datas = [midi_in.read(p) for p in paths]
     datas = [d for d in datas if d.notes]
     if not datas:
-        raise ValueError("O MIDI não tem notas")
+        raise ValueError(t("The MIDI has no notes"))
     insts = [detect_instrument(d, opts.get("instrument") if i == 0 else None) for i, d in enumerate(datas)]
     kinds = [INSTRUMENTS[i].kind for i in insts]
 
-    stage("Encontrando tempo, compasso e cabeça do compasso", 0.1, 0.4)
+    stage(t("Finding the tempo, time signature and downbeat"), 0.1, 0.4)
     context = list(zip(datas, kinds))
     if opts.get("song_context", True) and not midi_in.is_quantized(datas[0]):
         context += _song_siblings(paths)
     grid_src = next(((d, k) for d, k in context if k == "drums"), None)
     if grid_src:
-        log.info("Grade tirada da bateria: %s", grid_src[0].path.name)
+        log.info("Grid taken from the drums: %s", grid_src[0].path.name)
     bpm = float(opts.get("bpm") or 0) or None
     g = gridmod.estimate(context, grid_src, bpm, opts.get("time_signature"))
 
-    stage("Quantizando", 0.4, 0.6)
+    stage(t("Quantizing"), 0.4, 0.6)
     quant = str(opts.get("quantize", "auto"))
     qparts = []
     division: dict[int, int] = {}
@@ -209,7 +210,7 @@ def build_score(paths: list[Path], opts: dict, ctx: JobContext | None = None):
         # From every pitched part of the song (not only this file), so all its scores share one key signature.
         key = pitch.estimate_key([n for d, k in context if k != "drums" for n in d.notes] or pitched)
 
-    stage("Escrevendo a partitura", 0.6, 0.9)
+    stage(t("Writing the score"), 0.6, 0.9)
     last_tick = max(n.end for q in qparts for n in q)
     bar = g.bar_ticks
     n_bars = max(1, math.ceil(last_tick / bar))
@@ -276,7 +277,7 @@ def build_score(paths: list[Path], opts: dict, ctx: JobContext | None = None):
         "time_signature": f"{g.time_signature[0]}/{g.time_signature[1]}",
         "bpm": round(float(g.bpm), 1),
         "key": key.label() if key else None,
-        "key_pt": key.label_pt() if key else None,
+        "key_pt": key.label_loc() if key else None,  # key name in the current language (JSON key kept)
         "pickup": int(g.pickup),
         "swing": bool(g.swing),
         "steady": bool(g.steady),
@@ -289,9 +290,9 @@ def midi_to_sheet(ctx: JobContext) -> None:
     job = ctx.job
     src = Path(job.input)
     if not src.exists():
-        raise FileNotFoundError(f"Arquivo não encontrado: {src}")
+        raise FileNotFoundError(t("File not found: {src}", src=src))
     if src.suffix.lower() not in (".mid", ".midi"):
-        raise ValueError("Escolha um arquivo .mid")
+        raise ValueError(t("Choose a .mid file"))
     opts = job.options
     parts = opts.get("parts") or []
     if isinstance(parts, str):  # CLI: --opt "parts=Song - Drums.mid;Song - Bass.mid"
@@ -300,7 +301,7 @@ def midi_to_sheet(ctx: JobContext) -> None:
     extra = [p for p in extra if p != src]
     missing = [p for p in extra if not p.exists()]
     if missing:
-        raise FileNotFoundError(f"Arquivo não encontrado: {missing[0]}")
+        raise FileNotFoundError(t("File not found: {src}", src=missing[0]))
     paths = [src] + extra
 
     info, parts, summary = build_score(paths, opts, ctx)
@@ -314,9 +315,10 @@ def midi_to_sheet(ctx: JobContext) -> None:
     out = out_dir / f"{audio_utils.safe_name(name)}.musicxml"
     musicxml.write(out, info, parts)  # same name every time: converting again replaces the previous score
 
-    label = "Partitura" if extra else f"Partitura {parts[0].name}"
-    ctx.add_output("score", f"{label} ({summary['bars']} compassos, {summary['time_signature']}"
-                            f"{', ' + summary['key'] if summary['key'] else ''})", str(out))
+    label = t("Score") if extra else t("Score {part}", part=parts[0].name)
+    ctx.add_output("score", t("{label} ({bars} bars, {ts}{key})", label=label, bars=summary["bars"],
+                              ts=summary["time_signature"], key=", " + summary["key"] if summary["key"] else ""),
+                   str(out))
     ctx.note = (f"{summary['time_signature']}, {summary['bpm']:.0f} BPM"
                 + (f", {summary['key_pt']}" if summary["key_pt"] else ""))
     job.options = {**opts, "summary": summary}

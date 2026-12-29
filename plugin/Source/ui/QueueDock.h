@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Session.h"
+#include "I18n.h"
 #include "LiveBridge.h"
 #include "Widgets.h"
 
@@ -40,7 +41,7 @@ private:
     Smoothed shownProgress;
 
     Chip lastChip;
-    juce::TextButton queueButton { "Fila" }, cancelSongButton;
+    juce::TextButton queueButton { tr ("Queue") }, cancelSongButton;
 
     // The current job belongs to a song of the processing queue: show the song, its step and the queue's ETA.
     juce::String songTitle, songStep, queueEta;

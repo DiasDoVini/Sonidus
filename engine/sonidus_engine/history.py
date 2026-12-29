@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import DATA_DIR, DEFAULT_OUTPUT_DIR
+from .i18n import t
 
 log = logging.getLogger("sonidus.history")
 
@@ -31,7 +32,7 @@ def load() -> list[dict[str, Any]]:
     except FileNotFoundError:
         return []
     except Exception:
-        log.exception("history.json ilegível; começando vazio")
+        log.exception("Unreadable history.json; starting empty")
         return []
 
 
@@ -115,7 +116,7 @@ def delete(entry_id: str, delete_files: bool) -> list[str]:
                         p.unlink(missing_ok=True)
                         Path(str(p) + ".asd").unlink(missing_ok=True)  # Live's analysis files
                     except OSError:
-                        log.warning("Não consegui apagar %s (em uso?)", p)
+                        log.warning("Could not delete %s (in use?)", p)
             for f in folders:
                 try:
                     if f.is_dir() and not any(f.iterdir()):
@@ -156,7 +157,7 @@ def backfill() -> int:
                 "created": mtime,
                 "finished": mtime,
                 "options": {"imported": True},
-                "message": "Importado da pasta",
+                "message": t("Imported from folder"),
                 "outputs": outputs,
             })
             added += 1

@@ -1,4 +1,5 @@
 #include "HistoryPicker.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -41,8 +42,8 @@ void HistoryPicker::refresh()
     combo.clear (juce::dontSendNotification);
     for (int i = 0; i < (int) items.size(); ++i)
         combo.addItem (items[(size_t) i].label, i + 1);
-    combo.setTextWhenNothingSelected (items.empty() ? "Nada no histórico ainda"_u : "Escolher do histórico…"_u);
-    combo.setTextWhenNoChoicesAvailable ("Nada no histórico ainda"_u);
+    combo.setTextWhenNothingSelected (items.empty() ? tr ("Nothing in the history yet") : tr ("Choose from history…"));
+    combo.setTextWhenNoChoicesAvailable (tr ("Nothing in the history yet"));
     combo.setEnabled (! items.empty());
 }
 

@@ -1,4 +1,5 @@
 #include "TransposePanel.h"
+#include "I18n.h"
 #include "Actions.h"
 #include "ClickPanel.h"
 #include "../SongAnalysis.h"
@@ -20,7 +21,7 @@ namespace
     bool isDrumOrGuide (const juce::String& label)
     {
         return label.equalsIgnoreCase ("Drums") || kitPieces.contains (label) || label == "Click" || label == "Guia"
-            || label == "Acordes";
+            || label == "Acordes" || label == tr ("Chords");
     }
 
     void styleLabel (juce::Label& l, const juce::String& text, bool dim = true)
@@ -118,8 +119,8 @@ juce::var TransposePanel::songFiles (const HistoryStore& h, const HistoryEntry& 
 //==============================================================================
 TransposePanel::TransposePanel (juce::var& s, HistoryStore& h)
     : settings (s), history (h),
-      songPicker (h, "Música"_u, [] (const HistoryStore& hs) { return librarySongs (hs); }),
-      filePicker (h, "Da biblioteca", [] (const HistoryStore& hs)
+      songPicker (h, tr ("Song"), [] (const HistoryStore& hs) { return librarySongs (hs); }),
+      filePicker (h, tr ("From the library"), [] (const HistoryStore& hs)
       {
           // Stems and pitched MIDI: drums, click and guide have no key.
           std::vector<HistoryPicker::Item> items;
@@ -144,25 +145,24 @@ TransposePanel::TransposePanel (juce::var& s, HistoryStore& h)
     };
     filePicker.onPick = [this] (const juce::File& f) { setFile (f); };
     drop.setFileTypes ("*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a;*.mid;*.midi",
-                       ".wav;.mp3;.flac;.aif;.aiff;.ogg;.m4a;.mid;.midi", "Escolha um stem ou um MIDI");
+                       ".wav;.mp3;.flac;.aif;.aiff;.ogg;.m4a;.mid;.midi", tr ("Choose a stem or a MIDI"));
     drop.onFileChosen = [this] (const juce::File& f) { setFile (f); };
     for (juce::Component* c : { (juce::Component*) &songPicker, (juce::Component*) &filePicker, (juce::Component*) &drop })
         addChildComponent (c);
 
     styleLabel (songInfo, {}, false);
-    styleLabel (keyLabel, "Tom atual");
-    styleLabel (targetLabel, "Novo tom");
+    styleLabel (keyLabel, tr ("Current key"));
+    styleLabel (targetLabel, tr ("New key"));
     styleLabel (shiftLabel, {}, false);
     shiftLabel.setJustificationType (juce::Justification::centred);
     for (auto* l : { &songInfo, &keyLabel, &targetLabel, &shiftLabel })
         addAndMakeVisible (l);
 
-    fromKey.addItem ("Não sei (só semitons)"_u, 100);
+    fromKey.addItem (tr ("I don't know (semitones only)"), 100);
     for (int m = 0; m < 2; ++m)
         for (int pc = 0; pc < 12; ++pc)
-            fromKey.addItem (keyName (pc, m == 1) + (m == 1 ? "  (menor)" : "  (maior)"), 1 + pc + 12 * m);
-    fromKey.setTooltip ("O tom em que a música está. Vem da análise de BPM e tom quando ela existe; "
-                        "se não, escolha aqui para ver os nomes dos tons."_u);
+            fromKey.addItem (keyName (pc, m == 1) + (m == 1 ? tr ("  (minor)") : tr ("  (major)")), 1 + pc + 12 * m);
+    fromKey.setTooltip (tr ("The key the song is in. It comes from the BPM and key analysis when there is one; otherwise choose here to see the key names."));
     fromKey.onChange = [this]
     {
         auto id = fromKey.getSelectedId();
@@ -185,16 +185,15 @@ TransposePanel::TransposePanel (juce::var& s, HistoryStore& h)
         };
         addAndMakeVisible (c);
     }
-    down.setTooltip ("Um semitom abaixo"_u);
-    up.setTooltip ("Um semitom acima"_u);
+    down.setTooltip (tr ("One semitone down"));
+    up.setTooltip (tr ("One semitone up"));
     down.onClick = [this] { setSemitones (semitones - 1); };
     up.onClick = [this] { setSemitones (semitones + 1); };
     addAndMakeVisible (down);
     addAndMakeVisible (up);
 
     includeDrums.setToggleState ((bool) settings.getProperty ("transposeDrums", false), juce::dontSendNotification);
-    includeDrums.setTooltip ("Bateria, click e guia não têm tom e são copiados sem mudar. Marque para afinar "
-                             "também a bateria (tons e caixa acompanham a nova tonalidade)."_u);
+    includeDrums.setTooltip (tr ("Drums, click and guide have no key and are copied unchanged. Tick to tune the drums too (toms and snare follow the new key)."));
     includeDrums.onClick = [this] { save ("transposeDrums", includeDrums.getToggleState()); };
     addAndMakeVisible (includeDrums);
 
@@ -360,14 +359,14 @@ void TransposePanel::updateState()
     if (songMode)
     {
         auto* e = songEntry();
-        songInfo.setText (e == nullptr ? juce::String ("Escolha uma música da biblioteca (precisa ter stems)"_u)
-                                       : e->title + "  ·  "_u + juce::String (songFiles (history, *e).size()) + " arquivos",
+        songInfo.setText (e == nullptr ? juce::String (tr ("Choose a song from the library (it needs stems)"))
+                                       : e->title + "  ·  "_u + juce::String (songFiles (history, *e).size()) + tr (" files"),
                           juce::dontSendNotification);
     }
     else
     {
         auto label = fileLabel();
-        songInfo.setText (! file.existsAsFile() ? juce::String ("Escolha um stem ou um MIDI")
+        songInfo.setText (! file.existsAsFile() ? juce::String (tr ("Choose a stem or a MIDI"))
                                                  : (label.isNotEmpty() ? label + "  ·  "_u : juce::String()) + file.getFileName(),
                           juce::dontSendNotification);
     }
@@ -381,13 +380,13 @@ void TransposePanel::updateState()
         c->setVisible (fromPc >= 0);
         c->setStyle (i == target && semitones != 0 ? Chip::Style::accent
                      : i == fromPc ? Chip::Style::neutral : Chip::Style::outline);
-        c->setTooltip (i == fromPc ? "Tom atual" : juce::String());
+        c->setTooltip (i == fromPc ? tr ("Current key") : juce::String());
     }
 
-    juce::String shift = semitones == 0 ? juce::String ("Sem mudança"_u)
+    juce::String shift = semitones == 0 ? juce::String (tr ("No change"))
                        : (semitones > 0 ? "+" : "") + juce::String (semitones)
-                             + (std::abs (semitones) == 1 ? " semitom" : " semitons")
-                             + (semitones > 0 ? " (para cima)" : " (para baixo)");
+                             + (std::abs (semitones) == 1 ? tr (" semitone") : tr (" semitones"))
+                             + (semitones > 0 ? tr (" (up)") : tr (" (down)"));
     if (target >= 0 && semitones != 0)
         shift = keyName (fromPc, minor) + " → "_u + keyName (target, minor) + "   ·   "_u + shift;
     shiftLabel.setText (shift, juce::dontSendNotification);
@@ -396,17 +395,15 @@ void TransposePanel::updateState()
 
     const bool hasInput = songMode ? songEntry() != nullptr : file.existsAsFile();
     process.setEnabled (hasInput && semitones != 0);
-    process.setButtonText (target >= 0 && semitones != 0 ? "Transpor para " + keyName (target, minor) : juce::String ("Transpor"));
+    process.setButtonText (target >= 0 && semitones != 0 ? tr ("Transpose to ") + keyName (target, minor) : juce::String (tr ("Transpose")));
 
     juce::String text;
     if (songMode)
-        text = "Cria uma música nova na Biblioteca, \"(Tom X)\", com os stems e MIDIs no novo tom e os acordes reescritos. "
-               "Bateria, click e guia vão junto sem mudar. Abra no Estúdio para ouvir ou mandar para o Live."_u;
+        text = tr ("Creates a new song in the Library, \"(Key X)\", with the stems and MIDIs in the new key and the chords rewritten. Drums, click and guide go along unchanged. Open it in the Studio to listen or send to Live.");
     else
-        text = "O resultado aparece no Estúdio como uma pista nova da música (mutada, para comparar com a original). "
-               "Em MIDI só as notas mudam; em áudio a duração e o tempo continuam iguais."_u;
+        text = tr ("The result shows up in the Studio as a new track of the song (muted, to compare with the original). In MIDI only the notes change; in audio the length and tempo stay the same.");
     if (std::abs (semitones) > 4)
-        text += "\nAcima de 4 semitons a voz começa a soar diferente (mais aguda ou mais grave que o natural)."_u;
+        text += tr ("\nAbove 4 semitones the voice starts to sound different (higher or lower than natural).");
     note.setText (text, juce::dontSendNotification);
     resized();
 }
@@ -416,10 +413,10 @@ void TransposePanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Transpor tom"_u, r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("Transpose key"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Muda o tom de uma música inteira (stems, MIDI e acordes) ou de uma pista, sem mudar o andamento."_u,
+    g.drawText (tr ("Changes the key of a whole song (stems, MIDI and chords) or of one track, without changing the tempo."),
                 r.removeFromTop (20), juce::Justification::centredLeft, true);
 }
 
@@ -490,7 +487,7 @@ void TransposePanel::resized()
 }
 
 //==============================================================================
-// Tool page + Estúdio actions.
+// Tool page + Studio actions.
 static ActionRegistry::Registration transposeRegistration ([] (ActionRegistry& r, ActionHost& host)
 {
     auto* h = &host;
@@ -501,13 +498,13 @@ static ActionRegistry::Registration transposeRegistration ([] (ActionRegistry& r
     {
         Action a;
         a.id = "transpose";
-        a.label = "Transpor tom"_u;
-        a.description = "Muda o tom da música (stems, MIDI e acordes) ou de uma pista"_u;
+        a.label = tr ("Transpose key");
+        a.description = tr ("Changes the song's key (stems, MIDI and chords) or one track's");
         a.icon = "sharp";
         a.colour = Colours::midi;
-        a.group = "Montar o VS";
+        a.group = tr ("Build the VS");
         a.order = 115; // after BPM, tom e acordes (110): the key it finds is what this starts from
-        a.contextLabel = "Transpor esta pista"_u;
+        a.contextLabel = tr ("Transpose this track");
         a.forLane = [] (const ActionContext& c)
         {
             return c.hasLane() && c.lane->file.existsAsFile() && ! (c.lane->isMidi && c.lane->midiKind == "drums")
@@ -526,8 +523,8 @@ static ActionRegistry::Registration transposeRegistration ([] (ActionRegistry& r
     {
         Action a;
         a.id = "transpose_song";
-        a.label = "Transpor a música"_u;
-        a.description = "Uma cópia da música em outro tom: stems, MIDI e acordes"_u;
+        a.label = tr ("Transpose the song");
+        a.description = tr ("A copy of the song in another key: stems, MIDI and chords");
         a.icon = "sharp";
         a.colour = Colours::midi;
         a.order = 45;

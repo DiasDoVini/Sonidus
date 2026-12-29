@@ -99,6 +99,14 @@ Tudo gira em torno da **música**:
 
 Design system, atalhos e como uma nova feature se registra (sem editar o editor): [docs/ui-redesign/README.md](docs/ui-redesign/README.md).
 
+### Idioma
+
+A interface vem em **inglês** por padrão. O português (Brasil) está disponível: abra **Ajustes** (a engrenagem no fim da barra à esquerda) → **Idioma** e reinicie o Sonidus. Também dá para definir a variável de ambiente `SONIDUS_LANG` como `en` ou `pt-BR`, que vale mais que a escolha salva. A engine segue o mesmo idioma (mensagens dos jobs, voz guia, nomes das seções).
+
+Os textos da interface estão em inglês no código com `tr ("...")` (`plugin/Source/I18n.h`); a tabela em português fica em `plugin/Source/I18n.cpp` e a da engine em `engine/sonidus_engine/i18n.py`.
+
+Os nomes de arquivos gravados em disco mantêm os nomes originais por compatibilidade com bibliotecas existentes (`<música> - Analise.json`, `- Guias.json`, `- Guia.wav`, `- Click.wav`); seções já salvas mantêm seus nomes.
+
 ## Arquitetura
 
 ```

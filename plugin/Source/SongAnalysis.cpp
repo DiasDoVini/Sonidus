@@ -1,4 +1,5 @@
 #include "SongAnalysis.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -41,7 +42,7 @@ juce::String SongAnalysis::summary() const
     if (bpm > 0)
         parts.add (juce::String (bpm, bpm == std::round (bpm) ? 0 : 1) + " BPM");
     if (key.isNotEmpty())
-        parts.add ("Tom " + keyShort());
+        parts.add (tr ("Key ") + keyShort());
     if (bpm > 0)
         parts.add (juce::String (beatsPerBar) + "/" + juce::String (beatUnit));
     return parts.joinIntoString ("  ·  "_u);

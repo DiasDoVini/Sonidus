@@ -1,4 +1,5 @@
 #include "ChordLane.h"
+#include "I18n.h"
 #include "StudioView.h"
 
 namespace sonidus
@@ -25,7 +26,7 @@ void ChordLane::paint (juce::Graphics& g)
         if (pending)
         {
             g.setColour (Colours::textDim);
-            g.drawText ("Analisando BPM, tom e acordes…"_u, r.withTrimmedLeft (4), juce::Justification::centredLeft);
+            g.drawText (tr ("Analysing BPM, key and chords…"), r.withTrimmedLeft (4), juce::Justification::centredLeft);
             return;
         }
         if (! onAnalyze)
@@ -35,7 +36,7 @@ void ChordLane::paint (juce::Graphics& g)
         g.setColour (Colours::accent);
         g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 6.0f, 1.0f);
         g.setColour (Colours::text);
-        g.drawText ("Descobrir BPM, tom e acordes desta música"_u, r, juce::Justification::centred);
+        g.drawText (tr ("Find BPM, key and chords for this song"), r, juce::Justification::centred);
         return;
     }
 
@@ -126,7 +127,7 @@ void ChordLane::mouseMove (const juce::MouseEvent& e)
     if (hasData)
     {
         auto i = analysis->chordAt (view.xToTime (e.position.x));
-        setTooltip (i >= 0 ? analysis->chords[(size_t) i].label + "  (clique para tocar daqui)" : juce::String());
+        setTooltip (i >= 0 ? analysis->chords[(size_t) i].label + tr ("  (click to play from here)") : juce::String());
     }
 }
 

@@ -8,7 +8,7 @@
 namespace sonidus
 {
 
-/** Início: a big drop target to start a new song, and the recent songs as cards (with what was already done
+/** Home: a big drop target to start a new song, and the recent songs as cards (with what was already done
     to each). Processing jobs show up first, with their progress. */
 class HomeView : public juce::Component, private juce::ChangeListener, private juce::Timer
 {

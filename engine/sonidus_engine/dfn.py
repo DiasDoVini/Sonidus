@@ -53,12 +53,12 @@ def ensure_model() -> bool:
     tmp = Path(tempfile.mkdtemp(prefix="dfn3-", dir=MODELS_DIR))
     try:
         archive = tmp / "DeepFilterNet3_onnx.tar.gz"
-        log.info("Baixando DeepFilterNet3 (8 MB) de %s", URL)
+        log.info("Downloading DeepFilterNet3 (8 MB) from %s", URL)
         with urllib.request.urlopen(URL, timeout=60) as r, open(archive, "wb") as f:
             shutil.copyfileobj(r, f)
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         if digest != SHA256:
-            log.error("DeepFilterNet3: checksum inesperado (%s)", digest)
+            log.error("DeepFilterNet3: unexpected checksum (%s)", digest)
             return False
         with tarfile.open(archive, "r:gz") as tar:
             for member in tar.getmembers():
@@ -69,7 +69,7 @@ def ensure_model() -> bool:
                         (MODEL_DIR / name).write_bytes(src.read())
         return _have_files()
     except Exception:
-        log.exception("Não consegui baixar o DeepFilterNet3; o denoise usa o método DSP")
+        log.exception("Could not download DeepFilterNet3; denoise falls back to the DSP method")
         return False
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

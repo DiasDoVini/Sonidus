@@ -44,12 +44,12 @@ struct ChainPreset
 {
     juce::String id, name;
     juce::StringArray steps; // StepTemplate ids after the separation
-    juce::String shortName;  // chip text on Início
+    juce::String shortName;  // chip text on Home
 };
 
 const std::vector<ChainPreset>& chainPresets();
 
-/** The follow-ups chosen last (setting "queueSteps", shared by Início and the Fila page). */
+/** The follow-ups chosen last (setting "queueSteps", shared by Home and the Queue page). */
 juce::StringArray savedChainSteps (const juce::var& settings);
 void saveChainSteps (juce::var& settings, const juce::StringArray& stepIds);
 /** The preset whose steps are exactly these, or empty. */
@@ -99,7 +99,7 @@ double estimateRemaining (const BatchSong&, const SpeedTable&, const std::functi
 
 struct JobState;
 
-/** Where a queued song stands, for the queue page, the dock and the Início cards. */
+/** Where a queued song stands, for the queue page, the dock and the Home cards. */
 struct SongProgress
 {
     juce::String state;    // BatchSong::state()

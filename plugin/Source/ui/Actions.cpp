@@ -1,4 +1,5 @@
 #include "Actions.h"
+#include "I18n.h"
 #include "NotesPanel.h"
 #include "../NoteInstruments.h"
 
@@ -156,17 +157,17 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     {
         Action a;
         a.id = "separate";
-        a.label = "Separar stems";
-        a.description = "Uma faixa por instrumento, alinhada com a original"_u;
+        a.label = tr ("Separate stems");
+        a.description = tr ("One track per instrument, aligned with the original");
         a.icon = "library";
         a.colour = Colours::accent;
-        a.group = "Separar";
+        a.group = tr ("Separate");
         a.order = 10;
         a.page = pages.separate;
         a.pageHeight = pages.separateHeight;
         a.setPageFile = pages.separateSetFile;
         a.forSong = [] (const ActionContext& c) { return c.song->source.isNotEmpty() && juce::File (c.song->source).existsAsFile(); };
-        a.contextLabel = "Separar de novo (outro modelo)";
+        a.contextLabel = tr ("Separate again (another model)");
         a.run = [h] (const ActionContext& c) { h->openPage ("separate", juce::File (c.song->source)); };
         registry.add (std::move (a));
     }
@@ -175,16 +176,16 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     {
         Action a;
         a.id = "drums2midi";
-        a.label = "Bateria → MIDI"_u;
-        a.description = "Kick, caixa, chimbal, tons e pratos em MIDI General MIDI";
+        a.label = tr ("Drums → MIDI");
+        a.description = tr ("Kick, snare, hi-hat, toms and cymbals as General MIDI");
         a.icon = "drums";
         a.colour = Colours::midi;
-        a.group = "Transcrever";
+        a.group = tr ("Transcribe");
         a.order = 20;
         a.page = pages.drums;
         a.pageHeight = pages.drumsHeight;
         a.setPageFile = pages.drumsSetFile;
-        a.contextLabel = "Converter bateria para MIDI";
+        a.contextLabel = tr ("Convert drums to MIDI");
         a.key = juce::KeyPress ('m');
         a.forLane = [] (const ActionContext& c) { return c.isAudioLane() && ! c.lane->derived && c.laneIs ("Drums"); };
         a.run = [h] (const ActionContext& c)
@@ -199,12 +200,12 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
             opts->setProperty ("export_pieces", ui.getProperty ("drumsExportPieces", true));
             opts->setProperty ("bpm", (bool) ui.getProperty ("drumsUseHostBpm", true) ? h->getHostBpm() : 0.0);
             h->submit ("drums2midi", file, juce::var (opts));
-            h->notify ("Transcrição iniciada — o MIDI aparece aqui como nova pista quando terminar"_u);
+            h->notify (tr ("Transcription started — the MIDI appears here as a new track when it finishes"));
         };
         a.suggest = [] (const ActionContext& c) -> juce::String
         {
             if (c.songOutput ("Drums").existsAsFile() && ! c.hasMidiFor ("Drums"))
-                return "Stems prontos. Transformar a bateria em MIDI para disparar seus próprios samples?"_u;
+                return tr ("Stems ready. Turn the drums into MIDI to trigger your own samples?");
             return {};
         };
         registry.add (std::move (a));
@@ -212,16 +213,16 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     {
         Action a;
         a.id = "notes2midi";
-        a.label = "Notas → MIDI"_u;
-        a.description = "Teclado, baixo, guitarra, outros e melodia da voz em notas com duração e dinâmica"_u;
+        a.label = tr ("Notes → MIDI");
+        a.description = tr ("Keys, bass, guitar, other and vocal melody as notes with length and dynamics");
         a.icon = "keys";
         a.colour = Colours::midi;
-        a.group = "Transcrever";
+        a.group = tr ("Transcribe");
         a.order = 30;
         a.page = pages.notes;
         a.pageHeight = pages.notesHeight;
         a.setPageFile = pages.notesSetFile;
-        a.contextLabel = "Converter para MIDI";
+        a.contextLabel = tr ("Convert to MIDI");
         a.key = juce::KeyPress ('m');
         a.forLane = [] (const ActionContext& c)
         {
@@ -252,33 +253,33 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
             if (! file.existsAsFile())
                 return;
             h->submit ("notes2midi", file, NotesPanel::optionsFor (h->getSettings(), instrument, h->getHostBpm()));
-            h->notify ("Transcrição iniciada — o MIDI aparece aqui como nova pista quando terminar"_u);
+            h->notify (tr ("Transcription started — the MIDI appears here as a new track when it finishes"));
         };
         a.suggest = [] (const ActionContext& c) -> juce::String
         {
             if (c.songOutput ("Bass").existsAsFile() && ! c.hasMidiFor ("Bass"))
-                return c.hasMidiFor ("Drums") ? "Bateria em MIDI. Quer o baixo em MIDI também?"_u
-                                              : "Transformar a linha de baixo em MIDI?"_u;
+                return c.hasMidiFor ("Drums") ? tr ("Drums are in MIDI. Want the bass in MIDI too?")
+                                              : tr ("Turn the bass line into MIDI?");
             if (c.songOutput ("Piano").existsAsFile() && ! c.hasMidiFor ("Piano"))
-                return "Transformar o teclado em MIDI (notas, dinâmica e pedal)?"_u;
+                return tr ("Turn the keys into MIDI (notes, dynamics and pedal)?");
             // Then the guitar and the sung melody; "Other" and backing vocals stay in the lane menu (less often wanted).
             if (c.songOutput ("Guitar").existsAsFile() && ! c.hasMidiFor ("Guitar"))
-                return "Transformar a guitarra em MIDI (acordes e notas)?"_u;
+                return tr ("Turn the guitar into MIDI (chords and notes)?");
             for (auto stem : { "Lead Vocals", "Vocals" })
                 if (c.songOutput (stem).existsAsFile() && ! c.hasMidiFor (stem))
-                    return "Transformar a melodia da voz em MIDI?"_u;
+                    return tr ("Turn the vocal melody into MIDI?");
             return {};
         };
-        a.suggestLabel = "Converter para MIDI";
+        a.suggestLabel = tr ("Convert to MIDI");
         registry.add (std::move (a));
     }
 
-    // --- Lanes and the song in the Estúdio ------------------------------------
+    // --- Lanes and the song in the Studio ------------------------------------
     {
         Action a;
         a.id = "live_lane";
-        a.label = "Criar faixa no Live";
-        a.description = "Cria uma faixa no Ableton com este arquivo, no compasso 1"_u;
+        a.label = tr ("Create track in Live");
+        a.description = tr ("Creates a track in Ableton with this file, at bar 1");
         a.icon = "live";
         a.colour = Colours::accent;
         a.order = 60;
@@ -290,8 +291,8 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     {
         Action a;
         a.id = "reveal_lane";
-        a.label = "Mostrar arquivo no Explorer";
-        a.description = "Abre a pasta com o arquivo desta pista selecionado";
+        a.label = tr ("Show file in Explorer");
+        a.description = tr ("Opens the folder with this track's file selected");
         a.icon = "folder";
         a.colour = Colours::textDim;
         a.order = 70;
@@ -302,8 +303,8 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     {
         Action a;
         a.id = "live_all";
-        a.label = "Todas as pistas para o Live";
-        a.description = "Uma faixa no Ableton para cada pista não mutada, todas no compasso 1"_u;
+        a.label = tr ("All tracks to Live");
+        a.description = tr ("One Ableton track for each unmuted track, all at bar 1");
         a.icon = "live";
         a.colour = Colours::accent;
         a.order = 50;
@@ -315,9 +316,8 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     {
         Action a;
         a.id = "live_session";
-        a.label = "Música para o Session (repertório)"_u;
-        a.description = "Uma linha no Session do Live com os stems desta música, o nome e o andamento dela; "
-                        "cria as faixas que faltarem"_u;
+        a.label = tr ("Song to the Session (setlist)");
+        a.description = tr ("One Session row in Live with this song's stems, its name and tempo; creates any missing tracks");
         a.icon = "live";
         a.colour = Colours::accent;
         a.order = 55;
@@ -329,8 +329,8 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     {
         Action a;
         a.id = "song_folder";
-        a.label = "Abrir pasta da música"_u;
-        a.description = "Os arquivos desta música no Explorer"_u;
+        a.label = tr ("Open song folder");
+        a.description = tr ("This song's files in Explorer");
         a.icon = "folder";
         a.colour = Colours::textDim;
         a.order = 90;
@@ -342,11 +342,11 @@ void registerBuiltInActions (ActionRegistry& registry, ActionHost& host, const B
     // --- Coming soon (each feature replaces its placeholder by registering the same id) ---
     struct Soon { const char* id; juce::String label, description, icon, group; juce::Colour colour; int order; };
     const Soon soon[] = {
-        { "sheet_music", "Partitura", "MIDI em partitura para imprimir ou compartilhar", "score", "Transcrever", juce::Colour (0xffff5f9e), 50 },
-        { "bpm_key", "BPM, tom e acordes", "Andamento, tonalidade e cifra da música"_u, "sharp", "Montar o VS", Colours::warn, 10 },
-        { "click_guides", "Click e guias", "Click no tempo da música e guias faladas das partes"_u, "metronome", "Montar o VS", Colours::warn, 20 },
-        { "audio_fx", "Tratar áudio"_u, "Limpeza, EQ e volume dos stems", "wave", "Montar o VS", Colours::ok, 30 },
-        { "export_vs", "Exportar VS", "Pasta pronta com stems, click, guias e MIDI", "export", "Montar o VS", Colours::accent, 40 },
+        { "sheet_music", tr ("Sheet music"), tr ("MIDI to sheet music to print or share"), "score", tr ("Transcribe"), juce::Colour (0xffff5f9e), 50 },
+        { "bpm_key", tr ("BPM, key and chords"), tr ("The song's tempo, key and chart"), "sharp", tr ("Build the VS"), Colours::warn, 10 },
+        { "click_guides", tr ("Click and guides"), tr ("Click on the song's tempo and spoken cues for the parts"), "metronome", tr ("Build the VS"), Colours::warn, 20 },
+        { "audio_fx", tr ("Treat audio"), tr ("Cleanup, EQ and level for the stems"), "wave", tr ("Build the VS"), Colours::ok, 30 },
+        { "export_vs", tr ("Export VS"), tr ("Ready-made folder with stems, click, guides and MIDI"), "export", tr ("Build the VS"), Colours::accent, 40 },
     };
     for (auto& s : soon)
     {

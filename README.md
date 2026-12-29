@@ -16,7 +16,7 @@ with AI running **100% locally**. It works as a **VST3** plugin (Ableton Live an
 | **Queue (multiple songs)** | Drop one or several songs (or a folder) on **Home**: the *Then* chips choose what runs on each one (*Stems only*, *+ Drums MIDI*, *+ Keys and bass MIDI*, *+ MIDI of everything*) and each song becomes a card with the progress of its chain. On the **Queue** page you can build the list with multi-select or a folder, reorder, choose the model and steps, follow each song (steps, time remaining), cancel one song or everything and retry what failed; the bottom bar shows the song and step in progress. | — (uses the tools above) |
 | **Library** | History of everything ever processed (from any plugin instance or the standalone), with search. Open in the Studio, open the folder, remove from the list or delete the files. Transcriptions of a stem appear nested under the separation they came from. | — |
 | **BPM, key and chords** | Finds the BPM, the beat and measure grid, the time signature, the key (with a confidence level) and the chords with the timing of each (C, Am7, G/B…, optionally simplified to major/minor). Shows everything in the panel with the chart measure by measure, and writes `Analise.json`, `Acordes.json`, the chord chart `Acordes.txt` and an `Acordes.mid` (block chords at the song's BPM, with the names as markers) that goes into the Studio and to Live with **+ Live**. It can run by itself after each separation; in the Studio, through the Actions list (key **B**) or the button on the Chords lane; with stems, it uses the bass to find the root. | Basic Pitch (notes) + own chroma/templates method with Viterbi; beats by Beat This! (librosa offline) |
-| **Click and guides** | A click that follows the song's real beat grid (including the band's tempo variations), with the downbeat accented, optional eighth notes and a count-in. Detects the song's parts (Intro, Verse, Pre-chorus, Chorus, Bridge, Solo, Interlude, Ending) and records a **guide voice** in Portuguese that announces each part one measure ahead, plus the count-in ("um, dois, três, quatro"). The sections appear on a lane in the Studio, where you can drag, rename, delete, create and recount the downbeat before **Render guides**. | Own beat tracker (librosa) or `analysis.analyze_rhythm` when available; Windows Maria/Daniel voice |
+| **Click and guides** | A click that follows the song's real beat grid (including the band's tempo variations), with the downbeat accented, optional eighth notes and a count-in. Detects the song's parts (Intro, Verse, Pre-chorus, Chorus, Bridge, Solo, Interlude, Ending) and records a **guide voice** (English or Portuguese, following the app language) that announces each part one measure ahead, plus the count-in ("one, two, three, four"). The sections appear on a lane in the Studio, where you can drag, rename, delete, create and recount the downbeat before **Render guides**. | Own beat tracker (librosa) or `analysis.analyze_rhythm` when available; Windows Maria/Daniel voice |
 | **Transpose key** | Changes the key without changing the tempo. **Whole song**: creates a new song in the Library, *"<song> (Key D)"*, with the stems and MIDIs in the new key, the chords rewritten (chart, `Acordes.mid` and the chord lane, spelled in the new key: in D the bVI is Bb, not A#), the BPM and key analysis and the click grid; drums, click and guide go along unchanged (option to tune the drums). It opens in the Studio like any song and goes to Live/Session. **One track**: the transposed stem or MIDI becomes a new track of the song (muted, for comparison). Choose the new key by name (with the BPM and key analysis) or in semitones, from -12 to +12. In the Studio: **Transpose song** (key **T**) and **Transpose this track**. | Signalsmith Stretch (MIT, via `python-stretch`) for audio, with high timbre preserved on vocals; MIDI and chords by own code |
 | **Export VS** | Gathers stems, click and guide into a stage-ready package, all aligned to the same sample, with the same length and rate: a numbered **folder of WAVs** (+ MIDI tempo map with the sections as markers and a CSV of markers), an **L/R file** (click and guide on one side, band in mono on the other), a **package for playback apps** (48 kHz/24-bit, English names) and/or **Ableton Live** (creates the tracks, the tempo and a locator per section). Each track can be included, muted (exports the file, but stays out of the L/R and muted in Live, e.g. a live bassist) or left out, with its own gain. The count-in always fits: the export starts on a measure start and adds the silence needed before the song. | — |
 | **Studio** | DAW-style horizontal tracks: the waveform of each stem, drum MIDI per piece, piano roll for keyboard, bass, guitar, others and vocals (**→ MIDI** button on each stem with defined pitch), ruler, playhead, zoom (Ctrl+wheel) and scrolling. Plays the stems and MIDIs together and in sync (each MIDI track with its own instrument: piano, guitars, synthesizers, basses, drums…), with mute/solo/volume per track (space = play/pause) and per-audio-track effects (**FX** button). **Chords** and **sections** lanes above the tracks. Each track can be dragged to Live or created as a track with **+ Live**. | — |
@@ -24,11 +24,10 @@ with AI running **100% locally**. It works as a **VST3** plugin (Ableton Live an
 
 ### Guide voice
 
-The guide voice uses the Portuguese voices that come with Windows (**Microsoft Maria** and **Microsoft Daniel**, via SAPI):
+The guide voice uses the voices that come with Windows (via SAPI): in English **Microsoft Zira** and **David**, in Portuguese **Maria** and **Daniel**:
 nothing to download, and any section name works, including the ones renamed in the Studio. To use your own voice,
-pick a folder with recordings, one file per phrase, named after the phrase: `Intro.wav`, `Verso.wav`, `Refrão.wav`
-(or `refrao.wav`), `Pré-refrão.wav`, `Ponte.wav`, `Final.wav`… and `1.wav` to `4.wav` (or `um.wav`, `dois.wav`…) for the
-count-in. Each recording replaces the Windows voice only for that phrase. Synthesized phrases are cached in
+pick a folder with recordings, one file per phrase, named after the phrase: `Intro.wav`, `Verse.wav`, `Chorus.wav`, `Pre-chorus.wav`, `Bridge.wav`, `Outro.wav`… and `1.wav` to `4.wav`
+(or `one.wav`, `two.wav`…) for the count-in. The Portuguese names (`Verso.wav`, `Refrão.wav`, `Pré-refrão.wav`, `Ponte.wav`, `Final.wav`, `um.wav`…) work too. Each recording replaces the Windows voice only for that phrase. Synthesized phrases are cached in
 `%LOCALAPPDATA%\Sonidus\tts`.
 
 Click and guides writes `<song> - Click.wav`, `<song> - Guia.wav` (aligned with the stems) and `<song> - Guias.json`
@@ -97,7 +96,13 @@ Everything revolves around the **song**:
 - **Ctrl+K** searches songs, tools and actions. **?** shows the shortcuts.
 - The window adapts to small sizes: the actions panel becomes a column of icons (**A** toggles).
 
-Design system, shortcuts and how a new feature registers itself (without editing the editor): [docs/ui-redesign/README.md](docs/ui-redesign/README.md).
+### Language
+
+The interface is in **English** by default. Portuguese (Brazil) is available: open **Settings** (the gear at the bottom of the left rail) → **Language** and restart Sonidus. You can also set the `SONIDUS_LANG` environment variable to `en` or `pt-BR`, which takes precedence over the saved choice. The engine follows the same language (job messages, guide voice, section names).
+
+UI texts are written in English in the source with `tr ("...")` (`plugin/Source/I18n.h`); the Portuguese table lives in `plugin/Source/I18n.cpp` and the engine's in `engine/sonidus_engine/i18n.py`. To add a language, add a table in those two files.
+
+File names written to disk keep their original names for compatibility with existing libraries (`<song> - Analise.json`, `- Guias.json`, `- Guia.wav`, `- Click.wav`); sections already saved keep their labels.
 
 ## Architecture
 
@@ -170,7 +175,7 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Bass.wav" --opt instrument=bass
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Guitar.wav" --opt instrument=guitar   # or other
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Lead Vocals.wav" --opt instrument=vocals
-.venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt title="Minha música"
+.venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt title="My song"
 .venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt "parts=Musica - Drums.mid;Musica - Bass.mid"
 .venv\Scripts\python -m sonidus_engine.cli analyze musica.mp3                     # BPM, beats, time signature, key
 .venv\Scripts\python -m sonidus_engine.cli chords "Musica - Bass.wav" --opt simplify=true   # + chords (uses the sibling stems)

@@ -1,4 +1,5 @@
 #include "JobList.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -8,8 +9,8 @@ OutputChip::OutputChip (juce::String l, juce::Array<juce::File> f, juce::Colour 
     : label (std::move (l)), files (std::move (f)), colour (c), isAll (all)
 {
     setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-    setTooltip (isAll ? "Arraste todos para o Live — uma faixa por arquivo"_u
-                      : "Arraste para uma faixa do Live  ·  duplo clique mostra no Explorer"_u);
+    setTooltip (isAll ? tr ("Drag all to Live — one track per file")
+                      : tr ("Drag onto a Live track  ·  double-click shows in Explorer"));
 }
 
 int OutputChip::getIdealWidth() const
@@ -88,7 +89,7 @@ JobRow::JobRow (Session& s, const JobState& j, std::function<void (const juce::S
         if (folder.isDirectory())
             folder.startAsProcess();
     };
-    removeButton.setTooltip ("Remover da lista (os arquivos continuam no disco)"_u);
+    removeButton.setTooltip (tr ("Remove from the list (the files stay on disk)"));
     removeButton.onClick = [this]
     {
         auto id = job.localId;
@@ -108,12 +109,12 @@ JobRow::JobRow (Session& s, const JobState& j, std::function<void (const juce::S
         if (openStudio)
         {
             studioButton.setColour (juce::TextButton::buttonColourId, Colours::accent);
-            studioButton.setTooltip ("Ver as pistas, ouvir e mandar para o Live"_u);
+            studioButton.setTooltip (tr ("View the tracks, listen and send to Live"));
             studioButton.onClick = [this] { openStudio (job.engineId, job.outputs.empty() ? juce::File() : job.outputs.front().file); };
             if (job.type == "midi2sheet") // the editor opens a .musicxml in the score app instead of the Studio
             {
-                studioButton.setButtonText ("Abrir");
-                studioButton.setTooltip ("Abre a partitura no app padrão (MuseScore, Finale, Sibelius...)"_u);
+                studioButton.setButtonText (tr ("Open"));
+                studioButton.setTooltip (tr ("Opens the sheet music in the default app (MuseScore, Finale, Sibelius...)"));
             }
             addAndMakeVisible (studioButton);
         }
@@ -121,12 +122,12 @@ JobRow::JobRow (Session& s, const JobState& j, std::function<void (const juce::S
         for (auto& o : job.outputs)
         {
             all.add (o.file);
-            auto* chip = chips.add (new OutputChip (o.kind == "midi" ? "MIDI  " + o.name : o.name,
+            auto* chip = chips.add (new OutputChip (o.kind == "midi" ? tr ("MIDI  ") + o.name : o.name,
                                                     juce::Array<juce::File> { o.file }, colourFor (o)));
             addAndMakeVisible (chip);
         }
         if (job.outputs.size() > 1)
-            addAndMakeVisible (chips.add (new OutputChip ("Todos (" + juce::String ((int) all.size()) + ")",
+            addAndMakeVisible (chips.add (new OutputChip (tr ("All (") + juce::String ((int) all.size()) + ")",
                                                           all, Colours::accent, true)));
     }
 
@@ -299,12 +300,12 @@ void JobList::paint (juce::Graphics& g)
     auto header = getLocalBounds().removeFromTop (30);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (12.5f).withStyle ("Bold"));
-    g.drawText ("RESULTADOS", header, juce::Justification::centredLeft);
+    g.drawText (tr ("RESULTS"), header, juce::Justification::centredLeft);
 
     if (jobs.empty())
     {
         g.setFont (juce::FontOptions (14.0f));
-        g.drawFittedText ("Os arquivos gerados aparecem aqui. Arraste-os direto para as faixas do Live."_u,
+        g.drawFittedText (tr ("Generated files show up here. Drag them straight onto the Live tracks."),
                           getLocalBounds().withTrimmedTop (30).reduced (20), juce::Justification::centred, 2);
     }
 }

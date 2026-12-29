@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Session.h"
+#include "I18n.h"
 #include "Widgets.h"
 
 namespace sonidus
@@ -57,7 +58,7 @@ private:
     SongProgress progress;
     juce::String statusText;
     std::vector<Pill> pills;
-    juce::TextButton up, down, cancel { "Cancelar" }, retry { "Tentar de novo" }, studio { "Estúdio"_u }, folder, remove;
+    juce::TextButton up, down, cancel { tr ("Cancel") }, retry { tr ("Try again") }, studio { tr ("Studio") }, folder, remove;
 };
 
 /** The Fila page's queue: add many songs (multi-select, folders, drag & drop), choose what to do with each, and
@@ -72,7 +73,7 @@ public:
     /** Called when the height it wants changes (songs added or finished...). */
     std::function<void()> onLayoutChanged;
 
-    /** Adds songs to the list to process (dropped on Início / the separation page, or chosen). */
+    /** Adds songs to the list to process (dropped on Home / the separation page, or chosen). */
     void addFiles (const juce::Array<juce::File>&);
     void chooseFiles (bool folders);
 
@@ -103,13 +104,13 @@ private:
     juce::Component stagedContent;
     juce::OwnedArray<StagedRow> stagedRows;
 
-    juce::TextButton addFilesButton { "Músicas…"_u }, addFolderButton { "Pasta…"_u }, clearStagedButton { "Limpar" },
-        startButton { "Processar" };
+    juce::TextButton addFilesButton { tr ("Songs…") }, addFolderButton { tr ("Folder…") }, clearStagedButton { tr ("Clear") },
+        startButton { tr ("Process") };
     juce::ComboBox modelBox;
     juce::StringArray modelIds;
     juce::OwnedArray<Chip> stepChips;
 
-    juce::TextButton clearDoneButton { "Limpar concluídas"_u }, cancelAllButton { "Cancelar tudo" };
+    juce::TextButton clearDoneButton { tr ("Clear finished jobs") }, cancelAllButton { tr ("Cancel all") };
     juce::Viewport queueView;
     juce::Component queueContent;
     juce::OwnedArray<SongRow> songRows;

@@ -18,6 +18,7 @@ import soundfile as sf
 
 from . import audio_utils, progress
 from .config import MODEL_SAMPLE_RATE, WORK_DIR
+from .i18n import t
 from .jobs import JobContext
 from .separation import MODEL_4STEM, MODEL_DRUMSEP, pool
 
@@ -290,7 +291,7 @@ def drums_to_midi(ctx: JobContext) -> None:
     job = ctx.job
     src = Path(job.input)
     if not src.exists():
-        raise FileNotFoundError(f"Arquivo não encontrado: {src}")
+        raise FileNotFoundError(t("File not found: {src}", src=src))
     opts = job.options
     # The UI's 0..1 maps onto the useful part of the internal range: on the ground-truth benchmark
     # (tests/drum_tune.py) F1 peaks around 0.0-0.3 internally and degrades above that.
@@ -309,7 +310,7 @@ def drums_to_midi(ctx: JobContext) -> None:
     src_sr, src_frames = audio_utils.info(src)
 
     try:
-        ctx.stage("Preparando áudio", 0.0, 0.03)
+        ctx.stage(t("Preparing audio"), 0.0, 0.03)
         data, _ = audio_utils.load(src, sr=SR)
         if data.shape[0] == 1:
             data = data.repeat(2, axis=0)
@@ -319,23 +320,23 @@ def drums_to_midi(ctx: JobContext) -> None:
         drums_path = inp
         sep_start = 0.03
         if is_full_mix:
-            ctx.stage("Isolando a bateria da música", 0.03, 0.35)
+            ctx.stage(t("Isolating the drums from the song"), 0.03, 0.35)
             with progress.capture(ctx.report):
                 stems = pool.run(MODEL_4STEM, inp, work)
             drums_path = stems["drums"]
             sep_start = 0.35
 
-        ctx.stage("Separando peças da bateria (DrumSep)", sep_start, 0.85)
+        ctx.stage(t("Separating the drum pieces (DrumSep)"), sep_start, 0.85)
         with progress.capture(ctx.report):
             pieces = pool.run(MODEL_DRUMSEP, drums_path, work)
 
-        ctx.stage("Detectando ataques", 0.85, 0.95)
+        ctx.stage(t("Detecting hits"), 0.85, 0.95)
         piece_audio: dict[str, np.ndarray] = {}
         piece_hits: dict[str, list[Hit]] = {}
         for i, (piece, settings) in enumerate(PIECES.items()):
             path = pieces.get(piece)
             if path is None:
-                log.warning("DrumSep não gerou a peça %s", piece)
+                log.warning("DrumSep did not produce the %s piece", piece)
                 continue
             y, _ = audio_utils.load(path, sr=SR, mono=True)
             piece_audio[piece] = y[0]
@@ -359,17 +360,17 @@ def drums_to_midi(ctx: JobContext) -> None:
             counts[piece] = len(hits)
             notes.extend((h.time, h.note, h.velocity) for h in hits)
         notes.sort()
-        log.info("Ataques por peça: %s", counts)
+        log.info("Hits per piece: %s", counts)
 
         if bpm <= 0:
             drum_mono, _ = audio_utils.load(drums_path, sr=SR, mono=True)
             tempo, _ = librosa.beat.beat_track(y=drum_mono[0], sr=SR)
             bpm = float(np.atleast_1d(tempo)[0]) or 120.0
 
-        ctx.stage("Gravando MIDI", 0.95, 1.0)
+        ctx.stage(t("Writing MIDI"), 0.95, 1.0)
         midi_path = audio_utils.unique_path(out_dir / f"{base} - Drums.mid")
         write_midi(midi_path, notes, bpm, f"{base} Drums")
-        ctx.add_output("midi", f"Drums MIDI ({len(notes)} notas, {bpm:.1f} BPM)", str(midi_path))
+        ctx.add_output("midi", t("Drums MIDI ({n} notes, {bpm:.1f} BPM)", n=len(notes), bpm=bpm), str(midi_path))
 
         if is_full_mix:
             final = audio_utils.unique_path(out_dir / f"{base} - Drums.wav")

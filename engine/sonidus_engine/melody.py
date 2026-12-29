@@ -163,7 +163,7 @@ def pitch_to_notes(times: np.ndarray, pitch: np.ndarray, prob: np.ndarray, mono:
 
     offset = tuning_offset(p[voiced])
     if abs(offset) > 0.05:
-        log.info("Afinação da gravação: %+.0f cents", offset * 100)
+        log.info("Recording tuning: %+.0f cents", offset * 100)
     p = p - offset
 
     attacks = _reattacks(y, rms_db, sensitivity)

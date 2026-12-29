@@ -25,24 +25,24 @@ $candidates += Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Kitwar
 $candidates += "$env:ProgramFiles\CMake\bin\cmake.exe"
 $cmake = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique |
     Where-Object { (& $_ --help 2>$null) -match [regex]::Escape($generator) } | Select-Object -First 1
-if (-not $cmake) { throw "Nenhum cmake com o gerador '$generator' encontrado. Instale com: winget install Kitware.CMake" }
+if (-not $cmake) { throw "No cmake with the '$generator' generator found. Install it with: winget install Kitware.CMake" }
 Write-Host "cmake: $cmake"
 
 & $cmake -S $plugin -B $build -G $generator -A x64
-if ($LASTEXITCODE -ne 0) { throw "cmake configure falhou" }
+if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
 & $cmake --build $build --config $Config --parallel
-if ($LASTEXITCODE -ne 0) { throw "build falhou" }
+if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
 $vst3 = Join-Path $build "Sonidus_artefacts\$Config\VST3\Sonidus.vst3"
 $exe = Join-Path $build "Sonidus_artefacts\$Config\Standalone\Sonidus.exe"
 Write-Host ""
 Write-Host "VST3:       $vst3"
 Write-Host "Standalone: $exe"
-Write-Host "Copiado para: $env:LOCALAPPDATA\Programs\Common\VST3\Sonidus.vst3"
+Write-Host "Copied to: $env:LOCALAPPDATA\Programs\Common\VST3\Sonidus.vst3"
 
 if ($SystemVst3) {
     $dest = "C:\Program Files\Common Files\VST3"
     Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile", "-Command",
         "New-Item -ItemType Directory -Force '$dest' | Out-Null; Copy-Item -Recurse -Force '$vst3' '$dest'"
-    Write-Host "Copiado para: $dest\Sonidus.vst3"
+    Write-Host "Copied to: $dest\Sonidus.vst3"
 }

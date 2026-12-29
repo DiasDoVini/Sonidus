@@ -1,4 +1,4 @@
-﻿// Dev tool: renders an audio file through a lane FX preset, exactly like "Aplicar" in the EstÃºdio, and prints
+// Dev tool: renders an audio file through a lane FX preset, exactly like "Apply" in the Studio, and prints
 // peak/RMS before and after. With --live it also runs the file through the real-time LaneFx in small, uneven
 // blocks (as the StemPlayer does) and reports how far that is from the offline render.
 //   SonidusFxRender.exe <in.wav> <out.wav> <preset name or index> [--live]

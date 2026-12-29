@@ -178,7 +178,7 @@ def main():
 
     stats, (oh, ot, op) = evaluate(truth, pred)
     print(f"\nKit {args.kit}, {args.bars} compassos a {args.bpm} BPM, sensibilidade {args.sensitivity}")
-    print(f"{'peça':8s} {'real':>5s} {'det':>5s} {'prec':>6s} {'recall':>6s} {'F1':>6s} {'erro ms':>8s}")
+    print(f"{'piece':8s} {'real':>5s} {'det':>5s} {'prec':>6s} {'recall':>6s} {'F1':>6s} {'err ms':>8s}")
     for g, (nt, np_, p, r, f, e) in stats.items():
         print(f"{g:8s} {nt:5d} {np_:5d} {p:6.2f} {r:6.2f} {f:6.2f} {e:8.1f}")
     print(f"chimbal aberto: {oh}/{ot} acertados, {op} previstos como abertos")
@@ -195,8 +195,8 @@ def main():
         if not any(abs(t - pt) <= 0.03 and GROUP.get(pn) == g for pt, pn, _ in pred):
             near = sorted({GROUP.get(pn) for pt, pn, _ in pred if abs(t - pt) <= 0.03}) or ["nada"]
             fn[g]["+".join(near)] += 1
-    print("falsos positivos (peça prevista <- o que tocava):", {k: dict(v) for k, v in fp.items()})
-    print("perdidos (peça real -> o que foi previsto ali):", {k: dict(v) for k, v in fn.items()})
+    print("false positives (predicted piece <- what was playing):", {k: dict(v) for k, v in fp.items()})
+    print("missed (actual piece -> what was predicted there):", {k: dict(v) for k, v in fn.items()})
 
 
 if __name__ == "__main__":

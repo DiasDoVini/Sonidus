@@ -22,20 +22,20 @@ if (-not $SkipBuild) {
     $candidates += "$env:ProgramFiles\CMake\bin\cmake.exe"
     $cmake = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique |
         Where-Object { (& $_ --help 2>$null) -match [regex]::Escape($generator) } | Select-Object -First 1
-    if (-not $cmake) { throw "Nenhum cmake com o gerador '$generator' encontrado. Instale com: winget install Kitware.CMake" }
+    if (-not $cmake) { throw "No cmake with the '$generator' generator found. Install it with: winget install Kitware.CMake" }
 
     & $cmake -S $plugin -B $build -G $generator -A x64 -DSONIDUS_DEV_ENGINE=OFF -DSONIDUS_BUILD_TOOLS=OFF
-    if ($LASTEXITCODE -ne 0) { throw "cmake configure falhou" }
+    if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
     & $cmake --build $build --config Release --parallel --target Sonidus_VST3 Sonidus_Standalone
-    if ($LASTEXITCODE -ne 0) { throw "build falhou" }
+    if ($LASTEXITCODE -ne 0) { throw "build failed" }
 }
 
 $vst3 = Join-Path $build "Sonidus_artefacts\Release\VST3\Sonidus.vst3"
 $exe = Join-Path $build "Sonidus_artefacts\Release\Standalone\Sonidus.exe"
-foreach ($f in $vst3, $exe) { if (-not (Test-Path $f)) { throw "Não encontrei $f (rode sem -SkipBuild)" } }
+foreach ($f in $vst3, $exe) { if (-not (Test-Path $f)) { throw "Could not find $f (run without -SkipBuild)" } }
 # CMake writes paths with forward slashes: a development build would carry ".../engine" of this folder.
 if (Select-String -Path $exe -Pattern ($root.Replace('\', '/') + '/engine') -SimpleMatch -Quiet) {
-    throw "O binário ainda guarda o caminho ${root}: confira -DSONIDUS_DEV_ENGINE=OFF"
+    throw "The binary still embeds the path ${root}: check -DSONIDUS_DEV_ENGINE=OFF"
 }
 
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -57,7 +57,7 @@ foreach ($f in "install-engine.ps1", "_appdata-check.ps1", "install-live-script.
 Copy-Item (Join-Path $root "ableton\Sonidus\*.py") (Join-Path $stage "ableton\Sonidus")
 Copy-Item (Join-Path $root "THIRD_PARTY_NOTICES.md") $stage
 if (Test-Path (Join-Path $root "LICENSE")) { Copy-Item (Join-Path $root "LICENSE") $stage }
-Write-Host "Arquivos prontos em $stage"
+Write-Host "Files ready in $stage"
 if ($StageOnly) { return }
 
 $iscc = @(
@@ -66,8 +66,8 @@ $iscc = @(
     "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
     "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-if (-not $iscc) { throw "Inno Setup 6 não encontrado. Instale com: winget install JRSoftware.InnoSetup" }
+if (-not $iscc) { throw "Inno Setup 6 not found. Install it with: winget install JRSoftware.InnoSetup" }
 
 & $iscc "/DAppVersion=$version" (Join-Path $installer "Sonidus.iss")
-if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou" }
-Write-Host "Instalador: $(Join-Path $installer "output\Sonidus-$version-Setup.exe")"
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+Write-Host "Installer: $(Join-Path $installer "output\Sonidus-$version-Setup.exe")"

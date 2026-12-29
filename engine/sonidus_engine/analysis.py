@@ -30,6 +30,7 @@ import numpy as np
 
 from . import audio_utils
 from .config import MODELS_DIR
+from .i18n import t
 from .jobs import JobContext
 
 log = logging.getLogger("sonidus.analysis")
@@ -137,7 +138,7 @@ def download_beat_this(report=None) -> bool:
     tmp = BEAT_THIS_CKPT.with_name(BEAT_THIS_CKPT.name + ".part")
     try:
         BEAT_THIS_CKPT.parent.mkdir(parents=True, exist_ok=True)
-        log.info("Baixando o modelo de batidas Beat This! de %s", BEAT_THIS_URL)
+        log.info("Downloading the Beat This! beat model from %s", BEAT_THIS_URL)
         req = urllib.request.Request(BEAT_THIS_URL, headers={"User-Agent": "sonidus-engine"})
         with urllib.request.urlopen(req, timeout=30) as r, open(tmp, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0) or 81_058_141
@@ -148,11 +149,11 @@ def download_beat_this(report=None) -> bool:
                 if report:
                     report(min(1.0, done / total))
         if tmp.stat().st_size < BEAT_THIS_MIN_BYTES:
-            raise IOError(f"download incompleto ({tmp.stat().st_size} bytes)")
+            raise IOError(f"incomplete download ({tmp.stat().st_size} bytes)")
         tmp.replace(BEAT_THIS_CKPT)
         return True
     except Exception as e:  # offline, server down, disk full: not worth a traceback
-        log.warning("Não consegui baixar o Beat This! (%s); usando o detector do librosa", e)
+        log.warning("Could not download Beat This! (%s); using the librosa detector", e)
         _download_failed_at = time.time()
         tmp.unlink(missing_ok=True)
         return False
@@ -177,7 +178,7 @@ def _beat_this_model(report=None):
             _beat_this = Audio2Beats(checkpoint_path=str(BEAT_THIS_CKPT), device=device, dbn=False)
         except Exception:
             # A corrupt checkpoint: drop it so the next job downloads it again.
-            log.exception("Checkpoint do Beat This! ilegível; apagando para baixar de novo")
+            log.exception("Unreadable Beat This! checkpoint; deleting it to download again")
             BEAT_THIS_CKPT.unlink(missing_ok=True)
             return None
     return _beat_this
@@ -286,7 +287,7 @@ def rhythm_of_signal(y: np.ndarray, report=None) -> dict:
     try:
         res = _beats_beat_this(y, report)
     except Exception:
-        log.exception("Beat This! falhou; usando o detector do librosa")
+        log.exception("Beat This! failed; using the librosa detector")
     if res is None:
         beats, downbeats = _beats_librosa(y)
         downbeats = _downbeats_from_audio(y, beats)
@@ -767,11 +768,11 @@ def analyze_chords(path, stems: dict[str, str | Path] | None = None, simplify: b
 # outputs
 # ================================================================================================================
 
-MODE_PT = {"major": "maior", "minor": "menor"}
+MODE_NAMES = {"major": "major", "minor": "minor"}  # translated by t() when displayed
 
 
 def key_text(key: dict) -> str:
-    return f"{key['key']}{'m' if key['mode'] == 'minor' else ''} ({key['key']} {MODE_PT[key['mode']]})"
+    return f"{key['key']}{'m' if key['mode'] == 'minor' else ''} ({key['key']} {t(MODE_NAMES[key['mode']])})"
 
 
 def _fmt_time(t: float) -> str:
@@ -782,7 +783,8 @@ def chord_sheet(title: str, result: dict, bars_per_line: int = 4) -> str:
     """Bar-by-bar chord chart ("| C . G/B . | Am7 . . . |"), one line per `bars_per_line` bars."""
     rhythm, key, chords = result["rhythm"], result["key"], result["chords"]
     ts = rhythm["time_signature"]
-    lines = [title, f"Tom: {key_text(key)}  ·  {rhythm['bpm']:g} BPM  ·  {ts[0]}/{ts[1]}", ""]
+    lines = [title, t("Key: {key}  ·  {bpm:g} BPM  ·  {num}/{den}", key=key_text(key), bpm=rhythm["bpm"], num=ts[0],
+                      den=ts[1]), ""]
     beats = list(rhythm["beats"])
     downs = list(rhythm["downbeats"])
     if len(downs) < 2 or len(beats) < 2:
@@ -804,8 +806,8 @@ def chord_sheet(title: str, result: dict, bars_per_line: int = 4) -> str:
         b = bar_starts[i + 1] if i + 1 < len(bar_starts) else (beats[-1] + 1e-3)
         bar_beats = [t for t in beats if a - 0.02 <= t < b - 0.02] or [a]
         cells, prev = [], None
-        for t in bar_beats:
-            lab = chord_at(t)
+        for bt in bar_beats:
+            lab = chord_at(bt)
             cells.append(lab if lab != prev else ".")
             prev = lab
         bars.append((a, cells))
@@ -877,13 +879,13 @@ def _prepare(ctx: JobContext) -> tuple[Path, Path, str, dict[str, Path], np.ndar
     job = ctx.job
     src = Path(job.input)
     if not src.exists():
-        raise FileNotFoundError(f"Arquivo não encontrado: {src}")
+        raise FileNotFoundError(t("File not found: {src}", src=src))
     from .tasks import output_folder
 
     out_dir = output_folder(job, src)
     stems = find_stems(src, job.options.get("stems"))
     base, label = stem_label(src)
-    ctx.stage("Carregando áudio", 0.0, 0.08)
+    ctx.stage(t("Loading audio"), 0.0, 0.08)
     if label is not None and stems:
         # Input is one of our stems: the song is the sum of its stems (drum pieces are already in Drums).
         mix = _mix_of([p for k, p in stems.items() if k != "Instrumental" or "Vocals" not in stems])
@@ -896,9 +898,9 @@ def _fetch_beat_model(ctx: JobContext, start: float, end: float) -> None:
     """First analysis on this machine: download the beat model as its own visible step (falls back to librosa
     if it can't)."""
     if beat_this_needs_download():
-        ctx.stage("Baixando o modelo de batidas (~80 MB, só na primeira vez)", start, end)
+        ctx.stage(t("Downloading the beat model (~80 MB, first time only)"), start, end)
         if not download_beat_this(ctx.report):
-            log.warning("Seguindo com o detector de batidas do librosa")
+            log.warning("Continuing with the librosa beat detector")
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -909,9 +911,9 @@ def analyze_task(ctx: JobContext) -> None:
     """Job "analyze": BPM, beat grid, time signature and key -> "<song> - Analise.json"."""
     src, out_dir, base, stems, mix = _prepare(ctx)
     _fetch_beat_model(ctx, 0.08, 0.3)
-    ctx.stage("Detectando batidas e compasso", 0.3, 0.6)
+    ctx.stage(t("Detecting beats and time signature"), 0.3, 0.6)
     rhythm = rhythm_of_signal(mix)
-    ctx.stage("Detectando o tom", 0.6, 1.0)
+    ctx.stage(t("Detecting the key"), 0.6, 1.0)
     loaded = {k: _load_mono(p) for k, p in stems.items() if k in HARMONIC_STEMS or k == "Bass"}
     pc = pitch_content(mix, loaded, report=ctx.report)
     rough = _chords(pc, np.array(rhythm["beats"]), len(mix) / SR, key=None)
@@ -931,12 +933,12 @@ def chords_task(ctx: JobContext) -> None:
     src, out_dir, base, stems, mix = _prepare(ctx)
     simplify = bool(ctx.job.options.get("simplify", False))
     _fetch_beat_model(ctx, 0.08, 0.25)
-    ctx.stage("Detectando batidas e compasso", 0.25, 0.4)
+    ctx.stage(t("Detecting beats and time signature"), 0.25, 0.4)
     rhythm = rhythm_of_signal(mix)
-    ctx.stage("Ouvindo a harmonia", 0.4, 0.95)
+    ctx.stage(t("Listening to the harmony"), 0.4, 0.95)
     loaded = {k: _load_mono(p) for k, p in stems.items() if k in HARMONIC_STEMS or k == "Bass"}
     result = analyze_song(mix, loaded, simplify=simplify, report=ctx.report, rhythm=rhythm)
-    ctx.stage("Gravando", 0.95, 1.0)
+    ctx.stage(t("Writing"), 0.95, 1.0)
     k = result["key"]
     ts = rhythm["time_signature"]
     summary = f"{rhythm['bpm']:g} BPM · {k['key']}{'m' if k['mode'] == 'minor' else ''} · {ts[0]}/{ts[1]}"
@@ -950,13 +952,13 @@ def chords_task(ctx: JobContext) -> None:
     _write_json(c_path, {"version": 1, "source": str(src), "simplified": simplify, "key": k,
                          "bpm": rhythm["bpm"], "time_signature": ts, "chords": result["chords"]})
     n = sum(1 for c in result["chords"] if c["label"] != "N")
-    ctx.add_output("chords", f"Acordes ({n})", str(c_path))
+    ctx.add_output("chords", t("Chords ({n})", n=n), str(c_path))
 
     t_path = audio_utils.unique_path(out_dir / f"{base} - Acordes.txt")
     t_path.write_text(chord_sheet(base, result), encoding="utf-8")
-    ctx.add_output("text", "Cifra (.txt)", str(t_path))
+    ctx.add_output("text", t("Chord chart (.txt)"), str(t_path))
 
     m_path = audio_utils.unique_path(out_dir / f"{base} - Acordes.mid")
-    write_chord_midi(m_path, result, f"{base} Acordes")
-    ctx.add_output("midi", "Acordes", str(m_path))
+    write_chord_midi(m_path, result, f"{base} Chords")
+    ctx.add_output("midi", t("Chords"), str(m_path))
     ctx.note = summary

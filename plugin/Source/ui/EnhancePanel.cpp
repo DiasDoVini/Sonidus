@@ -1,11 +1,12 @@
 #include "EnhancePanel.h"
+#include "I18n.h"
 
 namespace sonidus
 {
 
 EnhancePanel::EnhancePanel (juce::var& s, HistoryStore& history)
     : settings (s),
-      picker (history, "Do histórico"_u, [] (const HistoryStore& h)
+      picker (history, tr ("From history"), [] (const HistoryStore& h)
       {
           // Every audio file in the library, newest first.
           std::vector<HistoryPicker::Item> items;
@@ -36,19 +37,15 @@ EnhancePanel::EnhancePanel (juce::var& s, HistoryStore& history)
     if (DropZone::isAudioFile (last))
         drop.setFile (last);
 
-    struct Opt { juce::ToggleButton* b; const char* key; bool def; const char* tip; };
-    for (auto o : { Opt { &denoise, "enhanceDenoise", true, "Remove ruído de fundo. Em vozes usa IA (DeepFilterNet, baixada na "
-                                                            "primeira vez, 8 MB); nos instrumentos, redução espectral de ruído "
-                                                            "constante. Escolha o método abaixo." },
-                    Opt { &dereverb, "enhanceDereverb", false, "Atenua a cauda de reverberação e os ecos (processamento espectral)." },
-                    Opt { &debleed, "enhanceDebleed", false, "Abaixa o que fica muito abaixo do instrumento principal: "
-                                                            "sobras de outros instrumentos deixadas pela separação." },
-                    Opt { &declick, "enhanceDeclick", false, "Detecta estalos curtos (vinil, cortes, erros de edição) e reconstrói o trecho." },
-                    Opt { &normalize, "enhanceNormalize", false, "Ajusta o volume para o loudness escolhido (ITU-R BS.1770), "
-                                                                "sem passar de -1 dBFS. Num stem, muda o equilíbrio com os outros." } })
+    struct Opt { juce::ToggleButton* b; const char* key; bool def; juce::String tip; };
+    for (auto o : { Opt { &denoise, "enhanceDenoise", true, tr ("Removes background noise. On vocals it uses AI (DeepFilterNet, downloaded the first time, 8 MB); on instruments, spectral reduction of constant noise. Pick the method below.") },
+                    Opt { &dereverb, "enhanceDereverb", false, tr ("Attenuates the reverb tail and echoes (spectral processing).") },
+                    Opt { &debleed, "enhanceDebleed", false, tr ("Lowers what sits far below the main instrument: leftovers of other instruments left by the separation.") },
+                    Opt { &declick, "enhanceDeclick", false, tr ("Detects short clicks and pops (vinyl, cuts, edit errors) and rebuilds the section.") },
+                    Opt { &normalize, "enhanceNormalize", false, tr ("Adjusts the level to the chosen loudness (ITU-R BS.1770), without exceeding -1 dBFS. On a stem it changes the balance with the others.") } })
     {
         o.b->setToggleState ((bool) settings.getProperty (o.key, o.def), juce::dontSendNotification);
-        o.b->setTooltip (juce::String::fromUTF8 (o.tip));
+        o.b->setTooltip (o.tip);
         auto key = juce::Identifier (o.key);
         auto* b = o.b;
         o.b->onClick = [this, key, b]
@@ -59,38 +56,35 @@ EnhancePanel::EnhancePanel (juce::var& s, HistoryStore& history)
         addAndMakeVisible (o.b);
     }
 
-    strengthLabel.setText ("Intensidade", juce::dontSendNotification);
-    targetLabel.setText ("Alvo", juce::dontSendNotification);
-    engineLabel.setText ("Método"_u, juce::dontSendNotification);
+    strengthLabel.setText (tr ("Strength"), juce::dontSendNotification);
+    targetLabel.setText (tr ("Target"), juce::dontSendNotification);
+    engineLabel.setText (tr ("Method"), juce::dontSendNotification);
     for (auto* l : { &strengthLabel, &targetLabel, &engineLabel })
     {
         l->setColour (juce::Label::textColourId, Colours::textDim);
         l->setFont (juce::FontOptions (13.0f));
         addAndMakeVisible (l);
     }
-    strength.addItem ("Suave", 1);
-    strength.addItem ("Média"_u, 2);
-    strength.addItem ("Forte", 3);
+    strength.addItem (tr ("Soft"), 1);
+    strength.addItem (tr ("Medium"), 2);
+    strength.addItem (tr ("Strong"), 3);
     strength.setSelectedId ((int) settings.getProperty ("enhanceStrength", 2), juce::dontSendNotification);
     strength.onChange = [this] { save ("enhanceStrength", strength.getSelectedId()); };
-    strength.setTooltip ("Quanto cada tratamento remove. Forte limpa mais, mas pode deixar artefatos."_u);
+    strength.setTooltip (tr ("How much each treatment removes. Strong cleans more but may leave artifacts."));
     addAndMakeVisible (strength);
 
-    denoiseEngine.addItem ("Automático: IA em vozes, espectral nos instrumentos"_u, 1);
-    denoiseEngine.addItem ("IA (DeepFilterNet), feita para voz"_u, 2);
-    denoiseEngine.addItem ("Espectral, qualquer instrumento (só ruído constante)"_u, 3);
+    denoiseEngine.addItem (tr ("Automatic: AI on vocals, spectral on instruments"), 1);
+    denoiseEngine.addItem (tr ("AI (DeepFilterNet), made for voice"), 2);
+    denoiseEngine.addItem (tr ("Spectral, any instrument (constant noise only)"), 3);
     denoiseEngine.setSelectedId ((int) settings.getProperty ("enhanceDenoiseEngine", 1), juce::dontSendNotification);
     denoiseEngine.onChange = [this] { save ("enhanceDenoiseEngine", denoiseEngine.getSelectedId()); };
-    denoiseEngine.setTooltip ("A IA limpa muito mais (inclusive ruído que varia, como plateia ou ventilador), mas "
-                              "também abaixa respirações e caudas e muda um pouco o timbre; em bateria, baixo ou "
-                              "teclado ela apagaria o instrumento. O espectral é mais transparente, mas só tira "
-                              "ruído constante. Sem internet, a IA cai para o espectral."_u);
+    denoiseEngine.setTooltip (tr ("The AI cleans far more (including varying noise such as crowd or fan), but it also lowers breaths and tails and changes the tone a little; on drums, bass or keys it would erase the instrument. Spectral is more transparent but only removes constant noise. Without internet, the AI falls back to spectral."));
     addAndMakeVisible (denoiseEngine);
 
-    target.addItem ("-14 LUFS (streaming)", 14);
-    target.addItem ("-16 LUFS (playback / VS)", 16);
-    target.addItem ("-18 LUFS (stem com folga)", 18);
-    target.addItem ("-23 LUFS (broadcast EBU R128)", 23);
+    target.addItem (tr ("-14 LUFS (streaming)"), 14);
+    target.addItem (tr ("-16 LUFS (playback / VS)"), 16);
+    target.addItem (tr ("-18 LUFS (stem with headroom)"), 18);
+    target.addItem (tr ("-23 LUFS (broadcast EBU R128)"), 23);
     target.setSelectedId ((int) settings.getProperty ("enhanceTarget", 16), juce::dontSendNotification);
     target.onChange = [this] { save ("enhanceTarget", target.getSelectedId()); };
     addAndMakeVisible (target);
@@ -134,9 +128,8 @@ void EnhancePanel::updateState()
     target.setEnabled (normalize.getToggleState());
     denoiseEngine.setEnabled (denoise.getToggleState());
     process.setEnabled (any && DropZone::isAudioFile (drop.getFile()));
-    note.setText (any ? "O resultado é um arquivo novo ao lado do original. Vindo da Biblioteca, ele aparece no Estúdio como "
-                        "pista derivada da música, pronto para \"+ Live\"."_u
-                      : "Escolha pelo menos um tratamento."_u,
+    note.setText (any ? tr ("The result is a new file next to the original. When it comes from the Library, it shows up in the Studio as a track derived from the song, ready for \"+ Live\".")
+                      : tr ("Choose at least one treatment."),
                   juce::dontSendNotification);
 }
 
@@ -145,11 +138,10 @@ void EnhancePanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Tratamento de áudio"_u, r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("Audio treatment"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Limpa um stem ou uma gravação: ruído, reverb da sala, vazamento, cliques e volume. "
-                "Para EQ, compressor e reverb use o botão FX das pistas no Estúdio."_u,
+    g.drawText (tr ("Cleans a stem or a recording: noise, room reverb, bleed, clicks and level. For EQ, compressor and reverb use the FX button on the Studio tracks."),
                 r.removeFromTop (20), juce::Justification::centredLeft, true);
 }
 

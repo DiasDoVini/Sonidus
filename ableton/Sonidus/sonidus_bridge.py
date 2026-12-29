@@ -84,11 +84,11 @@ class SonidusBridge(ControlSurface):
         except OSError as e:
             if server is not None:
                 server.close()
-            self._log("Sonidus: não consegui abrir a porta %d: %s" % (PORT, e))
-            self._show("Sonidus: porta %d ocupada (feche outra instância do Live)" % PORT)
+            self._log("Sonidus: could not open port %d: %s" % (PORT, e))
+            self._show("Sonidus: port %d is busy (close the other Live instance)" % PORT)
             return
-        self._log("Sonidus %s: ouvindo em 127.0.0.1:%d" % (VERSION, PORT))
-        self._show("Sonidus conectado")
+        self._log("Sonidus %s: listening on 127.0.0.1:%d" % (VERSION, PORT))
+        self._show("Sonidus connected")
 
     def disconnect(self):
         global _server
@@ -117,11 +117,11 @@ class SonidusBridge(ControlSurface):
             try:
                 parent()
             except Exception as e:
-                self._log("Sonidus: erro no update_display do Live: %r" % (e,))
+                self._log("Sonidus: error in Live's update_display: %r" % (e,))
         try:
             self._poll()
         except Exception as e:  # never let a socket problem break Live's UI loop
-            self._log("Sonidus: erro no poll: %r" % (e,))
+            self._log("Sonidus: error while polling: %r" % (e,))
 
     # -- networking --------------------------------------------------------------------------
     def _poll(self):
@@ -185,9 +185,9 @@ class SonidusBridge(ControlSurface):
                 return self._set_song(msg)
             if cmd == "session_song":
                 return self._session_song(msg)
-            return {"ok": False, "error": "comando desconhecido: %s" % cmd}
+            return {"ok": False, "error": "unknown command: %s" % cmd}
         except Exception as e:
-            self._log("Sonidus: falha em %r: %r" % (line[:200], e))
+            self._log("Sonidus: failed on %r: %r" % (line[:200], e))
             return {"ok": False, "error": str(e)}
 
     def _ping(self):
@@ -251,16 +251,16 @@ class SonidusBridge(ControlSurface):
 
         msg: {"song": "Asa Morena", "tempo": 120, "signature": 4,
               "stems": [{"name": "Drums", "path": "C:/.../Drums.wav", "seconds": 236.5, "color": 0xRRGGBB},
-                        {"name": "MIDI Baixo", "notes": [[pitch, beat, beats, velocity], ...], "length": 472,
+                        {"name": "MIDI Bass", "notes": [[pitch, beat, beats, velocity], ...], "length": 472,
                          "instrument": "bass", "muted": true}, ...]}
         MIDI stems (with "notes") go to MIDI tracks, which get an instrument when they are created. "muted" stems
-        get a deactivated clip (Clip Activator off), as they are muted in the Estúdio.
+        get a deactivated clip (Clip Activator off), as they are muted in the Studio.
         Exporting the same song again reuses its row (its clips are replaced)."""
         song = self.song
         title = (msg.get("song") or "Sonidus").strip()
         stems = [st for st in msg.get("stems", []) if st.get("path") or st.get("notes") is not None]
         if not stems:
-            return {"ok": False, "error": "Nenhum stem para enviar"}
+            return {"ok": False, "error": "No stems to send"}
 
         # 1. Every stem has its track (the set list's columns).
         created = []
@@ -312,7 +312,7 @@ class SonidusBridge(ControlSurface):
                     self._set(clip, "end_marker", length)
             else:
                 if not hasattr(slot, "create_audio_clip"):
-                    return {"ok": False, "error": "Esta versão do Live não cria clipes de áudio no Session (precisa do Live 12)"}
+                    return {"ok": False, "error": "This version of Live cannot create audio clips in the Session view (needs Live 12)"}
                 slot.create_audio_clip(st["path"])
                 clip = slot.clip
                 if clip is not None:
@@ -348,7 +348,7 @@ class SonidusBridge(ControlSurface):
             setattr(obj, attr, value)
             return True
         except Exception as e:
-            self._log("Sonidus: não consegui definir %s=%r: %r" % (attr, value, e))
+            self._log("Sonidus: could not set %s=%r: %r" % (attr, value, e))
             return False
 
     def _whole_file(self, clip, seconds=None):
@@ -410,7 +410,7 @@ class SonidusBridge(ControlSurface):
                 try:
                     setattr(scene, attr, value)
                 except Exception as e:
-                    self._log("Sonidus: cena: não consegui definir %s: %r" % (attr, e))
+                    self._log("Sonidus: scene: could not set %s: %r" % (attr, e))
 
     def _cue_at(self, beat):
         for cue in self.song.cue_points:
@@ -447,7 +447,7 @@ class SonidusBridge(ControlSurface):
                 browser.load_item(item)
                 return item.name
         except Exception as e:
-            self._log("Sonidus: não consegui carregar um instrumento: %r" % (e,))
+            self._log("Sonidus: could not load an instrument: %r" % (e,))
         try:
             track.insert_device(spec["fallback"])
             return spec["fallback"]
@@ -484,7 +484,7 @@ class SonidusBridge(ControlSurface):
                 browser.load_item(item)
                 return item.name
         except Exception as e:
-            self._log("Sonidus: não consegui carregar um kit: %r" % (e,))
+            self._log("Sonidus: could not load a kit: %r" % (e,))
         try:
             track.insert_device("Drum Rack")
             return "Drum Rack vazio"

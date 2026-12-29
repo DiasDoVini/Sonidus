@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "I18n.h"
 #include "History.h"
 #include "LiveBridge.h"
 #include "SongAnalysis.h"
@@ -141,8 +142,8 @@ private:
     bool fitPending = true;
     int selectedTrack = -1;
 
-    juce::TextButton playButton, stopButton, zoomInButton { "+" }, zoomOutButton { "-" }, fitButton { "Ajustar" },
-        allToLiveButton { "Todas para o Live" }, sessionButton { "Para o Session" };
+    juce::TextButton playButton, stopButton, zoomInButton { "+" }, zoomOutButton { "-" }, fitButton { tr ("Adjust") },
+        allToLiveButton { tr ("All to Live") }, sessionButton { tr ("To the Session") };
     std::unique_ptr<Ruler> ruler;
     std::unique_ptr<ChordLane> chordLane;
     SongAnalysis analysis;

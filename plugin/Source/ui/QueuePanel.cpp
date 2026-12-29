@@ -1,4 +1,5 @@
 #include "QueuePanel.h"
+#include "I18n.h"
 #include "DropZone.h"
 #include "SeparatePanel.h"
 
@@ -46,9 +47,9 @@ namespace
 //==============================================================================
 StagedRow::StagedRow()
 {
-    iconButton (up, "up", "Subir");
-    iconButton (down, "down", "Descer");
-    iconButton (remove, "close", "Tirar da lista");
+    iconButton (up, "up", tr ("Up"));
+    iconButton (down, "down", tr ("Down"));
+    iconButton (remove, "close", tr ("Remove from list"));
     for (auto* b : { &up, &down, &remove })
         addAndMakeVisible (b);
     up.onClick = [this] { if (onMove) onMove (-1); };
@@ -93,13 +94,13 @@ void StagedRow::resized()
 //==============================================================================
 SongRow::SongRow (Session& s) : session (s)
 {
-    iconButton (up, "up", "Processar antes");
-    iconButton (down, "down", "Processar depois");
-    iconButton (cancel, "stop", "Cancela o que falta desta música (o que já terminou fica na Biblioteca)"_u, "ghost");
-    iconButton (retry, "refresh", "Roda de novo as etapas que falharam, foram puladas ou canceladas", "ghost");
-    iconButton (studio, "studio", "Abre os stems e MIDIs desta música no Estúdio"_u, "primary");
-    iconButton (folder, "folder", "Abre a pasta com os arquivos");
-    iconButton (remove, "close", "Tirar da fila (os arquivos continuam no disco)");
+    iconButton (up, "up", tr ("Process first"));
+    iconButton (down, "down", tr ("Process later"));
+    iconButton (cancel, "stop", tr ("Cancels what is left of this song (what already finished stays in the Library)"), "ghost");
+    iconButton (retry, "refresh", tr ("Re-runs the steps that failed, were skipped or cancelled"), "ghost");
+    iconButton (studio, "studio", tr ("Opens this song's stems and MIDIs in the Studio"), "primary");
+    iconButton (folder, "folder", tr ("Opens the folder with the files"));
+    iconButton (remove, "close", tr ("Remove from the queue (the files stay on disk)"));
     for (auto* b : { &up, &down, &cancel, &retry, &studio, &folder, &remove })
         addChildComponent (b);
 
@@ -143,19 +144,19 @@ void SongRow::update (const BatchSong& s, const std::vector<JobState>& jobs, con
         skipped += step.status == "skipped" ? 1 : 0;
     }
     if (state == "running")
-        statusText = (progress.activeLabel.isNotEmpty() ? progress.activeLabel + ": " + progress.activeMessage : juce::String ("Entre etapas"))
+        statusText = (progress.activeLabel.isNotEmpty() ? progress.activeLabel + ": " + progress.activeMessage : juce::String (tr ("Between steps")))
                      + (progress.remaining >= 1 ? "   ·   "_u + formatEta (progress.remaining) : juce::String());
     else if (state == "waiting")
-        statusText = "Na fila   ·   "_u + formatEta (progress.remaining);
+        statusText = tr ("Queued   ·   ") + formatEta (progress.remaining);
     else if (state == "done")
-        statusText = juce::String ("Pronta")
-                     + (skipped > 0 ? "   ·   "_u + juce::String (skipped) + (skipped == 1 ? " etapa pulada" : " etapas puladas") : juce::String());
+        statusText = juce::String (tr ("Done"))
+                     + (skipped > 0 ? "   ·   "_u + juce::String (skipped) + (skipped == 1 ? tr (" step skipped") : tr (" steps skipped")) : juce::String());
     else if (state == "partial")
-        statusText = "Pronta com " + juce::String (failed) + (failed == 1 ? " erro" : " erros");
+        statusText = tr ("Done with ") + juce::String (failed) + (failed == 1 ? tr (" error") : tr (" errors"));
     else if (state == "error")
-        statusText = "Falhou";
+        statusText = tr ("Failed");
     else
-        statusText = "Cancelada";
+        statusText = tr ("Cancelled");
 
     pills.clear();
     for (auto& step : song.steps)
@@ -172,11 +173,11 @@ void SongRow::update (const BatchSong& s, const std::vector<JobState>& jobs, con
                     suffix = " " + juce::String (juce::roundToInt (j.progress * 100.0f)) + "%";
         }
         else if (step.status == "skipped")
-            p.style = Chip::Style::neutral, suffix = " · pulada"_u;
+            p.style = Chip::Style::neutral, suffix = tr (" · skipped");
         else if (step.status == "error")
-            p.style = Chip::Style::warn, suffix = " · erro"_u;
+            p.style = Chip::Style::warn, suffix = tr (" · error");
         else if (step.status == "cancelled")
-            p.style = Chip::Style::neutral, suffix = " · cancelada"_u;
+            p.style = Chip::Style::neutral, suffix = tr (" · cancelled");
         else
             p.style = Chip::Style::outline;
         p.text = step.label + suffix;
@@ -272,12 +273,12 @@ void SongRow::resized()
 //==============================================================================
 QueuePanel::QueuePanel (Session& s, juce::var& st) : session (s), settings (st)
 {
-    iconButton (addFilesButton, "plus", "Escolher uma ou várias músicas (Ctrl/Shift para selecionar várias)"_u, "ghost");
-    iconButton (addFolderButton, "folder", "Todas as músicas de uma pasta (e subpastas)"_u, "ghost");
-    iconButton (clearStagedButton, "close", "Esvaziar a lista", "subtle");
-    iconButton (startButton, "play", "Coloca as músicas na fila, na ordem da lista"_u, "primary");
-    iconButton (clearDoneButton, "trash", "Tirar da lista as músicas que já terminaram (os arquivos ficam)"_u, "subtle");
-    iconButton (cancelAllButton, "stop", "Cancela tudo o que falta na fila"_u, "subtle");
+    iconButton (addFilesButton, "plus", tr ("Choose one or more songs (Ctrl/Shift to select several)"), "ghost");
+    iconButton (addFolderButton, "folder", tr ("All songs in a folder (and subfolders)"), "ghost");
+    iconButton (clearStagedButton, "close", tr ("Empty the list"), "subtle");
+    iconButton (startButton, "play", tr ("Queues the songs, in list order"), "primary");
+    iconButton (clearDoneButton, "trash", tr ("Remove the songs that already finished from the list (the files stay)"), "subtle");
+    iconButton (cancelAllButton, "stop", tr ("Cancels everything left in the queue"), "subtle");
     for (auto* b : { &addFilesButton, &addFolderButton, &clearStagedButton, &startButton, &clearDoneButton, &cancelAllButton })
         addAndMakeVisible (b);
     addFilesButton.onClick = [this] { chooseFiles (false); };
@@ -304,7 +305,7 @@ QueuePanel::QueuePanel (Session& s, juce::var& st) : session (s), settings (st)
     }
     auto saved = settings.getProperty ("separatePreset", "full6").toString();
     modelBox.setSelectedItemIndex (juce::jmax (0, modelIds.indexOf (saved)), juce::dontSendNotification);
-    modelBox.setTooltip ("Modelo de separação usado em cada música"_u);
+    modelBox.setTooltip (tr ("Separation model used on each song"));
     modelBox.onChange = [this]
     {
         if (auto* o = settings.getDynamicObject())
@@ -315,7 +316,7 @@ QueuePanel::QueuePanel (Session& s, juce::var& st) : session (s), settings (st)
     for (auto& t : followUpSteps())
     {
         auto* chip = stepChips.add (new Chip (t.name, Chip::Style::outline, stepIcon (t.id)));
-        chip->setTooltip (t.description + "  ·  stem "_u + t.input.replace ("|", " / "));
+        chip->setTooltip (t.description + tr ("  ·  stem ") + t.input.replace ("|", " / "));
         chip->onClick = [this, id = t.id]
         {
             auto steps = savedChainSteps (settings);
@@ -375,7 +376,7 @@ void QueuePanel::addFiles (const juce::Array<juce::File>& files)
 void QueuePanel::chooseFiles (bool folders)
 {
     auto from = staged.empty() ? juce::File::getSpecialLocation (juce::File::userMusicDirectory) : staged.back().file.getParentDirectory();
-    chooser = std::make_unique<juce::FileChooser> (folders ? "Escolha uma pasta com músicas"_u : "Escolha as músicas"_u, from,
+    chooser = std::make_unique<juce::FileChooser> (folders ? tr ("Choose a folder with songs") : tr ("Choose the songs"), from,
                                                    folders ? juce::String() : juce::String ("*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a"));
     auto chooserFlags = juce::FileBrowserComponent::openMode
                  | (folders ? juce::FileBrowserComponent::canSelectDirectories
@@ -431,7 +432,7 @@ void QueuePanel::rebuildStaged()
         };
     }
     auto n = (int) staged.size();
-    startButton.setButtonText (n == 1 ? juce::String ("Processar 1 música"_u) : "Processar " + juce::String (n) + " músicas"_u);
+    startButton.setButtonText (n == 1 ? juce::String (tr ("Process 1 song")) : tr ("Process ") + juce::String (n) + tr (" songs"));
     startButton.setVisible (n > 0);
     clearStagedButton.setVisible (n > 0);
     stagedView.setVisible (n > 0);
@@ -476,13 +477,13 @@ void QueuePanel::refreshQueue()
         remaining += songProgress (song, jobs, speeds).remaining;
     }
 
-    queueSummary = juce::String (done) + " de " + juce::String ((int) songs.size()) + " prontas";
+    queueSummary = juce::String (done) + " de " + juce::String ((int) songs.size()) + tr (" done");
     if (failed > 0)
-        queueSummary << "   ·   "_u << failed << " com erro";
+        queueSummary << "   ·   "_u << failed << tr (" with errors");
     if (active > 0 && remaining >= 1)
-        queueSummary << "   ·   "_u << formatEta (remaining) << " restantes";
+        queueSummary << "   ·   "_u << formatEta (remaining) << tr (" remaining");
     if (active > 0 && session.getEngine().getStatus() == EngineManager::Status::failed)
-        queueSummary << "   ·   pausada: IA com erro"_u;
+        queueSummary << tr ("    ·   paused: AI error");
     cancelAllButton.setEnabled (active > 0);
     clearDoneButton.setEnabled ((int) songs.size() > active);
 
@@ -535,16 +536,16 @@ void QueuePanel::paint (juce::Graphics& g)
     row1.setRight (modelBox.getX() - 100);
     g.setColour (Colours::textFaint);
     g.setFont (Type::small());
-    g.drawText (dragOver ? juce::String ("Pode soltar!") : "várias de uma vez, ou arraste músicas e pastas para cá"_u, row1,
+    g.drawText (dragOver ? juce::String (tr ("Drop it!")) : tr ("several at once, or drag songs and folders here"), row1,
                 juce::Justification::centredLeft, true);
     g.setColour (Colours::textDim);
-    g.drawText ("Separar com", modelBox.getBounds().translated (-100, 0).withWidth (92), juce::Justification::centredRight);
+    g.drawText (tr ("Separate with"), modelBox.getBounds().translated (-100, 0).withWidth (92), juce::Justification::centredRight);
     inner.removeFromTop (Space::md);
-    Paint::caption (g, "Depois, em cada uma", inner.removeFromTop (Chip::height + 6).withWidth (150));
+    Paint::caption (g, tr ("Then, on each one"), inner.removeFromTop (Chip::height + 6).withWidth (150));
 
     if (! songRows.isEmpty())
     {
-        Paint::caption (g, "Músicas na fila"_u, queueHeader.withWidth (130));
+        Paint::caption (g, tr ("Songs in the queue"), queueHeader.withWidth (130));
         g.setColour (Colours::textDim);
         g.setFont (Type::small());
         g.drawText (queueSummary, queueHeader.withTrimmedLeft (134).withRight (clearDoneButton.getX() - Space::md),

@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .config import DATA_DIR, DEFAULT_OUTPUT_DIR, DEFAULT_PORT, HOST, ensure_dirs
+from .i18n import t
 from .jobs import Job, JobManager
 
 log = logging.getLogger("sonidus.server")
@@ -110,7 +111,7 @@ def list_jobs():
 def get_job(job_id: str):
     job = manager().get(job_id)
     if not job:
-        raise HTTPException(404, "Job não encontrado")
+        raise HTTPException(404, t("Job not found"))
     return job.to_dict()
 
 
@@ -118,7 +119,7 @@ def get_job(job_id: str):
 def cancel_job(job_id: str):
     job = manager().cancel(job_id)
     if not job:
-        raise HTTPException(404, "Job não encontrado")
+        raise HTTPException(404, t("Job not found"))
     return job.to_dict()
 
 
@@ -139,7 +140,7 @@ def delete_history(entry_id: str, req: DeleteRequest):
 
     removed = history.delete(entry_id, req.delete_files)
     if not removed:
-        raise HTTPException(404, "Item não encontrado")
+        raise HTTPException(404, t("Item not found"))
     return {"removed": removed}
 
 
@@ -155,7 +156,7 @@ def _idle_watchdog(timeout: float) -> None:
         time.sleep(15)
         busy = state["manager"] is not None and state["manager"].busy()
         if not busy and time.time() - state["last_request"] > timeout:
-            log.info("Sem atividade por %.0f s, encerrando", timeout)
+            log.info("No activity for %.0f s, shutting down", timeout)
             os._exit(0)
 
 
@@ -178,7 +179,7 @@ def main() -> None:
 
     history.prune_missing()
     if (n := history.backfill()):
-        log.info("%d pastas antigas importadas para a biblioteca", n)
+        log.info("%d old folders imported into the library", n)
     if args.idle_timeout > 0:
         threading.Thread(target=_idle_watchdog, args=(args.idle_timeout,), daemon=True).start()
     # Warm up torch/model code in the background so the first job starts faster.

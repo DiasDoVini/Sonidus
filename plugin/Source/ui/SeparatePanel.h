@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DropZone.h"
+#include "I18n.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
 
@@ -33,12 +34,12 @@ private:
     void updateState();
 
     juce::var& settings;
-    DropZone drop { "Arraste uma música aqui (do Explorer ou do navegador do Live)\nou clique para escolher"_u };
+    DropZone drop { tr ("Drag a song here (from Explorer or Live's browser)\nor click to choose") };
     HistoryPicker picker;
     juce::Label presetLabel, presetDescription;
     juce::ComboBox preset;
-    juce::TextButton process { "Separar stems" };
-    juce::TextButton many { "Várias músicas…"_u };
+    juce::TextButton process { tr ("Separate stems") };
+    juce::TextButton many { tr ("Several songs…") };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SeparatePanel)
 };

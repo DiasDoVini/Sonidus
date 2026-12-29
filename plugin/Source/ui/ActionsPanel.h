@@ -5,7 +5,7 @@
 namespace sonidus
 {
 
-/** The Estúdio's right column: the suggested next step, then what can be done with the selected lane and
+/** The Studio's right column: the suggested next step, then what can be done with the selected lane and
     with the whole song, all from the ActionRegistry. Collapses to a strip of icons for small windows. */
 class ActionsPanel : public juce::Component
 {

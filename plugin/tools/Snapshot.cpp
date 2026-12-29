@@ -127,11 +127,11 @@ public:
 
         // Fake history so the results list has content.
         auto demo = juce::JSON::parse (juce::String::fromUTF8 (R"json([
-          {"localId":"a","type":"separate","title":"Aquele Abraço  ·  Stems","status":"done","message":"Concluído · sem conteúdo: Piano",
+          {"localId":"a","type":"separate","title":"Example Song  ·  Stems","status":"done","message":"Done · no content: Piano",
            "outputs":[{"kind":"audio","name":"Lead Vocals","path":"C:/x/a.wav"},{"kind":"audio","name":"Backing Vocals","path":"C:/x/b.wav"},
                       {"kind":"audio","name":"Drums","path":"C:/x/c.wav"},{"kind":"audio","name":"Bass","path":"C:/x/d.wav"},
                       {"kind":"audio","name":"Guitar","path":"C:/x/e.wav"},{"kind":"audio","name":"Other","path":"C:/x/f.wav"}]},
-          {"localId":"b","type":"drums2midi","title":"Aquele Abraço  ·  Bateria → MIDI","status":"done","message":"Concluído",
+          {"localId":"b","type":"drums2midi","title":"Example Song  ·  Drums → MIDI","status":"done","message":"Done",
            "outputs":[{"kind":"midi","name":"Drums MIDI (2669 notas, 116.0 BPM)","path":"C:/x/g.mid"},{"kind":"audio","name":"Kick","path":"C:/x/h.wav"}]}
         ])json"));
         for (auto a : args)
@@ -158,7 +158,7 @@ public:
                 juce::Logger::writeToLog ("fx preset " + presets[(size_t) idx].first + " on entry " + id);
             }
         if (queueFiles.isEmpty())
-            processor->getSession().submit ("separate", juce::File ("C:/Musicas/Ao Vivo - Ensaio.wav"), juce::var (new juce::DynamicObject()));
+            processor->getSession().submit ("separate", juce::File ("C:/Music/Live - Rehearsal.wav"), juce::var (new juce::DynamicObject()));
 
         editor.reset (processor->createEditor());
         editor->setSize (snapshotSize.x, snapshotSize.y);

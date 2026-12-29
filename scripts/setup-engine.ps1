@@ -11,7 +11,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $engine = Join-Path $root "engine"
 
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-    Write-Host "Instalando uv..."
+    Write-Host "Installing uv..."
     winget install --id astral-sh.uv -e --silent --accept-package-agreements --accept-source-agreements
     $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 }
@@ -37,4 +37,4 @@ $settings = if (Test-Path $settingsFile) { Get-Content -Raw $settingsFile | Conv
 $settings | Add-Member -Force -NotePropertyName engineDir -NotePropertyValue $engine
 $settings | ConvertTo-Json | Out-File -Encoding utf8 $settingsFile
 
-Write-Host "Engine pronta em $engine"
+Write-Host "Engine ready in $engine"

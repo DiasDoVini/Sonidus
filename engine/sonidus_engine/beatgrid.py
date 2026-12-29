@@ -117,9 +117,9 @@ def analyze(rhythm_source: Path, extra_sources: list[Path] | None = None) -> Gri
             if len(g.beats) >= 8 and len(g.downbeats) >= 2:
                 g.number_beats()
                 return g
-            log.warning("analyze_rhythm devolveu uma grade vazia; usando o rastreador próprio")
+            log.warning("analyze_rhythm returned an empty grid; using the built-in tracker")
         except Exception:
-            log.exception("analyze_rhythm falhou; usando o rastreador próprio")
+            log.exception("analyze_rhythm failed; using the built-in tracker")
     return track(rhythm_source, extra_sources or [])
 
 
@@ -206,7 +206,7 @@ def track(rhythm_source: Path, extra_sources: list[Path]) -> Grid:
     downbeats = [float(b) for i, b in enumerate(beats) if (i - phase) % ts == 0]
     g = Grid(bpm, [float(b) for b in beats], downbeats, ts, "simple")
     g.number_beats()
-    log.info("Grade: %.1f BPM, %d tempos, %d compassos de %d", bpm, len(beats), len(downbeats), ts)
+    log.info("Grid: %.1f BPM, %d beats, %d bars of %d", bpm, len(beats), len(downbeats), ts)
     return g
 
 
@@ -317,5 +317,5 @@ def _meter_and_phase(beats: np.ndarray, rhythm_source: Path, extra_sources: list
         best[ts] = (means[p] - max(others), p)
     # 3/4 only when it is clearly the better fit: most worship songs are in 4.
     ts = 3 if best[3][0] > best[4][0] * 1.5 + 0.15 else 4
-    log.info("Compasso: 4/4 contraste %.2f, 3/4 contraste %.2f -> %d", best[4][0], best[3][0], ts)
+    log.info("Meter: 4/4 contrast %.2f, 3/4 contrast %.2f -> %d", best[4][0], best[3][0], ts)
     return ts, best[ts][1]

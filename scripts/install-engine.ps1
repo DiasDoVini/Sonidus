@@ -13,10 +13,10 @@ Assert-RealAppData -Force:$Force
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $Source) { $Source = Join-Path $root "engine" }
 if (-not $Dest) { $Dest = Join-Path $env:LOCALAPPDATA "Sonidus\engine" }
-if (-not (Test-Path (Join-Path $Source "sonidus_engine"))) { throw "Engine não encontrada em $Source" }
+if (-not (Test-Path (Join-Path $Source "sonidus_engine"))) { throw "Engine not found in $Source" }
 
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-    Write-Host "Instalando uv..."
+    Write-Host "Installing uv..."
     winget install --id astral-sh.uv -e --silent --accept-package-agreements --accept-source-agreements
     $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 }
@@ -42,16 +42,16 @@ $env:UV_PYTHON_INSTALL_DIR = Join-Path $Dest ".python"
 Push-Location $Dest
 try {
     uv python install 3.12
-    if ($LASTEXITCODE -ne 0) { throw "uv python install falhou" }
+    if ($LASTEXITCODE -ne 0) { throw "uv python install failed" }
     uv sync --frozen --no-dev --python-preference only-managed
-    if ($LASTEXITCODE -ne 0) { throw "uv sync falhou" }
+    if ($LASTEXITCODE -ne 0) { throw "uv sync failed" }
 } finally {
     Pop-Location
 }
 
 $python = Join-Path $Dest ".venv\Scripts\python.exe"
 & $python -E -c "import sonidus_engine.server"
-if ($LASTEXITCODE -ne 0) { throw "A engine instalada não abre: $python -E -c 'import sonidus_engine.server'" }
+if ($LASTEXITCODE -ne 0) { throw "The installed engine does not start: $python -E -c 'import sonidus_engine.server'" }
 
 # Point the plugin here; other settings (e.g. "soundFont") are kept.
 $settingsDir = Join-Path $env:APPDATA "Sonidus"
@@ -61,4 +61,4 @@ $settings = if (Test-Path $settingsFile) { Get-Content -Raw $settingsFile | Conv
 $settings | Add-Member -Force -NotePropertyName engineDir -NotePropertyValue $Dest
 $settings | ConvertTo-Json | Out-File -Encoding utf8 $settingsFile
 
-Write-Host "Engine instalada em $Dest"
+Write-Host "Engine installed in $Dest"

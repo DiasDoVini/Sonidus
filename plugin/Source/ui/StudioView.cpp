@@ -1,4 +1,5 @@
 #include "StudioView.h"
+#include "I18n.h"
 #include "../NoteInstruments.h"
 #include "ChordLane.h"
 #include "MidiInstruments.h"
@@ -32,14 +33,14 @@ namespace
         switch (pitch)
         {
             case 35: case 36: return "Kick";
-            case 38: case 40: return "Caixa";
+            case 38: case 40: return tr ("Snare");
             case 42: case 44: return "HH";
-            case 46: return "HH aberto";
+            case 46: return tr ("Open HH");
             case 49: case 57: return "Crash";
             case 51: case 59: return "Ride";
-            case 50: case 48: return "Tom 1";
-            case 47: case 45: return "Tom 2";
-            case 43: case 41: return "Surdo";
+            case 50: case 48: return tr ("Tom 1");
+            case 47: case 45: return tr ("Tom 2");
+            case 43: case 41: return tr ("Floor tom");
             default: return juce::MidiMessage::getMidiNoteName (pitch, true, true, 3);
         }
     }
@@ -57,7 +58,7 @@ namespace
     {
         auto label = outputName.upToFirstOccurrenceOf (" MIDI", false, true).trim();
         if (midiKindOf (outputName) == "drums")
-            return "MIDI Bateria";
+            return tr ("MIDI Drums");
         // A transposed copy keeps its tag ("Bass MIDI [Tom D]" -> "MIDI Baixo [Tom D]").
         auto tag = outputName.fromFirstOccurrenceOf (" [", true, false);
         return noteinstruments::laneName (label) + tag;
@@ -145,7 +146,7 @@ public:
     explicit DragGrip (juce::File f) : file (std::move (f))
     {
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-        setTooltip ("Arraste para uma faixa do Live ou para o Explorer"_u);
+        setTooltip (tr ("Drag onto a Live track or into Explorer"));
     }
 
     void paint (juce::Graphics& g) override
@@ -195,7 +196,7 @@ public:
         soloButton.setColour (juce::TextButton::buttonOnColourId, Colours::ok.darker (0.3f));
         muteButton.setToggleState (t.mute, juce::dontSendNotification);
         soloButton.setToggleState (t.solo, juce::dontSendNotification);
-        muteButton.setTooltip ("Mudo");
+        muteButton.setTooltip (tr ("Muted"));
         soloButton.setTooltip ("Solo");
         muteButton.onClick = [this] { view.setTrackMute (index, muteButton.getToggleState()); };
         soloButton.onClick = [this] { view.setTrackSolo (index, soloButton.getToggleState()); };
@@ -205,12 +206,12 @@ public:
         gain.setRange (0.0, 1.5, 0.01);
         gain.setValue (t.gain, juce::dontSendNotification);
         gain.setDoubleClickReturnValue (true, 1.0);
-        gain.setTooltip ("Volume (duplo clique volta a 100%)");
+        gain.setTooltip (tr ("Volume (double-click resets to 100%)"));
         gain.onValueChange = [this] { view.setTrackGain (index, (float) gain.getValue()); };
 
         moreButton.getProperties().set ("icon", "more");
         moreButton.getProperties().set ("variant", "subtle");
-        moreButton.setTooltip ("Ações desta pista"_u);
+        moreButton.setTooltip (tr ("Actions for this track"));
         moreButton.onClick = [this]
         {
             view.selectTrack (index);
@@ -220,7 +221,7 @@ public:
         addAndMakeVisible (moreButton);
 
         liveButton.setColour (juce::TextButton::buttonColourId, Colours::accentDim);
-        liveButton.setTooltip ("Cria uma faixa no Ableton com este arquivo, no compasso 1"_u);
+        liveButton.setTooltip (tr ("Creates a track in Ableton with this file, at bar 1"));
         liveButton.onClick = [this] { view.sendToLive (index); };
         addAndMakeVisible (liveButton);
         addAndMakeVisible (grip);
@@ -230,9 +231,8 @@ public:
         {
             instrumentButton.getProperties().set ("variant", "subtle");
             instrumentButton.setTooltip (view.midiUsesFallbackSynth()
-                ? "Instrumento desta pista. Sem banco GM instalado: tocando com o sintetizador interno "
-                  "(rode scripts\\get-soundfont.ps1 para os timbres reais)"_u
-                : "Instrumento que toca esta pista no Estúdio"_u);
+                ? tr ("This track's instrument. No GM sound bank installed: playing with the built-in synth (run scripts\\get-soundfont.ps1 for the real sounds)")
+                : tr ("Instrument that plays this track in the Studio"));
             instrumentButton.onClick = [this]
             {
                 juce::Component::SafePointer<TrackRow> safe (this);
@@ -247,7 +247,7 @@ public:
         }
         else
         {
-            fxButton.setTooltip ("Efeitos desta pista: EQ, compressor, reverb, delay… (ouve na hora; \"Aplicar\" cria uma nova pista)"_u);
+            fxButton.setTooltip (tr ("This track's effects: EQ, compressor, reverb, delay… (heard instantly; \"Apply\" creates a new track)"));
             fxButton.onClick = [this] { view.toggleFx (index); };
             addAndMakeVisible (fxButton);
             refreshFx();
@@ -257,12 +257,12 @@ public:
         if (transcription.isNotEmpty())
         {
             midiButton.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
-            midiButton.setTooltip (transcription == "drums" ? "Transcreve esta bateria para MIDI"_u
-                                   : transcription == "bass" ? "Transcreve este baixo para MIDI"_u
-                                   : transcription == "guitar" ? "Transcreve esta guitarra para MIDI"_u
-                                   : transcription == "other" ? "Transcreve estes instrumentos (synth, pad, cordas) para MIDI"_u
-                                   : transcription == "vocals" ? "Transcreve a melodia desta voz para MIDI"_u
-                                                             : "Transcreve este teclado para MIDI"_u);
+            midiButton.setTooltip (transcription == "drums" ? tr ("Transcribes these drums to MIDI")
+                                   : transcription == "bass" ? tr ("Transcribes this bass to MIDI")
+                                   : transcription == "guitar" ? tr ("Transcribes this guitar to MIDI")
+                                   : transcription == "other" ? tr ("Transcribes these instruments (synth, pad, strings) to MIDI")
+                                   : transcription == "vocals" ? tr ("Transcribes this vocal melody to MIDI")
+                                                             : tr ("Transcribes these keys to MIDI"));
             midiButton.onClick = [this, transcription]
             {
                 if (transcription == "drums")
@@ -368,7 +368,7 @@ public:
         {
             g.setColour (Colours::textDim);
             g.setFont (juce::FontOptions (12.0f));
-            g.drawText ("Carregando forma de onda…"_u, lane, juce::Justification::centred);
+            g.drawText (tr ("Loading waveform…"), lane, juce::Justification::centred);
         }
     }
 
@@ -453,7 +453,7 @@ public:
     {
         auto* p = instruments::find (track().instrument);
         instrumentButton.getProperties().set ("icon", p != nullptr && p->drums ? "drums" : "keys");
-        instrumentButton.setButtonText ((p != nullptr ? juce::String::fromUTF8 (p->name) : juce::String ("Instrumento")) + "  ▾"_u);
+        instrumentButton.setButtonText ((p != nullptr ? p->name : juce::String (tr ("Instrument"))) + "  ▾"_u);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -496,7 +496,7 @@ private:
     StudioView& view;
     int index;
     DragGrip grip;
-    juce::TextButton muteButton { "M" }, soloButton { "S" }, liveButton { "+ Live" }, midiButton { "→ MIDI"_u }, fxButton { "FX" }, moreButton, instrumentButton;
+    juce::TextButton muteButton { "M" }, soloButton { "S" }, liveButton { tr ("+ Live") }, midiButton { tr ("→ MIDI") }, fxButton { "FX" }, moreButton, instrumentButton;
     juce::Slider gain;
 };
 
@@ -547,11 +547,10 @@ StudioView::StudioView (StemPlayer& p, HistoryStore& h) : player (p), history (h
     zoomOutButton.onClick = [this] { zoomAround (1.0 / 1.5, player.getPosition()); };
     fitButton.onClick = [this] { fitPending = true; resized(); };
     allToLiveButton.setColour (juce::TextButton::buttonColourId, Colours::accentDim);
-    allToLiveButton.setTooltip ("Cria uma faixa no Ableton para cada pista não mutada, todas no compasso 1"_u);
+    allToLiveButton.setTooltip (tr ("Creates an Ableton track for each unmuted track, all at bar 1"));
     allToLiveButton.onClick = [this] { sendAllToLive(); };
     sessionButton.setColour (juce::TextButton::buttonColourId, Colours::accentDim);
-    sessionButton.setTooltip ("Põe esta música numa linha do Session do Live (repertório): cada stem na faixa com o "
-                              "mesmo nome, criando as que faltarem, e a linha com o nome e o andamento da música"_u);
+    sessionButton.setTooltip (tr ("Puts this song on a Session row in Live (setlist): each stem on the track with the same name, creating any that are missing, and the row with the song's name and tempo"));
     sessionButton.onClick = [this] { sendToSession(); };
     for (auto* b : { &playButton, &stopButton, &zoomInButton, &zoomOutButton, &fitButton, &allToLiveButton, &sessionButton })
         addAndMakeVisible (b);
@@ -568,10 +567,10 @@ StudioView::StudioView (StemPlayer& p, HistoryStore& h) : player (p), history (h
     zoomOutButton.setButtonText ({});
     stopButton.setButtonText ({});
     fitButton.setButtonText ({});
-    stopButton.setTooltip ("Parar e voltar ao começo");
-    zoomInButton.setTooltip ("Aproximar (Ctrl + roda do mouse)");
-    zoomOutButton.setTooltip ("Afastar");
-    fitButton.setTooltip ("Mostrar a música inteira"_u);
+    stopButton.setTooltip (tr ("Stop and return to the start"));
+    zoomInButton.setTooltip (tr ("Zoom in (Ctrl + mouse wheel)"));
+    zoomOutButton.setTooltip (tr ("Zoom out"));
+    fitButton.setTooltip (tr ("Show the whole song"));
 
     history.addChangeListener (this);
     startTimerHz (30);
@@ -627,7 +626,7 @@ void StudioView::open (const juce::String& requestedId)
     if (entry == nullptr)
     {
         close();
-        notify ("Esse processamento não está mais na biblioteca"_u, true);
+        notify (tr ("This job is no longer in the library"), true);
         return;
     }
 
@@ -668,7 +667,7 @@ void StudioView::open (const juce::String& requestedId)
             addOutput (o, false);
     // A transcription of an imported file: show the original audio as reference.
     if (entry->isTranscription() && juce::File (entry->source).existsAsFile())
-        addOutput ({ "audio", "Original", juce::File (entry->source) }, false);
+        addOutput ({ "audio", tr ("Original"), juce::File (entry->source) }, false);
     bool seenClick = false;
     for (auto* child : history.childrenOf (entry->id))
     {
@@ -731,7 +730,7 @@ void StudioView::open (const juce::String& requestedId)
 
     const bool hasMidi = std::any_of (tracks.begin(), tracks.end(), [] (auto& t) { return t->isMidi; });
     if ((! audioFiles.isEmpty() || hasMidi) && ! player.load (audioFiles))
-        notify ("Não consegui abrir os áudios deste processamento"_u, true);
+        notify (tr ("Could not open this job's audio"), true);
 
     // MIDI lanes play through instruments, in the same mix as the stems. They start muted (they double
     // the stem they came from) unless this song remembers otherwise.
@@ -825,7 +824,7 @@ void StudioView::changeListenerCallback (juce::ChangeBroadcaster* source)
                     auto id = awaitingRender;
                     awaitingRender.clear();
                     open (id);
-                    notify ("Click e guia renderizados com as seções novas"_u);
+                    notify (tr ("Click and guide rendered with the new sections"));
                     return;
                 }
         }
@@ -834,7 +833,7 @@ void StudioView::changeListenerCallback (juce::ChangeBroadcaster* source)
         if (history.find (openId) == nullptr)
         {
             close();
-            notify ("O processamento aberto foi removido da biblioteca"_u);
+            notify (tr ("The open job was removed from the library"));
             return;
         }
         // A new derived job (e.g. Drums -> MIDI just finished) adds lanes; a re-render replaces some.
@@ -878,7 +877,7 @@ void StudioView::renderGuides()
     auto input = guideGrid.input();
     if (! input.existsAsFile())
     {
-        notify ("O arquivo usado para gerar as guias não existe mais"_u, true);
+        notify (tr ("The file used to generate the guides no longer exists"), true);
         return;
     }
     auto* o = new juce::DynamicObject();
@@ -1058,7 +1057,7 @@ void StudioView::sendToLive (int index)
 {
     if (live->getStatus() == LiveBridge::Status::unavailable)
     {
-        notify ("Ableton não encontrado. Ative o Control Surface \"Sonidus\" em Preferências → Link, Tempo & MIDI"_u, true);
+        notify (tr ("Ableton not found. Activate the \"Sonidus\" Control Surface in Preferences → Link, Tempo & MIDI"), true);
         return;
     }
     auto& t = *tracks[(size_t) index];
@@ -1068,7 +1067,7 @@ void StudioView::sendToLive (int index)
         if (safe != nullptr)
             safe->notify (msg, ! ok);
     };
-    notify ("Enviando \"" + t.name + "\" para o Live…"_u);
+    notify (tr ("Sending \"") + t.name + tr ("\" to Live…"));
     if (t.isMidi)
         live->importMidi (title + " - " + t.name, t.file, t.midiKind, done);
     else
@@ -1113,7 +1112,7 @@ void StudioView::toggleFx (int index)
         opts->setProperty ("chain", fx.toVar());
         if (safe->onSubmit)
             safe->onSubmit ("fx", stem, juce::var (opts));
-        safe->notify ("\"" + laneName + " FX\" renderizada — aparece aqui como nova pista em instantes"_u);
+        safe->notify ("\"" + laneName + tr (" FX\" rendered — it shows up here as a new track in a moment"));
     };
     addAndMakeVisible (*fxEditor);
     resized();
@@ -1129,14 +1128,14 @@ void StudioView::sendAllToLive()
             ++n;
         }
     if (n == 0)
-        notify ("Todas as pistas estão mutadas"_u, true);
+        notify (tr ("All tracks are muted"), true);
 }
 
 void StudioView::sendToSession()
 {
     if (live->getStatus() == LiveBridge::Status::unavailable)
     {
-        notify ("Ableton não encontrado. Ative o Control Surface \"Sonidus\" em Preferências → Link, Tempo & MIDI"_u, true);
+        notify (tr ("Ableton not found. Activate the \"Sonidus\" Control Surface in Preferences → Link, Tempo & MIDI"), true);
         return;
     }
     // The edited grid of Click e guias is the most exact tempo; otherwise the BPM e tom analysis; otherwise the
@@ -1157,7 +1156,7 @@ void StudioView::sendToSession()
                     bpm = 60.0 / juce::jmax (1.0e-3, tempos.getEventPointer (0)->message.getTempoSecondsPerQuarterNote());
             }
 
-    // Every stem and every MIDI lane, as it is in the Estúdio: a muted lane becomes a deactivated clip (switch
+    // Every stem and every MIDI lane, as it is in the Studio: a muted lane becomes a deactivated clip (switch
     // it on with the clip's activator in Live). Extra audio versions (kit pieces, FX renders, cleaned or
     // transposed copies) only when they are playing, so the set list doesn't fill up with silent columns.
     juce::Array<juce::var> stems;
@@ -1185,11 +1184,11 @@ void StudioView::sendToSession()
     }
     if (stems.isEmpty())
     {
-        notify ("Nenhuma pista para o Session"_u, true);
+        notify (tr ("No track for the Session"), true);
         return;
     }
     juce::Component::SafePointer<StudioView> safe (this);
-    notify ("Enviando \"" + title + "\" para o Session do Live…"_u);
+    notify (tr ("Sending \"") + title + tr ("\" to the Live Session…"));
     live->sessionSong (title, bpm, signature, juce::var (stems), [safe] (bool ok, const juce::String& msg)
     {
         if (safe != nullptr)
@@ -1241,17 +1240,16 @@ void StudioView::paint (juce::Graphics& g)
     {
         g.setColour (Colours::text);
         g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-        g.drawText ("Estúdio"_u, getLocalBounds().removeFromTop (40), juce::Justification::centredLeft);
+        g.drawText (tr ("Studio"), getLocalBounds().removeFromTop (40), juce::Justification::centredLeft);
         g.setColour (Colours::textDim);
         g.setFont (juce::FontOptions (14.0f));
         if (awaitingRender.isNotEmpty())
         {
-            g.drawFittedText ("Renderizando o click e a guia com as seções editadas… a música volta aqui em seguida."_u,
+            g.drawFittedText (tr ("Rendering the click and guide with the edited sections… the song comes back here afterwards."),
                               getLocalBounds().reduced (40), juce::Justification::centred, 2);
             return;
         }
-        g.drawFittedText ("Abra um processamento na Biblioteca (ou em Resultados) para ver as pistas, ouvir os stems "
-                          "juntos ou separados e mandar cada um para o Live."_u,
+        g.drawFittedText (tr ("Open a job in the Library (or in Results) to see the tracks, listen to the stems together or solo and send each one to Live."),
                           getLocalBounds().reduced (40), juce::Justification::centred, 3);
         return;
     }
@@ -1261,7 +1259,7 @@ void StudioView::paint (juce::Graphics& g)
     g.drawText (title, titleArea.withHeight (30), juce::Justification::bottomLeft, true);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (12.5f));
-    g.drawText (outputInfo.isEmpty() ? subtitle : subtitle + "  ·  Saída: "_u + outputInfo,
+    g.drawText (outputInfo.isEmpty() ? subtitle : subtitle + tr ("  ·  Output: ") + outputInfo,
                 titleArea.withTrimmedTop (30), juce::Justification::topLeft, true);
 
     // Time readout between the transport and zoom buttons.
@@ -1281,8 +1279,8 @@ void StudioView::paint (juce::Graphics& g)
         g.fillEllipse (pill.toFloat().removeFromLeft (24).withSizeKeepingCentre (8, 8));
         g.setColour (Colours::text);
         g.setFont (juce::FontOptions (12.5f));
-        g.drawText (status == LiveBridge::Status::connected ? juce::String ("Live conectado")
-                                                            : "Live desconectado"_u,
+        g.drawText (status == LiveBridge::Status::connected ? juce::String (tr ("Live connected"))
+                                                            : tr ("Live disconnected"),
                     pill.withTrimmedLeft (22), juce::Justification::centredLeft);
     }
 
@@ -1291,7 +1289,7 @@ void StudioView::paint (juce::Graphics& g)
     g.fillRect (0, 56, headerWidth, rulerHeight);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (11.5f).withStyle ("Bold"));
-    g.drawText ("PISTAS  (" + juce::String ((int) tracks.size()) + ")", 10, 56, headerWidth - 20, rulerHeight,
+    g.drawText (tr ("TRACKS  (") + juce::String ((int) tracks.size()) + ")", 10, 56, headerWidth - 20, rulerHeight,
                 juce::Justification::centredLeft);
 
     // Left of the chord strip: what the song is (BPM, key, meter).
@@ -1301,7 +1299,7 @@ void StudioView::paint (juce::Graphics& g)
     g.setColour (Colours::outline);
     g.fillRect (laneHead.removeFromBottom (1));
     g.setColour (Colours::textDim);
-    g.drawText ("ACORDES", laneHead.withTrimmedLeft (10).withWidth (80), juce::Justification::centredLeft);
+    g.drawText (tr ("CHORDS"), laneHead.withTrimmedLeft (10).withWidth (80), juce::Justification::centredLeft);
     if (analysis.hasRhythm())
     {
         g.setColour (Colours::text);

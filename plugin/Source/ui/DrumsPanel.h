@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DropZone.h"
+#include "I18n.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
 
@@ -31,13 +32,13 @@ private:
     juce::var& settings;
     std::function<double()> hostBpm;
 
-    DropZone drop { "Arraste a faixa de bateria (ou a música inteira) aqui\nou clique para escolher"_u };
+    DropZone drop { tr ("Drag the drum track (or the whole song) here\nor click to choose") };
     HistoryPicker picker;
     juce::Label sourceLabel, sensLabel, sensValue, bpmLabel;
     juce::ComboBox source;
     juce::Slider sensitivity { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
-    juce::ToggleButton useHostBpm, exportPieces { "Exportar peças como áudio (kick, caixa, tons, chimbal…)"_u };
-    juce::TextButton process { "Converter para MIDI" };
+    juce::ToggleButton useHostBpm, exportPieces { tr ("Export pieces as audio (kick, snare, toms, hi-hat…)") };
+    juce::TextButton process { tr ("Convert to MIDI") };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DrumsPanel)
 };

@@ -1,11 +1,12 @@
 #include "CommandPalette.h"
+#include "I18n.h"
 
 namespace sonidus
 {
 
 namespace
 {
-    /** Lowercase without accents, so "musica" finds "Música". */
+    /** Lowercase without accents, so "musica" finds "Song". */
     juce::String fold (const juce::String& s)
     {
         static const juce::String from = juce::String::fromUTF8 ("áàâãäéèêëíìîïóòôõöúùûüçñ");
@@ -37,7 +38,7 @@ namespace
 
 CommandPalette::CommandPalette()
 {
-    input.setTextToShowWhenEmpty ("Buscar música, ferramenta ou ação…"_u, Colours::textFaint);
+    input.setTextToShowWhenEmpty (tr ("Search songs, tools or actions…"), Colours::textFaint);
     input.setFont (juce::FontOptions (16.0f));
     input.setIndents (40, 15);
     input.setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
@@ -173,7 +174,7 @@ void CommandPalette::paint (juce::Graphics& g)
     {
         g.setColour (Colours::textFaint);
         g.setFont (Type::body());
-        g.drawText ("Nada encontrado", rowBounds (0), juce::Justification::centred);
+        g.drawText (tr ("Nothing found"), rowBounds (0), juce::Justification::centred);
         return;
     }
 
@@ -252,21 +253,22 @@ void CommandPalette::mouseUp (const juce::MouseEvent& e)
 //==============================================================================
 namespace
 {
-    struct Shortcut { const char* keys; const char* what; };
-    const Shortcut shortcuts[] = {
-        { "Ctrl K", "Buscar música, ferramenta ou ação" },
-        { "Ctrl O", "Escolher uma música para separar" },
-        { "Ctrl 1 … 5", "Início · Biblioteca · Estúdio · Fila · Ferramentas" },
-        { "Esc", "Voltar / fechar" },
-        { "Espaço", "Tocar / pausar (Estúdio)" },
-        { "Home", "Voltar ao começo da música" },
-        { "↑ ↓", "Selecionar pista" },
-        { "M", "Converter a pista selecionada para MIDI" },
-        { "L", "Criar a pista selecionada no Live" },
-        { "Shift L", "Todas as pistas para o Live" },
-        { "A", "Mostrar / recolher o painel de ações" },
-        { "?", "Esta lista" },
-    };
+    struct Shortcut { juce::String keys; juce::String what; };
+    std::vector<Shortcut> makeShortcuts() { return {
+        { "Ctrl K", tr ("Search songs, tools or actions") },
+        { "Ctrl O", tr ("Choose a song to separate") },
+        { tr ("Ctrl 1 … 5"), tr ("Home · Library · Studio · Queue · Tools") },
+        { "Esc", tr ("Back / close") },
+        { tr ("Space"), tr ("Play / pause (Studio)") },
+        { "Home", tr ("Back to the start of the song") },
+        { juce::String::fromUTF8 ("↑ ↓"), tr ("Select track") },
+        { "M", tr ("Convert the selected track to MIDI") },
+        { "L", tr ("Create the selected track in Live") },
+        { "Shift L", tr ("All tracks to Live") },
+        { "A", tr ("Show / collapse the actions panel") },
+        { "?", tr ("This list") },
+    }; }
+    const std::vector<Shortcut>& shortcuts() { static const auto list = makeShortcuts(); return list; }
 }
 
 ShortcutsSheet::ShortcutsSheet()
@@ -285,7 +287,7 @@ bool ShortcutsSheet::keyPressed (const juce::KeyPress&)
 void ShortcutsSheet::paint (juce::Graphics& g)
 {
     dimBackdrop (g, getLocalBounds());
-    auto rows = (int) std::size (shortcuts);
+    auto rows = (int) shortcuts().size();
     auto box = getLocalBounds().withSizeKeepingCentre (juce::jmin (520, getWidth() - 40), 70 + rows * 32 + 20);
     paintBox (g, box);
     auto r = box.reduced (Space::xl, Space::lg);
@@ -294,16 +296,16 @@ void ShortcutsSheet::paint (juce::Graphics& g)
     head.removeFromLeft (Space::sm);
     g.setColour (Colours::text);
     g.setFont (Type::title());
-    g.drawText ("Atalhos de teclado", head, juce::Justification::centredLeft);
+    g.drawText (tr ("Keyboard shortcuts"), head, juce::Justification::centredLeft);
     r.removeFromTop (Space::sm);
-    for (auto& s : shortcuts)
+    for (auto& s : shortcuts())
     {
         auto row = r.removeFromTop (32);
         auto keys = row.removeFromLeft (110);
-        Paint::kbd (g, juce::String::fromUTF8 (s.keys), keys.withWidth (Paint::textWidth (juce::String::fromUTF8 (s.keys), juce::FontOptions (10.5f).withStyle ("Bold")) + 10), Colours::textDim);
+        Paint::kbd (g, s.keys, keys.withWidth (Paint::textWidth (s.keys, juce::FontOptions (10.5f).withStyle ("Bold")) + 10), Colours::textDim);
         g.setColour (Colours::text);
         g.setFont (Type::body());
-        g.drawText (juce::String::fromUTF8 (s.what), row, juce::Justification::centredLeft, true);
+        g.drawText (s.what, row, juce::Justification::centredLeft, true);
     }
 }
 

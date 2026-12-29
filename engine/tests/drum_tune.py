@@ -79,7 +79,7 @@ def main():
                     near = [(round(t - p_t, 3), GROUP.get(n)) for t, n, _ in truth if abs(t - p_t) <= 0.05]
                     lv = {q: round(drums._level_db(audio[q], p_t), 1) for q in audio}
                     print(f"   FP {g} t={p_t:.3f} near={near} levels={lv}")
-    print(f"F1 médio: {np.mean(f1s):.3f}")
+    print(f"Mean F1: {np.mean(f1s):.3f}")
 
 
 if __name__ == "__main__":

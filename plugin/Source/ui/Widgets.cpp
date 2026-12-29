@@ -1,4 +1,5 @@
 #include "Widgets.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -222,9 +223,9 @@ juce::String friendlyDate (double seconds)
     auto now = juce::Time::getCurrentTime();
     auto dayStart = juce::Time (now.getYear(), now.getMonth(), now.getDayOfMonth(), 0, 0);
     if (t >= dayStart)
-        return "hoje " + t.formatted ("%H:%M");
+        return tr ("today ") + t.formatted ("%H:%M");
     if (t >= dayStart - juce::RelativeTime::days (1))
-        return "ontem " + t.formatted ("%H:%M");
+        return tr ("yesterday ") + t.formatted ("%H:%M");
     return t.formatted ("%d/%m/%Y");
 }
 

@@ -1,4 +1,5 @@
 #include "NavRail.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -31,7 +32,7 @@ public:
         auto iconArea = r.removeFromTop (r.getHeight() * 0.62f).withTrimmedTop (6.0f);
         Icons::draw (g, item.icon, iconArea.withSizeKeepingCentre (20.0f, 20.0f), colour);
         g.setColour (colour);
-        g.setFont (juce::FontOptions (10.5f).withStyle (on ? "Bold" : "Regular"));
+        g.setFont (juce::FontOptions (10.5f).withStyle (on ? "Bold" : tr ("Regular")));
         g.drawText (item.label, r.withTrimmedBottom (4.0f).toNearestInt(), juce::Justification::centredTop, false);
 
         auto it = rail.badges.find (item.id);
@@ -58,7 +59,7 @@ NavRail::NavRail()
 {
     settingsButton.getProperties().set ("icon", "settings");
     settingsButton.getProperties().set ("variant", "subtle");
-    settingsButton.setTooltip ("Ajustes: saída de áudio, atalhos de teclado"_u);
+    settingsButton.setTooltip (tr ("Settings: audio output, keyboard shortcuts"));
     settingsButton.onClick = [this] { if (onSettings) onSettings (&settingsButton); };
     addAndMakeVisible (settingsButton);
 }

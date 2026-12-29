@@ -1,4 +1,5 @@
 #include "NotesPanel.h"
+#include "I18n.h"
 #include "../NoteInstruments.h"
 
 namespace sonidus
@@ -28,7 +29,7 @@ juce::var NotesPanel::optionsFor (const juce::var& s, const juce::String& inst, 
 
 NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<double()> bpmFn)
     : settings (s), hostBpm (std::move (bpmFn)),
-      picker (history, "Do histórico"_u, [this] (const HistoryStore& h)
+      picker (history, tr ("From history"), [this] (const HistoryStore& h)
       {
           // Stems of this instrument from earlier separations, newest first.
           // Reads the saved choice, not the combo: the picker is built (and lists once) before the combo exists.
@@ -42,13 +43,13 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
           return items;
       })
 {
-    styleCaption (instrumentLabel, "Instrumento");
+    styleCaption (instrumentLabel, tr ("Instrument"));
     addAndMakeVisible (instrumentLabel);
-    instrument.addItem ("Teclado / piano", 1);
-    instrument.addItem ("Baixo", 2);
-    instrument.addItem ("Guitarra / violão"_u, 3);
-    instrument.addItem ("Outros (synth, pad, cordas)", 4);
-    instrument.addItem ("Voz (melodia)", 5);
+    instrument.addItem (tr ("Keys / piano"), 1);
+    instrument.addItem (tr ("Bass"), 2);
+    instrument.addItem (tr ("Guitar / acoustic guitar"), 3);
+    instrument.addItem (tr ("Other (synth, pad, strings)"), 4);
+    instrument.addItem (tr ("Vocals (melody)"), 5);
     instrument.setSelectedId (instrumentIds.indexOf (settings.getProperty ("notesInstrument", "keys").toString()) + 1,
                               juce::dontSendNotification);
     if (instrument.getSelectedId() == 0)
@@ -81,10 +82,10 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
     if (DropZone::isAudioFile (last))
         drop.setFile (last);
 
-    styleCaption (modelLabel, "Modelo");
+    styleCaption (modelLabel, tr ("Model"));
     addAndMakeVisible (modelLabel);
-    model.addItem ("Piano acústico (Transkun)"_u, 1);
-    model.addItem ("Elétrico, synth, órgão (genérico)"_u, 2);
+    model.addItem (tr ("Acoustic piano (Transkun)"), 1);
+    model.addItem (tr ("Electric, synth, organ (generic)"), 2);
     model.setSelectedId (settings.getProperty ("notesModel", "piano").toString() == "generic" ? 2 : 1,
                          juce::dontSendNotification);
     model.onChange = [this]
@@ -92,21 +93,20 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
         save ("notesModel", model.getSelectedId() == 2 ? "generic" : "piano");
         updateState();
     };
-    model.setTooltip ("Transkun é especializado em piano acústico (com velocity e pedal). Para Rhodes, Wurlitzer, synth, "
-                      "órgão ou pads, o genérico costuma pegar muito mais notas."_u);
+    model.setTooltip (tr ("Transkun is specialised in acoustic piano (with velocity and pedal). For Rhodes, Wurlitzer, synth, organ or pads, the generic model usually catches many more notes."));
     addAndMakeVisible (model);
     styleCaption (modelHint, {});
     addAndMakeVisible (modelHint);
 
-    styleCaption (sourceLabel, "Entrada"_u);
+    styleCaption (sourceLabel, tr ("Input"));
     addAndMakeVisible (sourceLabel);
-    source.addItem ("Faixa isolada (stem)", 1);
-    source.addItem ("Música completa (isola o instrumento antes)"_u, 2);
+    source.addItem (tr ("Isolated track (stem)"), 1);
+    source.addItem (tr ("Full song (isolates the instrument first)"), 2);
     source.setSelectedId (settings.getProperty ("notesSource", "stem").toString() == "mix" ? 2 : 1, juce::dontSendNotification);
     source.onChange = [this] { save ("notesSource", source.getSelectedId() == 2 ? "mix" : "stem"); };
     addAndMakeVisible (source);
 
-    styleCaption (sensLabel, "Sensibilidade"_u);
+    styleCaption (sensLabel, tr ("Sensitivity"));
     addAndMakeVisible (sensLabel);
     sensitivity.setRange (0.0, 1.0, 0.01);
     sensitivity.setValue ((double) settings.getProperty ("notesSensitivity", 0.5), juce::dontSendNotification);
@@ -115,12 +115,12 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
         save ("notesSensitivity", sensitivity.getValue());
         updateState();
     };
-    sensitivity.setTooltip ("Mais alto pega notas suaves e rápidas; mais baixo ignora vazamento de outros instrumentos."_u);
+    sensitivity.setTooltip (tr ("Higher catches soft, fast notes; lower ignores bleed from other instruments."));
     addAndMakeVisible (sensitivity);
     styleCaption (sensValue, {});
     addAndMakeVisible (sensValue);
 
-    styleCaption (bpmLabel, "Tempo"_u);
+    styleCaption (bpmLabel, tr ("Tempo"));
     addAndMakeVisible (bpmLabel);
     useHostBpm.setToggleState ((bool) settings.getProperty ("notesUseHostBpm", true), juce::dontSendNotification);
     useHostBpm.onClick = [this] { save ("notesUseHostBpm", useHostBpm.getToggleState()); };
@@ -128,7 +128,7 @@ NotesPanel::NotesPanel (juce::var& s, HistoryStore& history, std::function<doubl
 
     pedal.setToggleState ((bool) settings.getProperty ("notesPedal", true), juce::dontSendNotification);
     pedal.onClick = [this] { save ("notesPedal", pedal.getToggleState()); };
-    pedal.setTooltip ("Grava o pedal como CC64 no arquivo. No \"+ Live\" ele vira duração das notas."_u);
+    pedal.setTooltip (tr ("Writes the pedal as CC64 in the file. In \"+ Live\" it becomes note length."));
     addAndMakeVisible (pedal);
 
     process.setColour (juce::TextButton::buttonColourId, Colours::accent);
@@ -166,8 +166,8 @@ void NotesPanel::timerCallback()
 void NotesPanel::updateState()
 {
     auto bpm = hostBpm();
-    auto text = bpm > 0 ? "Usar o BPM do projeto ("_u + juce::String (bpm, 1) + ")"
-                        : "Usar o BPM do projeto (indisponível — será detectado)"_u;
+    auto text = bpm > 0 ? tr ("Use the project BPM (") + juce::String (bpm, 1) + ")"
+                        : tr ("Use the project BPM (unavailable — it will be detected)");
     if (useHostBpm.getButtonText() != text)
         useHostBpm.setButtonText (text);
 
@@ -175,16 +175,16 @@ void NotesPanel::updateState()
     const bool keys = inst == "keys";
     const bool piano = keys && model.getSelectedId() == 1;
     model.setVisible (keys);
-    modelHint.setText (inst == "bass"     ? "Genérico, uma nota por vez (linha de baixo)"_u
-                       : inst == "guitar" ? "Genérico, acordes agrupados, até 6 notas juntas"_u
-                       : inst == "other"  ? "Genérico polifônico (synth, pad, cordas, metais)"_u
-                       : inst == "vocals" ? "Melodia, uma nota por vez (segue vibrato e glissando)"_u
+    modelHint.setText (inst == "bass"     ? tr ("Generic, one note at a time (bass line)")
+                       : inst == "guitar" ? tr ("Generic, grouped chords, up to 6 notes together")
+                       : inst == "other"  ? tr ("Generic polyphonic (synth, pad, strings, brass)")
+                       : inst == "vocals" ? tr ("Melody, one note at a time (follows vibrato and glissando)")
                                           : juce::String(), juce::dontSendNotification);
     modelHint.setVisible (! keys);
     pedal.setVisible (piano);
 
     auto v = sensitivity.getValue();
-    sensValue.setText (v < 0.34 ? "Conservadora"_u : v < 0.67 ? "Equilibrada"_u : "Sensível"_u, juce::dontSendNotification);
+    sensValue.setText (v < 0.34 ? tr ("Conservative") : v < 0.67 ? tr ("Balanced") : tr ("Sensitive"), juce::dontSendNotification);
     process.setEnabled (DropZone::isAudioFile (drop.getFile()));
 }
 
@@ -193,10 +193,10 @@ void NotesPanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Notas → MIDI"_u, r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("Notes → MIDI"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Transcreve as notas com duração e velocity, no tempo do projeto, prontas para um instrumento no Live."_u,
+    g.drawText (tr ("Transcribes the notes with length and velocity, at the project tempo, ready for an instrument in Live."),
                 r.removeFromTop (20), juce::Justification::centredLeft);
 }
 

@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..i18n import t
 from .notation import Seg, Voice
 from .pitch import Key, spell
 
@@ -12,18 +13,18 @@ DIVISIONS = 12
 
 # GM drum note -> (display step, display octave, notehead, name, open hi-hat mark)
 DRUMS = {
-    35: ("F", 4, None, "Bumbo"), 36: ("F", 4, None, "Bumbo"),
-    37: ("C", 5, "x", "Aro"), 38: ("C", 5, None, "Caixa"), 40: ("C", 5, None, "Caixa"), 39: ("C", 5, "x", "Palmas"),
-    41: ("G", 4, None, "Surdo"), 43: ("A", 4, None, "Surdo"),
-    45: ("D", 5, None, "Tom 2"), 47: ("D", 5, None, "Tom 2"),
-    48: ("E", 5, None, "Tom 1"), 50: ("E", 5, None, "Tom 1"),
-    42: ("G", 5, "x", "Chimbal"), 46: ("G", 5, "x", "Chimbal aberto"), 44: ("D", 4, "x", "Chimbal (pé)"),
-    49: ("A", 5, "x", "Prato de ataque"), 57: ("A", 5, "x", "Prato de ataque"), 52: ("A", 5, "x", "China"),
-    55: ("A", 5, "x", "Splash"), 51: ("F", 5, "x", "Condução"), 59: ("F", 5, "x", "Condução"),
-    53: ("F", 5, "diamond", "Cúpula"), 56: ("E", 5, "triangle", "Cowbell"), 54: ("F", 5, "triangle", "Pandeirola"),
+    35: ("F", 4, None, t("Kick")), 36: ("F", 4, None, t("Kick")),
+    37: ("C", 5, "x", t("Rim")), 38: ("C", 5, None, t("Snare")), 40: ("C", 5, None, t("Snare")), 39: ("C", 5, "x", t("Claps")),
+    41: ("G", 4, None, t("Floor tom")), 43: ("A", 4, None, t("Floor tom")),
+    45: ("D", 5, None, t("Tom 2")), 47: ("D", 5, None, t("Tom 2")),
+    48: ("E", 5, None, t("Tom 1")), 50: ("E", 5, None, t("Tom 1")),
+    42: ("G", 5, "x", t("Hi-hat")), 46: ("G", 5, "x", t("Open hi-hat")), 44: ("D", 4, "x", t("Pedal hi-hat")),
+    49: ("A", 5, "x", t("Crash")), 57: ("A", 5, "x", t("Crash")), 52: ("A", 5, "x", t("China")),
+    55: ("A", 5, "x", t("Splash")), 51: ("F", 5, "x", t("Ride")), 59: ("F", 5, "x", t("Ride")),
+    53: ("F", 5, "diamond", t("Ride bell")), 56: ("E", 5, "triangle", t("Cowbell")), 54: ("F", 5, "triangle", t("Tambourine")),
 }
 OPEN_HIHAT = 46
-DRUM_DEFAULT = ("C", 5, "x", "Percussão")
+DRUM_DEFAULT = ("C", 5, "x", t("Percussion"))
 
 ACCIDENTAL = {-2: "flat-flat", -1: "flat", 0: "natural", 1: "sharp", 2: "double-sharp"}
 SHARP_ORDER = "FCGDAEB"

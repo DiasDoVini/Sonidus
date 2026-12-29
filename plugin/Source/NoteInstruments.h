@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Utf8.h"
+#include "I18n.h"
 
 namespace sonidus::noteinstruments
 {
@@ -11,14 +12,14 @@ namespace sonidus::noteinstruments
     tells lead from backing vocals. */
 inline juce::String toolLabel (const juce::String& instrument, const juce::String& sourceName = {})
 {
-    if (instrument == "bass")   return "Baixo → MIDI"_u;
-    if (instrument == "guitar") return "Guitarra → MIDI"_u;
-    if (instrument == "other")  return "Outros → MIDI"_u;
+    if (instrument == "bass")   return tr ("Bass → MIDI");
+    if (instrument == "guitar") return tr ("Guitar → MIDI");
+    if (instrument == "other")  return tr ("Other → MIDI");
     if (instrument == "vocals")
-        return sourceName.endsWithIgnoreCase ("Backing Vocals") ? "Backing vocals → MIDI"_u
-             : sourceName.endsWithIgnoreCase ("Lead Vocals")    ? "Voz principal → MIDI"_u
-                                                                 : "Voz → MIDI"_u;
-    return "Teclado → MIDI"_u;
+        return sourceName.endsWithIgnoreCase ("Backing Vocals") ? tr ("Backing vocals → MIDI")
+             : sourceName.endsWithIgnoreCase ("Lead Vocals")    ? tr ("Lead vocals → MIDI")
+                                                                 : tr ("Vocals → MIDI");
+    return tr ("Keys → MIDI");
 }
 
 /** Which instrument transcribes a separated stem of this name ("→ MIDI" in the Studio); empty if none. */
@@ -55,12 +56,12 @@ inline juce::String kindForLabel (const juce::String& label)
 /** Studio lane name for a transcribed stem: "MIDI Guitarra". */
 inline juce::String laneName (const juce::String& label)
 {
-    if (label.equalsIgnoreCase ("Bass"))           return "MIDI Baixo";
-    if (label.equalsIgnoreCase ("Guitar"))         return "MIDI Guitarra";
-    if (label.equalsIgnoreCase ("Other"))          return "MIDI Outros";
-    if (label.equalsIgnoreCase ("Vocals"))         return "MIDI Voz";
-    if (label.equalsIgnoreCase ("Lead Vocals"))    return "MIDI Voz principal";
-    if (label.equalsIgnoreCase ("Backing Vocals")) return "MIDI Backing vocals";
-    return "MIDI " + (label.isNotEmpty() ? label : juce::String ("Teclado"));
+    if (label.equalsIgnoreCase ("Bass"))           return tr ("MIDI Bass");
+    if (label.equalsIgnoreCase ("Guitar"))         return tr ("MIDI Guitar");
+    if (label.equalsIgnoreCase ("Other"))          return tr ("MIDI Other");
+    if (label.equalsIgnoreCase ("Vocals"))         return tr ("MIDI Vocals");
+    if (label.equalsIgnoreCase ("Lead Vocals"))    return tr ("MIDI Lead vocals");
+    if (label.equalsIgnoreCase ("Backing Vocals")) return tr ("MIDI Backing vocals");
+    return tr ("MIDI ") + (label.isNotEmpty() ? label : juce::String (tr ("Keys")));
 }
 } // namespace sonidus::noteinstruments
