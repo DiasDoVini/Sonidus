@@ -18,9 +18,9 @@
 #include "ui/QueuePanel.h"
 #include "ui/ToolsView.h"
 
-/** The window: a navigation rail (Início, Biblioteca, Estúdio, Fila, Ferramentas), the page, and the queue /
+/** The window: a navigation rail (Home, Library, Studio, Queue, Tools), the page, and the queue /
     status bar at the bottom. Every tool is an Action (ui/Actions.h): it has a page in Ferramentas and/or shows
-    up in the Estúdio for the open song or the selected lane. */
+    up in the Studio for the open song or the selected lane. */
 class SonidusEditor : public juce::AudioProcessorEditor,
                       public sonidus::ActionHost,
                       private juce::Timer,

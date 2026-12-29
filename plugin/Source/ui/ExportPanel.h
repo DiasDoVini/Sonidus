@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ClickPanel.h"
+#include "I18n.h"
 #include "LiveBridge.h"
 #include "Session.h"
 #include <set>
@@ -68,12 +69,12 @@ private:
     juce::Viewport trackView;
     juce::Component trackList;
     juce::OwnedArray<TrackRow> rows;
-    juce::ToggleButton folderTarget { "Pasta de WAVs (uma pista por arquivo)" },
-        lrTarget { "Arquivo L/R (click e guia num lado, banda no outro)" },
-        playbackTarget { "Pacote para apps de playback (48 kHz)" },
-        liveTarget { "Ableton Live (faixas, tempo e marcadores)" };
+    juce::ToggleButton folderTarget { tr ("WAV folder (one track per file)") },
+        lrTarget { tr ("L/R file (click and guide on one side, band on the other)") },
+        playbackTarget { tr ("Playback app package (48 kHz)") },
+        liveTarget { tr ("Ableton Live (tracks, tempo and markers)") };
     juce::ComboBox countIn, rate, side;
-    juce::TextButton destButton { "Escolher…"_u }, destReset { "x" }, process { "Exportar" };
+    juce::TextButton destButton { tr ("Choose…") }, destReset { "x" }, process { tr ("Export") };
     juce::Label status;
     std::unique_ptr<juce::FileChooser> chooser;
 

@@ -1,4 +1,5 @@
 #include "DrumsPanel.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -12,7 +13,7 @@ static void styleCaption (juce::Label& l, const juce::String& text)
 
 DrumsPanel::DrumsPanel (juce::var& s, HistoryStore& history, std::function<double()> bpmFn)
     : settings (s), hostBpm (std::move (bpmFn)),
-      picker (history, "Do histórico"_u, [] (const HistoryStore& h)
+      picker (history, tr ("From history"), [] (const HistoryStore& h)
       {
           // Every Drums stem the separation produced, newest first.
           std::vector<HistoryPicker::Item> items;
@@ -41,16 +42,16 @@ DrumsPanel::DrumsPanel (juce::var& s, HistoryStore& history, std::function<doubl
     if (DropZone::isAudioFile (last))
         drop.setFile (last);
 
-    styleCaption (sourceLabel, "Entrada"_u);
+    styleCaption (sourceLabel, tr ("Input"));
     addAndMakeVisible (sourceLabel);
-    source.addItem ("Faixa de bateria isolada"_u, 1);
-    source.addItem ("Música completa (isola a bateria antes)"_u, 2);
+    source.addItem (tr ("Isolated drum track"), 1);
+    source.addItem (tr ("Full song (isolates the drums first)"), 2);
     source.setSelectedId (settings.getProperty ("drumsSource", "drums").toString() == "mix" ? 2 : 1,
                           juce::dontSendNotification);
     source.onChange = [this] { save ("drumsSource", source.getSelectedId() == 2 ? "mix" : "drums"); };
     addAndMakeVisible (source);
 
-    styleCaption (sensLabel, "Sensibilidade"_u);
+    styleCaption (sensLabel, tr ("Sensitivity"));
     addAndMakeVisible (sensLabel);
     sensitivity.setRange (0.0, 1.0, 0.01);
     sensitivity.setValue ((double) settings.getProperty ("drumsSensitivity", 0.5), juce::dontSendNotification);
@@ -59,12 +60,12 @@ DrumsPanel::DrumsPanel (juce::var& s, HistoryStore& history, std::function<doubl
         save ("drumsSensitivity", sensitivity.getValue());
         updateState();
     };
-    sensitivity.setTooltip ("Mais alto pega ghost notes e toques leves; mais baixo ignora vazamentos entre peças."_u);
+    sensitivity.setTooltip (tr ("Higher catches ghost notes and light hits; lower ignores bleed between pieces."));
     addAndMakeVisible (sensitivity);
     styleCaption (sensValue, {});
     addAndMakeVisible (sensValue);
 
-    styleCaption (bpmLabel, "Tempo"_u);
+    styleCaption (bpmLabel, tr ("Tempo"));
     addAndMakeVisible (bpmLabel);
     useHostBpm.setToggleState ((bool) settings.getProperty ("drumsUseHostBpm", true), juce::dontSendNotification);
     useHostBpm.onClick = [this] { save ("drumsUseHostBpm", useHostBpm.getToggleState()); };
@@ -107,13 +108,13 @@ void DrumsPanel::timerCallback()
 void DrumsPanel::updateState()
 {
     auto bpm = hostBpm();
-    auto text = bpm > 0 ? "Usar o BPM do projeto ("_u + juce::String (bpm, 1) + ")"
-                        : "Usar o BPM do projeto (indisponível — será detectado)"_u;
+    auto text = bpm > 0 ? tr ("Use the project BPM (") + juce::String (bpm, 1) + ")"
+                        : tr ("Use the project BPM (unavailable — it will be detected)");
     if (useHostBpm.getButtonText() != text)
         useHostBpm.setButtonText (text);
 
     auto v = sensitivity.getValue();
-    sensValue.setText (v < 0.34 ? "Conservadora"_u : v < 0.67 ? "Equilibrada"_u : "Sensível"_u, juce::dontSendNotification);
+    sensValue.setText (v < 0.34 ? tr ("Conservative") : v < 0.67 ? tr ("Balanced") : tr ("Sensitive"), juce::dontSendNotification);
     process.setEnabled (DropZone::isAudioFile (drop.getFile()));
 }
 
@@ -122,10 +123,10 @@ void DrumsPanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Bateria → MIDI"_u, r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("Drums → MIDI"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Separa kick, caixa, tons, chimbal, ride e crash e transcreve cada ataque com velocity (mapa GM)."_u,
+    g.drawText (tr ("Splits kick, snare, toms, hi-hat, ride and crash and transcribes each hit with velocity (GM map)."),
                 r.removeFromTop (20), juce::Justification::centredLeft);
 }
 

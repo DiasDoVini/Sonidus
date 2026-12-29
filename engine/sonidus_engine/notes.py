@@ -22,6 +22,7 @@ import soundfile as sf
 
 from . import audio_utils, progress
 from .config import MODEL_SAMPLE_RATE, WORK_DIR
+from .i18n import t
 from .jobs import JobContext
 from .separation import MODEL_6STEM, STEM_LABELS, pool
 
@@ -50,8 +51,8 @@ INSTRUMENTS = {
 }
 
 # Stage text when the instrument has to be isolated from a full song first.
-_ISOLATING = {"keys": "o teclado", "bass": "o baixo", "guitar": "a guitarra", "other": "os outros instrumentos",
-              "vocals": "a voz"}
+_ISOLATING = {"keys": "the keys", "bass": "the bass", "guitar": "the guitar", "other": "the other instruments",
+              "vocals": "the voice"}  # English source texts, translated with t() when shown
 # How many notes the instrument can sound at once; extra ones are the weakest (bleed, overtones) and go.
 MAX_VOICES = {"guitar": 6, "other": 10}
 
@@ -160,7 +161,7 @@ def transcribe_generic(mono: np.ndarray, sr: int, inst: Instrument, sensitivity:
             notes = polyphony.align_strums(notes)
         notes = polyphony.prune_overtones(notes)
         notes = polyphony.limit_polyphony(notes, MAX_VOICES[inst.id])
-        log.info("%s: %d -> %d notas depois da limpeza polifônica", inst.label, n0, len(notes))
+        log.info("%s: %d -> %d notes after polyphonic cleanup", inst.label, n0, len(notes))
     notes = _gate_silence(notes, mono, sr, sensitivity)
     if inst.id in MAX_VOICES:
         # A held chord the model split in pieces (same pitch back to back, no new strum): one note per pitch.
@@ -205,7 +206,7 @@ def _gate_silence(notes: list[Note], mono: np.ndarray, sr: int, sensitivity: flo
         if float(rms_db[f0:f1].max(initial=-200.0)) >= floor:
             kept.append(n)
     if len(kept) < len(notes):
-        log.info("Descartadas %d notas em trechos sem som", len(notes) - len(kept))
+        log.info("Dropped %d notes in silent passages", len(notes) - len(kept))
     return kept
 
 
@@ -324,10 +325,10 @@ def detect_bpm(candidates: list[Path]) -> float:
             tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
             bpm = float(np.atleast_1d(tempo)[0])
             if bpm > 0:
-                log.info("BPM %.1f detectado em %s", bpm, path.name)
+                log.info("BPM %.1f detected in %s", bpm, path.name)
                 return bpm
         except Exception:
-            log.exception("Falha ao detectar o BPM em %s", path)
+            log.exception("Failed to detect the BPM in %s", path)
     return 120.0
 
 
@@ -377,11 +378,11 @@ def notes_to_midi(ctx: JobContext) -> None:
     job = ctx.job
     src = Path(job.input)
     if not src.exists():
-        raise FileNotFoundError(f"Arquivo não encontrado: {src}")
+        raise FileNotFoundError(t("File not found: {src}", src=src))
     opts = job.options
     inst = INSTRUMENTS.get(opts.get("instrument", "keys"))
     if inst is None:
-        raise ValueError(f"Instrumento desconhecido: {opts.get('instrument')}")
+        raise ValueError(t("Unknown instrument: {inst}", inst=opts.get("instrument")))
     model = opts.get("model", "piano") if inst.id == "keys" else "melody" if inst.id == "vocals" else "generic"
     sensitivity = float(np.clip(opts.get("sensitivity", 0.5), 0.0, 1.0))
     is_full_mix = opts.get("source", "stem") == "mix"
@@ -398,7 +399,7 @@ def notes_to_midi(ctx: JobContext) -> None:
     src_sr, src_frames = audio_utils.info(src)
 
     try:
-        ctx.stage("Preparando áudio", 0.0, 0.03)
+        ctx.stage(t("Preparing audio"), 0.0, 0.03)
         data, _ = audio_utils.load(src, sr=MODEL_SAMPLE_RATE)
         if data.shape[0] == 1:
             data = data.repeat(2, axis=0)
@@ -408,7 +409,7 @@ def notes_to_midi(ctx: JobContext) -> None:
         stem_path = inp
         start = 0.03
         if is_full_mix:
-            ctx.stage(f"Isolando {_ISOLATING[inst.id]} da música", 0.03, 0.55)
+            ctx.stage(t("Isolating {what} from the song", what=t(_ISOLATING[inst.id])), 0.03, 0.55)
             with progress.capture(ctx.report):
                 stems = pool.run(MODEL_6STEM, inp, work)
             stem_path = stems[inst.stem]
@@ -417,31 +418,31 @@ def notes_to_midi(ctx: JobContext) -> None:
 
         controls: list[Control] = []
         if model == "piano":
-            ctx.stage("Transcrevendo as notas (Transkun)", start, 0.93)
+            ctx.stage(t("Transcribing the notes (Transkun)"), start, 0.93)
             notes, controls = transcribe_piano(data, MODEL_SAMPLE_RATE, sensitivity)
             if not pedal:
                 controls = []
         elif model == "melody":
-            ctx.stage("Acompanhando a melodia (pYIN + Basic Pitch)", start, 0.93)
+            ctx.stage(t("Following the melody (pYIN + Basic Pitch)"), start, 0.93)
             notes = transcribe_melody(data.mean(axis=0), MODEL_SAMPLE_RATE, inst, sensitivity, report=ctx.report)
         else:
-            ctx.stage("Transcrevendo as notas (Basic Pitch)", start, 0.93)
+            ctx.stage(t("Transcribing the notes (Basic Pitch)"), start, 0.93)
             mono = data.mean(axis=0)
             notes = transcribe_generic(mono, MODEL_SAMPLE_RATE, inst, sensitivity, report=ctx.report)
             if inst.id == "bass":
                 notes = monophonic(notes, inst.min_note_len)
                 notes = merge_fragments(notes, mono, MODEL_SAMPLE_RATE, sensitivity)
         notes = no_same_pitch_overlap(notes)
-        log.info("%s: %d notas, %d eventos de pedal", label, len(notes), len(controls))
+        log.info("%s: %d notes, %d pedal events", label, len(notes), len(controls))
 
-        ctx.stage("Gravando MIDI", 0.93, 1.0)
+        ctx.stage(t("Writing MIDI"), 0.93, 1.0)
         if bpm <= 0:
             drums_sibling = src.with_name(f"{base} - Drums{src.suffix}") if input_label else None
             bpm = detect_bpm([drums_sibling, inp if is_full_mix else None, stem_path])
 
         midi_path = audio_utils.unique_path(out_dir / f"{base} - {label}.mid")
         write_midi(midi_path, notes, controls, bpm, f"{base} {label}", inst.program)
-        ctx.add_output("midi", f"{label} MIDI ({len(notes)} notas, {bpm:.1f} BPM)", str(midi_path))
+        ctx.add_output("midi", t("{label} MIDI ({n} notes, {bpm:.1f} BPM)", label=label, n=len(notes), bpm=bpm), str(midi_path))
 
         if is_full_mix:
             final = audio_utils.unique_path(out_dir / f"{base} - {label}.wav")

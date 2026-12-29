@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+from ..i18n import is_pt
+
 log = logging.getLogger("sonidus.sheet")
 
 # Krumhansl-Kessler key profiles.
@@ -46,6 +48,13 @@ class Key:
         step, alter = self.tonic_name
         acc = " sustenido" if alter > 0 else " bemol" if alter < 0 else ""
         return f"{PT_NAMES[step]}{acc} {'menor' if self.minor else 'maior'}"
+
+    def label_loc(self) -> str:
+        """The key's name in the current language: "F# minor" in English, "Fá sustenido menor" in pt-BR."""
+        if is_pt():
+            return self.label_pt()
+        step, alter = self.tonic_name
+        return f"{step}{'#' if alter > 0 else 'b' if alter < 0 else ''} {'minor' if self.minor else 'major'}"
 
 
 _MAJOR_TONIC = {0: ("C", 0), 1: ("G", 0), 2: ("D", 0), 3: ("A", 0), 4: ("E", 0), 5: ("B", 0), 6: ("F", 1),
@@ -121,10 +130,10 @@ def key_from_song(midi: Path) -> Key | None:
 
             key = parse_key(json.loads(report.read_text(encoding="utf-8")))
             if key:
-                log.info("Tom da análise da música (%s): %s", report.name, key.label())
+                log.info("Key from the song analysis (%s): %s", report.name, key.label())
                 return key
         except Exception:
-            log.info("Não li %s", report.name, exc_info=True)
+            log.info("Could not read %s", report.name, exc_info=True)
     stems = [midi.with_name(f"{base} - {label}{ext}") for label in ("Piano", "Other", "Guitar")
              for ext in (".wav", ".flac")]
     return key_from_analysis([p for p in stems if p.exists()][:1])
@@ -144,10 +153,10 @@ def key_from_analysis(paths: list[Path]) -> Key | None:
         try:
             key = parse_key(analyze_key(p))
             if key:
-                log.info("Tom pela análise (%s): %s", p.name, key.label())
+                log.info("Key from the analysis (%s): %s", p.name, key.label())
                 return key
         except Exception:
-            log.info("analyze_key não leu %s", p.name, exc_info=True)
+            log.info("analyze_key could not read %s", p.name, exc_info=True)
     return None
 
 

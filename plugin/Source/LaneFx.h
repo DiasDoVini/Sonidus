@@ -10,7 +10,7 @@
 namespace sonidus
 {
 
-/** Settings of one lane's effect chain ("Tratamento de áudio" in the Estúdio).
+/** Settings of one lane's effect chain ("Audio treatment" in the Studio).
 
     Order: high-pass → low-pass → 4-band EQ → compressor → saturation → delay → reverb → stereo width
     → output gain → peak limiter. Everything is plain data so it can be stored, sent to the engine as the

@@ -1,4 +1,5 @@
 #include "Session.h"
+#include "I18n.h"
 #include "NoteInstruments.h"
 
 namespace sonidus
@@ -8,27 +9,27 @@ static juce::String titleFor (const juce::String& type, const juce::File& input,
 {
     juce::String tool ("Stems");
     if (type == "drums2midi")
-        tool = "Bateria → MIDI"_u;
+        tool = tr ("Drums → MIDI");
     else if (type == "notes2midi")
         tool = noteinstruments::toolLabel (options.getProperty ("instrument", "keys").toString());
     else if (type == "midi2sheet")
-        tool = "Partitura";
+        tool = tr ("Sheet music");
     else if (type == "analyze")
-        tool = "BPM e tom";
+        tool = tr ("BPM and key");
     else if (type == "chords")
-        tool = "BPM, tom e acordes";
+        tool = tr ("BPM, key and chords");
     else if (type == "click")
-        tool = "Click e guias";
+        tool = tr ("Click and guides");
     else if (type == "vsexport")
-        tool = "Exportar VS";
+        tool = tr ("Export VS");
     else if (type == "enhance")
-        tool = "Tratamento de áudio"_u;
+        tool = tr ("Audio treatment");
     else if (type == "fx")
-        tool = "Efeitos: "_u + options.getProperty ("preset", "").toString().upToFirstOccurrenceOf (" *", false, false);
+        tool = tr ("Effects: ") + options.getProperty ("preset", "").toString().upToFirstOccurrenceOf (" *", false, false);
     else if (type == "transpose")
     {
         const int n = (int) options.getProperty ("semitones", 0);
-        tool = "Transpor ("_u + (n > 0 ? "+" : "") + juce::String (n) + ")";
+        tool = tr ("Transpose (") + (n > 0 ? "+" : "") + juce::String (n) + ")";
         if (options.hasProperty ("base"))
             return options.getProperty ("base", "").toString() + "  ·  "_u + tool;
     }
@@ -56,7 +57,7 @@ void Session::submit (const juce::String& type, const juce::File& input, const j
     job.options = options;
     job.title = titleFor (type, input, options);
     job.status = "pending";
-    job.message = "Aguardando engine de IA";
+    job.message = tr ("Waiting for the AI engine");
 
     {
         const juce::ScopedLock sl (lock);
@@ -80,12 +81,12 @@ void Session::cancel (const juce::String& localId)
             if (j.engineId.isEmpty())
             {
                 j.status = "cancelled";
-                j.message = "Cancelado";
+                j.message = tr ("Cancelled");
             }
             else
             {
                 engineId = j.engineId;
-                j.message = "Cancelando…"_u;
+                j.message = tr ("Cancelling…");
             }
         }
     }
@@ -183,8 +184,8 @@ void Session::run()
                 if (! online)
                 {
                     auto st = engine->getStatus();
-                    updated.message = st == EngineManager::Status::failed ? "Engine indisponível: "_u + engine->getLastError()
-                                                                          : juce::String ("Iniciando engine de IA…"_u);
+                    updated.message = st == EngineManager::Status::failed ? tr ("Engine unavailable: ") + engine->getLastError()
+                                                                          : juce::String (tr ("Starting the AI engine…"));
                     if (st == EngineManager::Status::failed)
                     {
                         updated.status = "error";
@@ -200,7 +201,7 @@ void Session::run()
                     {
                         updated.status = "error";
                         updated.error = err;
-                        updated.message = "Erro";
+                        updated.message = tr ("Error");
                     }
                 }
             }
@@ -213,14 +214,14 @@ void Session::run()
                 {
                     updated.engineId.clear();
                     updated.status = "pending";
-                    updated.message = "A engine reiniciou; enviando de novo";
+                    updated.message = tr ("The engine restarted; sending again");
                     ++updated.resubmits;
                 }
                 else if (code == 404)
                 {
                     updated.status = "error";
-                    updated.error = "A engine foi reiniciada e perdeu este job";
-                    updated.message = "Erro";
+                    updated.error = tr ("The engine was restarted and lost this job");
+                    updated.message = tr ("Error");
                 }
             }
 
@@ -230,7 +231,7 @@ void Session::run()
                 // Keep a local cancel request; the engine confirms it on its next poll.
                 if (j.localId == job.localId && j.status != "cancelled")
                 {
-                    auto keepMessage = j.message == "Cancelando…"_u && updated.isActive();
+                    auto keepMessage = j.message == tr ("Cancelling…") && updated.isActive();
                     auto msg = j.message;
                     j = updated;
                     if (keepMessage)

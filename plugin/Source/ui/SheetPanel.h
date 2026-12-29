@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DropZone.h"
+#include "I18n.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
 
@@ -37,7 +38,7 @@ public:
     /** Biblioteca "Partitura": the entry's MIDI files and those of its transcriptions. (SheetActions.cpp) */
     static void scoreOfEntry (ActionHost&, const juce::String& entryId);
 
-    /** Preselects a MIDI file (opened from a lane in the Estúdio). */
+    /** Preselects a MIDI file (opened from a lane in the Studio). */
     void setFile (const juce::File&);
 
     void paint (juce::Graphics&) override;
@@ -50,13 +51,13 @@ private:
 
     juce::var& settings;
 
-    DropZone drop { "Arraste um arquivo MIDI (.mid) aqui\nou clique para escolher"_u };
+    DropZone drop { tr ("Drag a MIDI file (.mid) here\nor click to choose") };
     HistoryPicker picker;
     juce::Label titleLabel, instrumentLabel, rhythmLabel, meterLabel, bandHint;
     juce::TextEditor title;
     juce::ComboBox instrument, rhythm, meter;
-    juce::ToggleButton band { "Partitura da banda: incluir as outras partes desta música"_u };
-    juce::TextButton process { "Gerar partitura" };
+    juce::ToggleButton band { tr ("Band score: include the other parts of this song") };
+    juce::TextButton process { tr ("Generate sheet music") };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SheetPanel)
 };

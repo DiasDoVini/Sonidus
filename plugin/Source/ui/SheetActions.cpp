@@ -1,7 +1,8 @@
 // MIDI -> Partitura in the action registry: the tool page (Ferramentas, Ctrl+K), "Gerar partitura" on MIDI lanes,
-// "Partitura da música" (one score with every part) for the song, and the suggestion when MIDI has no score yet.
+// "Song sheet music" (one score with every part) for the song, and the suggestion when MIDI has no score yet.
 
 #include "SheetPanel.h"
+#include "I18n.h"
 #include "Actions.h"
 
 namespace sonidus
@@ -61,9 +62,9 @@ void SheetPanel::submitScore (ActionHost& host, juce::Array<juce::File> midis, c
         if (f != main && siblings.contains (f))
             parts.add (f);
     host.submit ("midi2sheet", main, optionsFor (host.getSettings(), parts.isEmpty() ? instrument : "auto", parts));
-    host.notify (parts.isEmpty() ? "Gerando a partitura — clique no resultado na fila para abrir"_u
-                                 : "Gerando a partitura da música (" + juce::String (parts.size() + 1)
-                                       + " partes) — clique no resultado na fila para abrir"_u);
+    host.notify (parts.isEmpty() ? tr ("Generating the sheet music — click the result in the queue to open it")
+                                 : tr ("Generating the song's sheet music (") + juce::String (parts.size() + 1)
+                                       + tr (" parts) — click the result in the queue to open it"));
 }
 
 void SheetPanel::scoreOfEntry (ActionHost& host, const juce::String& entryId)
@@ -85,15 +86,15 @@ static ActionRegistry::Registration sheetActions ([] (ActionRegistry& registry, 
 
         Action a;
         a.id = "sheet_music"; // replaces the "Em breve" placeholder
-        a.label = "MIDI → Partitura"_u;
-        a.description = "Partitura em MusicXML para MuseScore, Finale, Sibelius e Dorico";
+        a.label = tr ("MIDI → Sheet music");
+        a.description = tr ("MusicXML sheet music for MuseScore, Finale, Sibelius and Dorico");
         a.icon = "score";
         a.colour = scoreColour;
-        a.group = "Transcrever";
+        a.group = tr ("Transcribe");
         a.order = 50;
         a.pageHeight = SheetPanel::preferredHeight;
         a.setPageFile = [p] (const juce::File& f) { p->setFile (f); };
-        a.contextLabel = "Gerar partitura";
+        a.contextLabel = tr ("Generate sheet music");
         a.key = juce::KeyPress ('p');
         a.forLane = [] (const ActionContext& c) { return isMidiLane (c); };
         a.run = [h] (const ActionContext& c)
@@ -111,9 +112,9 @@ static ActionRegistry::Registration sheetActions ([] (ActionRegistry& registry, 
             for (auto& m : midis)
                 if (SheetPanel::scoreFor (m).existsAsFile())
                     return {};
-            return "O MIDI está pronto. Gerar a partitura (MusicXML) para imprimir ou mandar para os músicos?"_u;
+            return tr ("The MIDI is ready. Generate the sheet music (MusicXML) to print or send to the musicians?");
         };
-        a.suggestLabel = "Gerar partitura";
+        a.suggestLabel = tr ("Generate sheet music");
         registry.add (std::move (a), std::move (page));
     }
 
@@ -121,8 +122,8 @@ static ActionRegistry::Registration sheetActions ([] (ActionRegistry& registry, 
     {
         Action a;
         a.id = "sheet_open";
-        a.label = "Abrir partitura";
-        a.description = "Abre o MusicXML no app de partituras do Windows";
+        a.label = tr ("Open sheet music");
+        a.description = tr ("Opens the MusicXML in the Windows sheet-music app");
         a.icon = "score";
         a.colour = scoreColour;
         a.order = 51;
@@ -139,8 +140,8 @@ static ActionRegistry::Registration sheetActions ([] (ActionRegistry& registry, 
     {
         Action a;
         a.id = "sheet_song";
-        a.label = "Partitura da música"_u;
-        a.description = "Uma partitura com uma pauta para cada MIDI transcrito"_u;
+        a.label = tr ("Song sheet music");
+        a.description = tr ("One score with a staff for each transcribed MIDI");
         a.icon = "score";
         a.colour = scoreColour;
         a.order = 50;
@@ -151,8 +152,8 @@ static ActionRegistry::Registration sheetActions ([] (ActionRegistry& registry, 
     {
         Action a;
         a.id = "sheet_song_open";
-        a.label = "Abrir partitura da música"_u;
-        a.description = "Abre a partitura com todas as partes";
+        a.label = tr ("Open the song's sheet music");
+        a.description = tr ("Opens the score with all the parts");
         a.icon = "score";
         a.colour = scoreColour;
         a.order = 51;

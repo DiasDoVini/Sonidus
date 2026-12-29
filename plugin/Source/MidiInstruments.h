@@ -9,7 +9,7 @@
 namespace sonidus
 {
 
-/** Instruments for the Estúdio's MIDI lanes.
+/** Instruments for the Studio's MIDI lanes.
 
     With a General MIDI SoundFont installed (see SoundBank::locate) every lane plays it through
     TinySoundFont; without one, a small built-in synth (JUCE Synthesiser voices + synthesized drums)
@@ -20,8 +20,8 @@ namespace instruments
     struct Patch
     {
         const char* id;
-        const char* category;
-        const char* name;
+        juce::String category;
+        juce::String name;
         int program;
         bool drums;
     };

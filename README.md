@@ -1,164 +1,171 @@
+**English** | [Português (Brasil)](README.pt-BR.md)
+
 # Sonidus
 
-Canivete suíço para edição de música com foco em montar **VS** (multitracks/playbacks para shows ao vivo),
-com IA rodando **100% local**. Funciona como plugin **VST3** (Ableton Live e outras DAWs) e como app **standalone**.
+A Swiss Army knife for music editing, focused on building **VS** (multitracks/playbacks for live shows),
+with AI running **100% locally**. It works as a **VST3** plugin (Ableton Live and other DAWs) and as a **standalone** app.
 
-## Ferramentas
+## Tools
 
-| Ferramenta | O que faz | Modelos |
+| Tool | What it does | Models |
 |---|---|---|
-| **Separar stems** | Divide uma música em faixas por instrumento, todas com o mesmo sample rate e o mesmo tamanho exato da original (somadas, reconstroem a música). Stems vazios são descartados. | BS-Roformer SW (6 stems), Mel-Roformer Karaoke (voz principal × backing vocals), Demucs v4 ft (4 stems, rápido), BS-Roformer (voz/playback) |
-| **Bateria → MIDI** | Separa a bateria em kick, caixa, tons, chimbal, ride e crash, detecta cada ataque com velocity e grava um MIDI no mapa General MIDI (pronto para Drum Rack). Opcionalmente exporta cada peça como áudio. Aceita a faixa de bateria ou a música inteira. | MDX23C DrumSep + detecção de ataques com modelo de vazamento aprendido por música |
-| **Notas → MIDI** | Transcreve as notas (altura, duração e velocity) de teclado/piano, baixo, guitarra/violão, outros (synth, pad, cordas) ou voz e grava um MIDI no BPM do projeto. Piano acústico usa um modelo dedicado que também capta o pedal de sustain (CC64); Rhodes, synth, órgão e pads usam o modelo genérico; o baixo é tratado como linha monofônica. Na guitarra as cordas de uma batida viram um acorde (até 6 notas juntas); em "outros" harmônicos e vazamento fracos são descartados. A voz (principal, backing ou o stem de voz inteiro) vira uma melodia, uma nota por vez: vibrato continua sendo uma nota só, glissandos e "scoops" entram na nota de destino e sílabas repetidas na mesma altura são separadas. Aceita o stem ou a música inteira (isola o instrumento antes). | Transkun (piano), Basic Pitch (genérico, baixo, guitarra, outros), pYIN + Basic Pitch (voz) |
-| **MIDI → Partitura** | Converte o MIDI do Sonidus (ou qualquer .mid) em partitura **MusicXML** para MuseScore, Finale, Sibelius ou Dorico: estima o pulso e os compassos a partir das notas (o MIDI transcrito não tem grid), detecta fórmula de compasso, anacruse, swing (escrito reto com a indicação "Swing") e tom, quantiza escolhendo por tempo entre colcheias, semicolcheias e tercinas (tercinas só onde existem de verdade) e escreve cada instrumento na sua pauta: piano em pauta dupla com divisão de mãos, baixo em clave de fá, guitarra/violão em sol 8vb, bateria em pauta de percussão com a notação usual (chimbal em "x", bumbo, caixa, tons, pratos). Pedal de sustain, ligaduras entre compassos, pausas e figuras agrupadas por tempo. Opção **partitura da banda**: uma partitura só com todas as partes da música, nos mesmos compassos. Também no Estúdio (ações da pista MIDI, atalho **P**, e **Partitura da música** nas ações da música) e na Biblioteca. | — (algoritmos próprios, sem dependências novas) |
-| **Fila (várias músicas)** | Solte uma ou várias músicas (ou uma pasta) no **Início**: os chips *Depois* escolhem o que roda em cada uma (*Só stems*, *+ Bateria MIDI*, *+ Teclado e baixo MIDI*, *+ MIDI de tudo*) e cada música vira um card com o progresso da cadeia. Na página **Fila** dá para montar a lista com seleção múltipla ou pasta, reordenar, escolher modelo e etapas, acompanhar por música (etapas, tempo restante), cancelar uma música ou tudo e tentar de novo o que falhou; a barra de baixo mostra a música e a etapa em andamento. | — (usa as ferramentas acima) |
-| **Biblioteca** | Histórico de tudo que já foi processado (de qualquer instância do plugin ou do standalone), com busca. Abrir no Estúdio, abrir a pasta, remover da lista ou excluir os arquivos. Transcrições de um stem aparecem aninhadas sob a separação de origem. | — |
-| **BPM, tom e acordes** | Descobre o BPM, a grade de batidas e compassos, a fórmula de compasso, o tom (com grau de certeza) e os acordes com o tempo de cada um (C, Am7, G/B…, opcionalmente simplificados para maiores/menores). Mostra tudo no painel com a cifra compasso a compasso, e grava `Analise.json`, `Acordes.json`, a cifra `Acordes.txt` e um `Acordes.mid` (acordes em bloco no BPM da música, com os nomes como marcadores) que entra no Estúdio e vai para o Live com **+ Live**. Pode rodar sozinho depois de cada separação; no Estúdio, pela lista Ações (tecla **B**) ou pelo botão na faixa Acordes; com stems, usa o baixo para achar a fundamental. | Basic Pitch (notas) + método próprio de croma/templates com Viterbi; batidas pelo Beat This! (librosa sem internet) |
-| **Click e guias** | Click que segue a grade real de tempos da música (inclusive as variações de andamento da banda), com o 1 do compasso acentuado, colcheias opcionais e contagem. Detecta as partes da música (Intro, Verso, Pré-refrão, Refrão, Ponte, Solo, Interlúdio, Final) e grava uma **voz guia** em português que anuncia cada parte um compasso antes, além da contagem ("um, dois, três, quatro"). As seções aparecem numa faixa no Estúdio, onde dá para arrastar, renomear, apagar, criar e recontar o 1 do compasso antes de **Renderizar guias**. | Rastreador de tempos próprio (librosa) ou `analysis.analyze_rhythm` quando disponível; voz Maria/Daniel do Windows |
-| **Transpor tom** | Muda o tom sem mudar o andamento. **Música inteira**: cria uma música nova na Biblioteca, *"<música> (Tom D)"*, com os stems e os MIDIs no novo tom, os acordes reescritos (cifra, `Acordes.mid` e a faixa de acordes, grafados no tom novo: em D o bVI é Bb, não A#), a análise de BPM e tom e a grade do click; bateria, click e guia vão junto sem mudar (opção para afinar a bateria). Abre no Estúdio como qualquer música e vai para o Live/Session. **Uma pista**: o stem ou MIDI transposto vira uma pista nova da música (mutada, para comparar). Escolha o novo tom pelo nome (com a análise de BPM e tom) ou em semitons, de -12 a +12. No Estúdio: **Transpor a música** (tecla **T**) e **Transpor esta pista**. | Signalsmith Stretch (MIT, via `python-stretch`) para o áudio, com o timbre agudo preservado nas vozes; MIDI e acordes por código próprio |
-| **Exportar VS** | Junta stems, click e guia num pacote pronto para o palco, tudo alinhado na mesma amostra, com a mesma duração e taxa: **pasta de WAVs** numerada (+ mapa de tempo MIDI com as seções como marcadores e CSV de marcadores), **arquivo L/R** (click e guia num lado, banda em mono no outro), **pacote para apps de playback** (48 kHz/24-bit, nomes em inglês) e/ou **Ableton Live** (cria as faixas, o tempo e um locator por seção). Cada pista pode ser incluída, mutada (exporta o arquivo, mas fica fora do L/R e mutada no Live, ex.: baixista ao vivo) ou deixada de fora, com ganho próprio. A contagem cabe sempre: a exportação começa num início de compasso e adiciona o silêncio necessário antes da música. | — |
-| **Estúdio** | Pistas horizontais estilo DAW: forma de onda de cada stem, MIDI da bateria por peça, piano roll do teclado, baixo, guitarra, outros e voz (botão **→ MIDI** em cada stem com altura definida), régua, playhead, zoom (Ctrl+roda) e rolagem. Toca os stems e os MIDIs juntos e sincronizados (cada pista MIDI com instrumento próprio: piano, guitarras, sintetizadores, baixos, bateria…), com mudo/solo/volume por pista (espaço = play/pause) e efeitos por pista de áudio (botão **FX**). Faixas de **acordes** e de **seções** acima das pistas. Cada pista pode ser arrastada para o Live ou criada como faixa com **+ Live**. | — |
-| **Tratar áudio** (Ferramentas, ou "Limpar áudio" nas Ações de uma pista) | Limpa um stem ou uma gravação (arrastado, da Biblioteca ou da pista selecionada): remove ruído (por IA em vozes, espectral nos instrumentos), reduz reverb/eco da sala, reduz vazamento de outros instrumentos, remove cliques e normaliza o loudness (BS.1770, sem passar de −1 dBFS). Três intensidades. O resultado é um arquivo novo; vindo da Biblioteca, aparece no Estúdio como pista derivada da música. | DeepFilterNet3 (ONNX, 8 MB, baixado no primeiro uso) para ruído em vozes; o resto é DSP (numpy/scipy) — veja "Licenças" |
+| **Separate stems** | Splits a song into per-instrument tracks, all with the same sample rate and exactly the same length as the original (summed, they rebuild the song). Empty stems are discarded. | BS-Roformer SW (6 stems), Mel-Roformer Karaoke (lead vocals × backing vocals), Demucs v4 ft (4 stems, fast), BS-Roformer (vocals/playback) |
+| **Drums → MIDI** | Separates the drums into kick, snare, toms, hi-hat, ride and crash, detects each hit with velocity and writes a MIDI file on the General MIDI map (ready for a Drum Rack). Optionally exports each piece as audio. Accepts the drum track or the whole song. | MDX23C DrumSep + hit detection with a per-song learned bleed model |
+| **Notes → MIDI** | Transcribes the notes (pitch, duration and velocity) of keyboard/piano, bass, guitar, others (synth, pad, strings) or vocals and writes a MIDI file at the project BPM. Acoustic piano uses a dedicated model that also captures the sustain pedal (CC64); Rhodes, synth, organ and pads use the generic model; bass is handled as a monophonic line. On guitar, the strings of a strum become a chord (up to 6 simultaneous notes); on "others", weak harmonics and bleed are discarded. Vocals (lead, backing or the whole vocal stem) become a melody, one note at a time: vibrato remains a single note, glissandos and "scoops" go into the target note and repeated syllables on the same pitch are split. Accepts the stem or the whole song (isolates the instrument first). | Transkun (piano), Basic Pitch (generic, bass, guitar, others), pYIN + Basic Pitch (vocals) |
+| **MIDI → Sheet music** | Converts Sonidus MIDI (or any .mid) into **MusicXML** sheet music for MuseScore, Finale, Sibelius or Dorico: estimates the pulse and the measures from the notes (transcribed MIDI has no grid), detects time signature, pickup measure, swing (written straight with the "Swing" marking) and key, quantizes choosing per beat between eighth notes, sixteenth notes and triplets (triplets only where they really exist) and writes each instrument on its own staff: piano on a grand staff with hand splitting, bass in bass clef, guitar in treble 8vb, drums on a percussion staff with the usual notation (hi-hat as "x", kick, snare, toms, cymbals). Sustain pedal, ties across measures, rests and figures grouped by beat. **Band score** option: a single score with all the parts of the song, on the same measures. Also in the Studio (MIDI lane actions, shortcut **P**, and **Song score** in the song actions) and in the Library. | — (own algorithms, no new dependencies) |
+| **Queue (multiple songs)** | Drop one or several songs (or a folder) on **Home**: the *Then* chips choose what runs on each one (*Stems only*, *+ Drums MIDI*, *+ Keys and bass MIDI*, *+ MIDI of everything*) and each song becomes a card with the progress of its chain. On the **Queue** page you can build the list with multi-select or a folder, reorder, choose the model and steps, follow each song (steps, time remaining), cancel one song or everything and retry what failed; the bottom bar shows the song and step in progress. | — (uses the tools above) |
+| **Library** | History of everything ever processed (from any plugin instance or the standalone), with search. Open in the Studio, open the folder, remove from the list or delete the files. Transcriptions of a stem appear nested under the separation they came from. | — |
+| **BPM, key and chords** | Finds the BPM, the beat and measure grid, the time signature, the key (with a confidence level) and the chords with the timing of each (C, Am7, G/B…, optionally simplified to major/minor). Shows everything in the panel with the chart measure by measure, and writes `Analise.json`, `Acordes.json`, the chord chart `Acordes.txt` and an `Acordes.mid` (block chords at the song's BPM, with the names as markers) that goes into the Studio and to Live with **+ Live**. It can run by itself after each separation; in the Studio, through the Actions list (key **B**) or the button on the Chords lane; with stems, it uses the bass to find the root. | Basic Pitch (notes) + own chroma/templates method with Viterbi; beats by Beat This! (librosa offline) |
+| **Click and guides** | A click that follows the song's real beat grid (including the band's tempo variations), with the downbeat accented, optional eighth notes and a count-in. Detects the song's parts (Intro, Verse, Pre-chorus, Chorus, Bridge, Solo, Interlude, Ending) and records a **guide voice** (English or Portuguese, following the app language) that announces each part one measure ahead, plus the count-in ("one, two, three, four"). The sections appear on a lane in the Studio, where you can drag, rename, delete, create and recount the downbeat before **Render guides**. | Own beat tracker (librosa) or `analysis.analyze_rhythm` when available; Windows Maria/Daniel voice |
+| **Transpose key** | Changes the key without changing the tempo. **Whole song**: creates a new song in the Library, *"<song> (Key D)"*, with the stems and MIDIs in the new key, the chords rewritten (chart, `Acordes.mid` and the chord lane, spelled in the new key: in D the bVI is Bb, not A#), the BPM and key analysis and the click grid; drums, click and guide go along unchanged (option to tune the drums). It opens in the Studio like any song and goes to Live/Session. **One track**: the transposed stem or MIDI becomes a new track of the song (muted, for comparison). Choose the new key by name (with the BPM and key analysis) or in semitones, from -12 to +12. In the Studio: **Transpose song** (key **T**) and **Transpose this track**. | Signalsmith Stretch (MIT, via `python-stretch`) for audio, with high timbre preserved on vocals; MIDI and chords by own code |
+| **Export VS** | Gathers stems, click and guide into a stage-ready package, all aligned to the same sample, with the same length and rate: a numbered **folder of WAVs** (+ MIDI tempo map with the sections as markers and a CSV of markers), an **L/R file** (click and guide on one side, band in mono on the other), a **package for playback apps** (48 kHz/24-bit, English names) and/or **Ableton Live** (creates the tracks, the tempo and a locator per section). Each track can be included, muted (exports the file, but stays out of the L/R and muted in Live, e.g. a live bassist) or left out, with its own gain. The count-in always fits: the export starts on a measure start and adds the silence needed before the song. | — |
+| **Studio** | DAW-style horizontal tracks: the waveform of each stem, drum MIDI per piece, piano roll for keyboard, bass, guitar, others and vocals (**→ MIDI** button on each stem with defined pitch), ruler, playhead, zoom (Ctrl+wheel) and scrolling. Plays the stems and MIDIs together and in sync (each MIDI track with its own instrument: piano, guitars, synthesizers, basses, drums…), with mute/solo/volume per track (space = play/pause) and per-audio-track effects (**FX** button). **Chords** and **sections** lanes above the tracks. Each track can be dragged to Live or created as a track with **+ Live**. | — |
+| **Clean audio** (Tools, or "Clean audio" in a track's Actions) | Cleans a stem or a recording (dragged in, from the Library or from the selected track): removes noise (AI on vocals, spectral on instruments), reduces room reverb/echo, reduces bleed from other instruments, removes clicks and normalizes loudness (BS.1770, never above −1 dBFS). Three strengths. The result is a new file; when it comes from the Library, it appears in the Studio as a track derived from the song. | DeepFilterNet3 (ONNX, 8 MB, downloaded on first use) for noise on vocals; the rest is DSP (numpy/scipy) — see "Licenses" |
 
-### Voz guia
+### Guide voice
 
-A voz guia usa as vozes em português que vêm com o Windows (**Microsoft Maria** e **Microsoft Daniel**, via SAPI):
-nada para baixar, e qualquer nome de seção funciona, inclusive os renomeados no Estúdio. Para usar a sua própria voz,
-escolha uma pasta com gravações, um arquivo por fala, com o nome da fala: `Intro.wav`, `Verso.wav`, `Refrão.wav`
-(ou `refrao.wav`), `Pré-refrão.wav`, `Ponte.wav`, `Final.wav`… e `1.wav` a `4.wav` (ou `um.wav`, `dois.wav`…) para a
-contagem. Cada gravação substitui a voz do Windows só naquela fala. As falas sintetizadas ficam em cache em
+The guide voice uses the voices that come with Windows (via SAPI): in English **Microsoft Zira** and **David**, in Portuguese **Maria** and **Daniel**:
+nothing to download, and any section name works, including the ones renamed in the Studio. To use your own voice,
+pick a folder with recordings, one file per phrase, named after the phrase: `Intro.wav`, `Verse.wav`, `Chorus.wav`, `Pre-chorus.wav`, `Bridge.wav`, `Outro.wav`… and `1.wav` to `4.wav`
+(or `one.wav`, `two.wav`…) for the count-in. The Portuguese names (`Verso.wav`, `Refrão.wav`, `Pré-refrão.wav`, `Ponte.wav`, `Final.wav`, `um.wav`…) work too. Each recording replaces the Windows voice only for that phrase. Synthesized phrases are cached in
 `%LOCALAPPDATA%\Sonidus\tts`.
 
-O Click e guias grava `<música> - Click.wav`, `<música> - Guia.wav` (alinhados aos stems) e `<música> - Guias.json`
-(tempos, compassos e seções), que o Estúdio edita e o Exportar VS usa. Se o click sair no dobro (ou na metade) do
-andamento que a banda sente, use **Pulso → Metade/Dobro** e gere de novo; se o 1 do compasso estiver deslocado, clique
-com o botão direito na faixa de seções do Estúdio → **Este tempo é o 1 do compasso**.
+Click and guides writes `<song> - Click.wav`, `<song> - Guia.wav` (aligned with the stems) and `<song> - Guias.json`
+(beats, measures and sections), which the Studio edits and Export VS uses. If the click comes out at double (or half) the
+tempo the band feels, use **Pulse → Half/Double** and generate again; if the downbeat is shifted, right-click
+the Studio's sections lane → **This beat is the downbeat**.
 
-### Fila de processamento
+### Processing queue
 
-Cada música tem uma cadeia de etapas: a primeira separa a música e as seguintes rodam nos stems que ela gerou
-(Bateria → MIDI no stem *Drums*, Teclado no *Piano*, Baixo no *Bass*). Uma etapa cujo stem não existe (a separação
-descarta stems vazios, e o modelo de 4 stems não tem piano) é **pulada**, não dá erro. As músicas andam em ordem,
-um job por vez na engine, então a primeira fica pronta enquanto as outras ainda rodam.
+Each song has a chain of steps: the first separates the song and the following ones run on the stems it generated
+(Drums → MIDI on the *Drums* stem, Keys on *Piano*, Bass on *Bass*). A step whose stem doesn't exist (separation
+discards empty stems, and the 4-stem model has no piano) is **skipped**, not an error. Songs go in order,
+one job at a time on the engine, so the first is ready while the others are still running.
 
-A fila vive na sessão do plugin (no processador, não na janela) e não na engine:
-- **fechar a janela do plugin não para nada**: a sessão continua enviando as etapas e cada resultado entra na Biblioteca
-  (é a engine que grava o histórico, com as transcrições aninhadas sob a separação);
-- se a engine reiniciar (atualização, crash) e perder o job em andamento, a etapa é enviada de novo;
-- a fila é salva no set do Live / no estado do standalone: ao reabrir, o que faltava continua (um job que terminou
-  enquanto o set estava fechado é reaproveitado se a engine ainda o tiver);
-- se a instância do plugin for removida, o job que já estava na engine termina e vai para a Biblioteca; as etapas
-  seguintes daquela música não rodam.
+The queue lives in the plugin session (in the processor, not in the window) and not in the engine:
+- **closing the plugin window doesn't stop anything**: the session keeps sending the steps and each result goes into the Library
+  (it is the engine that writes the history, with the transcriptions nested under the separation);
+- if the engine restarts (update, crash) and loses the job in progress, the step is sent again;
+- the queue is saved in the Live set / in the standalone's state: on reopening, what was left continues (a job that finished
+  while the set was closed is reused if the engine still has it);
+- if the plugin instance is removed, the job already on the engine finishes and goes to the Library; the
+  following steps of that song don't run.
 
-Onde aparece: os chips *Depois* do Início e as etapas da página Fila são a mesma escolha (setting `queueSteps`);
-soltar várias músicas na página de separação também manda para a Fila. Na lista de resultados da Fila os jobs
-de uma música da fila só aparecem quando terminam (enquanto rodam, a linha da música mostra o andamento).
+Where it shows up: the *Then* chips on Home and the steps on the Queue page are the same choice (setting `queueSteps`);
+dropping several songs on the separation page also sends them to the Queue. In the Queue's results list, the jobs
+of a queued song only appear when they finish (while they run, the song's row shows the progress).
 
-Novas ferramentas entram na fila com uma linha em `followUpSteps()` (`plugin/Source/Batch.cpp`): tipo do job,
-opções e o stem de entrada (vazio = a música original; `"Piano|Keys"` = alternativas).
+New tools enter the queue with one line in `followUpSteps()` (`plugin/Source/Batch.cpp`): job type,
+options and the input stem (empty = the original song; `"Piano|Keys"` = alternatives).
 
-### Efeitos nas pistas do Estúdio (FX)
+### Effects on Studio tracks (FX)
 
-O botão **FX** de uma pista de áudio abre um editor compacto com passa-altas/baixas, EQ de 4 bandas, compressor,
-saturação, delay, reverb, largura estéreo, ganho e limitador (teto −1 dB), tudo com `juce::dsp`. O efeito é ouvido
-na hora, durante o play; **Ouvir original (A/B)** liga o bypass. **Igualar volume ao original** mede a música inteira
-pela cadeia (BS.1770) e compensa o ganho, para a pista tratada manter o loudness e o equilíbrio da mix.
-Presets: Voz guia limpa, Voz principal, Bateria punch, Baixo firme, Ambiência de igreja, Teclado aberto,
-Violão brilhante, Efeito rádio. Os ajustes de cada pista ficam salvos em `%LOCALAPPDATA%\Sonidus\lane-fx.json`.
+The **FX** button on an audio track opens a compact editor with high/low-pass filters, 4-band EQ, compressor,
+saturation, delay, reverb, stereo width, gain and limiter (−1 dB ceiling), all with `juce::dsp`. The effect is heard
+immediately, during play; **Hear original (A/B)** turns on the bypass. **Match volume to original** measures the whole song
+through the chain (BS.1770) and compensates the gain, so the processed track keeps the loudness and balance of the mix.
+Presets: Clean guide voice, Lead vocal, Punchy drums, Solid bass, Church ambience, Open keys,
+Bright acoustic guitar, Radio effect. Each track's settings are saved in `%LOCALAPPDATA%\Sonidus\lane-fx.json`.
 
-**Aplicar e criar nova pista** renderiza o stem pela mesma cadeia (mesmo código do tempo real, mesmo sample rate
-e tamanho exato) e a engine registra o arquivo na Biblioteca como derivado da música (job `fx`): ele aparece como
-nova pista no Estúdio, pronto para **+ Live**.
+**Apply and create new track** renders the stem through the same chain (same code as the real-time one, same sample rate
+and exact length) and the engine registers the file in the Library as derived from the song (job `fx`): it appears as a
+new track in the Studio, ready for **+ Live**.
 
-### Criar faixas no Live com um clique (+ Live)
+### Create tracks in Live with one click (+ Live)
 
-Um VST3 não consegue criar faixas no host, então o Sonidus usa um **Remote Script** do Live (`ableton/Sonidus`):
+A VST3 can't create tracks in the host, so Sonidus uses a Live **Remote Script** (`ableton/Sonidus`):
 
 ```powershell
 scripts\install-live-script.ps1
 ```
 
-Depois **reinicie o Live** e em **Preferências → Link, Tempo & MIDI → Control Surface** escolha **Sonidus** (sem portas MIDI).
-O Estúdio mostra "Live conectado". Cada **+ Live** cria uma faixa no fim do set com o clipe no compasso 1 do Arrangement,
-sem warp (todos os stems ficam alinhados sample a sample); o MIDI de bateria vira uma faixa MIDI com um kit de bateria, o de teclado com um piano, o de baixo com um baixo,
-o de guitarra com uma guitarra, o de outros com um pad e o de voz com um coro/lead (o pedal de sustain é aplicado à duração das notas).
-Depois de atualizar o Sonidus rode de novo `scripts\install-live-script.ps1`: o Remote Script antigo não conhece os instrumentos novos.
+Then **restart Live** and in **Preferences → Link, Tempo & MIDI → Control Surface** choose **Sonidus** (no MIDI ports).
+The Studio shows "Live connected". Each **+ Live** creates a track at the end of the set with the clip at measure 1 of the Arrangement,
+unwarped (all stems stay aligned sample by sample); the drum MIDI becomes a MIDI track with a drum kit, the keyboard one with a piano, the bass one with a bass,
+the guitar one with a guitar, the others one with a pad and the vocals one with a choir/lead (the sustain pedal is applied to the note durations).
+After updating Sonidus, run `scripts\install-live-script.ps1` again: the old Remote Script doesn't know the new instruments.
 
 ## Interface
 
-Tudo gira em torno da **música**:
+Everything revolves around the **song**:
 
-- **Início**: solte um arquivo (ou **Ctrl+O**) e escolha o preset. As músicas recentes aparecem como cartões com forma de onda, stems, MIDI e o progresso do que está rodando.
-- **Estúdio**: a música aberta. Selecione uma pista (clique, ↑/↓) e o painel **Ações** mostra o que dá para fazer com ela (→ MIDI, criar no Live, abrir o arquivo) e com a música inteira. O cartão **Próximo passo sugerido** propõe o passo seguinte, por exemplo a bateria em MIDI depois da separação. O `⋯` de cada pista (ou o clique direito) abre as mesmas ações.
-- **Fila**: a barra de baixo sempre mostra o job atual, quantos estão na fila e o último resultado (clique para abrir). A página Fila tem a lista completa.
-- **Ferramentas**: todas as ferramentas, incluindo as que estão por vir.
-- **Ctrl+K** busca músicas, ferramentas e ações. **?** mostra os atalhos.
-- A janela se adapta a tamanhos pequenos: o painel de ações vira uma coluna de ícones (**A** alterna).
+- **Home**: drop a file (or **Ctrl+O**) and choose the preset. Recent songs appear as cards with waveform, stems, MIDI and the progress of what is running.
+- **Studio**: the open song. Select a track (click, ↑/↓) and the **Actions** panel shows what can be done with it (→ MIDI, create in Live, open the file) and with the whole song. The **Suggested next step** card proposes the next step, for example drums to MIDI after separation. The `⋯` on each track (or right-click) opens the same actions.
+- **Queue**: the bottom bar always shows the current job, how many are queued and the last result (click to open). The Queue page has the full list.
+- **Tools**: all the tools, including the ones that are coming.
+- **Ctrl+K** searches songs, tools and actions. **?** shows the shortcuts.
+- The window adapts to small sizes: the actions panel becomes a column of icons (**A** toggles).
 
-Design system, atalhos e como uma nova feature se registra (sem editar o editor): [docs/ui-redesign/README.md](docs/ui-redesign/README.md).
+### Language
 
-## Arquitetura
+The interface is in **English** by default. Portuguese (Brazil) is available: open **Settings** (the gear at the bottom of the left rail) → **Language** and restart Sonidus. You can also set the `SONIDUS_LANG` environment variable to `en` or `pt-BR`, which takes precedence over the saved choice. The engine follows the same language (job messages, guide voice, section names).
+
+UI texts are written in English in the source with `tr ("...")` (`plugin/Source/I18n.h`); the Portuguese table lives in `plugin/Source/I18n.cpp` and the engine's in `engine/sonidus_engine/i18n.py`. To add a language, add a table in those two files.
+
+File names written to disk keep their original names for compatibility with existing libraries (`<song> - Analise.json`, `- Guias.json`, `- Guia.wav`, `- Click.wav`); sections already saved keep their labels.
+
+## Architecture
 
 ```
 ┌────────────── DAW / Standalone ──────────────┐         ┌──────────── Engine (Python) ────────────┐
-│ Plugin JUCE (C++)                            │  HTTP   │ FastAPI em 127.0.0.1:47821              │
-│ - UI, arrastar arquivos para dentro e p/ fora│ ──────► │ - fila de jobs (1 por vez na GPU)       │
-│ - lê o BPM do projeto                        │ ◄────── │ - audio-separator (Roformer/Demucs/MDX) │
-│ - inicia a engine sob demanda                │ progresso│ - PyTorch CUDA                          │
+│ JUCE plugin (C++)                            │  HTTP   │ FastAPI at 127.0.0.1:47821              │
+│ - UI, drag files in and out                  │ ──────► │ - job queue (1 at a time on the GPU)    │
+│ - reads the project BPM                      │ ◄────── │ - audio-separator (Roformer/Demucs/MDX) │
+│ - starts the engine on demand                │ progress│ - PyTorch CUDA                          │
 └──────────────────────────────────────────────┘         └─────────────────────────────────────────┘
 ```
 
-O processamento é offline (não roda no thread de áudio). A engine é um processo separado: um crash de modelo
-nunca derruba o Ableton, ela é compartilhada por todas as instâncias do plugin e se encerra após 30 min ociosa.
+Processing is offline (it doesn't run on the audio thread). The engine is a separate process: a model crash
+never takes Ableton down, it is shared by all plugin instances and shuts down after 30 min idle.
 
-- `engine/` – engine de IA (Python 3.12, `uv`)
-- `plugin/` – plugin JUCE 8 (CMake)
-- `ableton/` – Remote Script do Live (+ teste com Live simulado em `ableton/tests`)
-- `scripts/` – setup, build e instalação do Remote Script
+- `engine/` – AI engine (Python 3.12, `uv`)
+- `plugin/` – JUCE 8 plugin (CMake)
+- `ableton/` – Live Remote Script (+ test with a simulated Live in `ableton/tests`)
+- `scripts/` – setup, build and Remote Script installation
 
-Histórico: `%LOCALAPPDATA%\Sonidus\history.json` (escrito só pela engine, lido direto pelo plugin).
+History: `%LOCALAPPDATA%\Sonidus\history.json` (written only by the engine, read directly by the plugin).
 
 ## Setup
 
-Requisitos: Windows 10/11, GPU NVIDIA recomendada (roda em CPU, bem mais lento), Visual Studio 2022 Build Tools (C++), CMake.
+Requirements: Windows 10/11, NVIDIA GPU recommended (runs on CPU, much slower), Visual Studio 2022 Build Tools (C++), CMake.
 
 ```powershell
-scripts\setup-engine.ps1      # Python + PyTorch CUDA + bibliotecas (≈4 GB), na pasta engine\ do código
-scripts\build-plugin.ps1      # compila VST3 + Standalone
-scripts\get-soundfont.ps1     # banco General MIDI das pistas MIDI do Estúdio (≈31 MB, opcional)
+scripts\setup-engine.ps1      # Python + PyTorch CUDA + libraries (≈4 GB), in the source's engine\ folder
+scripts\build-plugin.ps1      # builds VST3 + Standalone
+scripts\get-soundfont.ps1     # General MIDI bank for the Studio's MIDI tracks (≈31 MB, optional)
 ```
 
-Onde o plugin procura a engine: `"engineDir"` de `%APPDATA%\Sonidus\settings.json` (o `setup-engine.ps1` aponta para
-`engine\` do código), depois a instalação por usuário em `%LOCALAPPDATA%\Sonidus\engine` e, só em build de
-desenvolvimento, a pasta `engine\` de onde foi compilado. `scripts\install-engine.ps1` instala a engine nesse lugar
-fixo, separada do código (é o que o instalador usa), e roda de novo para atualizar. Um build para distribuir usa
-`-DSONIDUS_DEV_ENGINE=OFF` no CMake, para o binário não guardar caminhos da máquina de build.
+Where the plugin looks for the engine: `"engineDir"` in `%APPDATA%\Sonidus\settings.json` (`setup-engine.ps1` points it to
+the source's `engine\`), then the per-user install at `%LOCALAPPDATA%\Sonidus\engine` and, only in a
+development build, the `engine\` folder it was built from. `scripts\install-engine.ps1` installs the engine at that
+fixed location, separate from the source (it is what the installer uses), and runs again to update. A build meant for distribution uses
+`-DSONIDUS_DEV_ENGINE=OFF` in CMake, so the binary doesn't keep paths from the build machine.
 
-### Instalador Windows
+### Windows installer
 
-`scripts\build-installer.ps1` compila o build de distribuição (`plugin\build-release`), monta os arquivos em
-`installer\stage` e gera `installer\output\Sonidus-<versão>-Setup.exe` com o Inno Setup 6 (`installer\Sonidus.iss`;
-`-StageOnly` para parar antes do Inno Setup). O instalador põe o VST3 em `Common Files\VST3`, o app em
-`Program Files\Sonidus`, instala o Remote Script e, para quem instalou, a engine em `%LOCALAPPDATA%\Sonidus\engine`
-(o Python e o PyTorch, ≈5 GB, são baixados nessa hora; o instalador fica pequeno). Os modelos continuam sendo baixados
-no primeiro uso de cada ferramenta.
+`scripts\build-installer.ps1` compiles the distribution build (`plugin\build-release`), assembles the files in
+`installer\stage` and generates `installer\output\Sonidus-<version>-Setup.exe` with Inno Setup 6 (`installer\Sonidus.iss`;
+`-StageOnly` to stop before Inno Setup). The installer puts the VST3 in `Common Files\VST3`, the app in
+`Program Files\Sonidus`, installs the Remote Script and, for those who opt in, the engine in `%LOCALAPPDATA%\Sonidus\engine`
+(Python and PyTorch, ≈5 GB, are downloaded at that moment; the installer stays small). Models are still downloaded
+on the first use of each tool.
 
-O banco vai para `engine\data\soundfonts` (o plugin também procura em `%APPDATA%\Sonidus\soundfonts` ou no
-caminho `"soundFont"` de `%APPDATA%\Sonidus\settings.json`). Sem ele as pistas MIDI tocam com um sintetizador interno.
+The bank goes to `engine\data\soundfonts` (the plugin also looks in `%APPDATA%\Sonidus\soundfonts` or in the
+`"soundFont"` path in `%APPDATA%\Sonidus\settings.json`). Without it, the MIDI tracks play with a built-in synthesizer.
 
-Os modelos (≈0,7–1,6 GB cada) são baixados na primeira vez que cada ferramenta é usada, em `%LOCALAPPDATA%\Sonidus\models`.
+Models (≈0.7–1.6 GB each) are downloaded the first time each tool is used, to `%LOCALAPPDATA%\Sonidus\models`.
 
 ### Ableton Live
 
-O build copia o VST3 para `%LOCALAPPDATA%\Programs\Common\VST3`. No Live: **Preferências → Plug-Ins →
-ativar "Use VST3 Plug-In Custom Folder"** e apontar para essa pasta (ou rode `build-plugin.ps1 -SystemVst3`
-para copiar para a pasta do sistema). Depois **Rescan**. O Sonidus aparece em *Plug-Ins → Sonidus*.
+The build copies the VST3 to `%LOCALAPPDATA%\Programs\Common\VST3`. In Live: **Preferences → Plug-Ins →
+turn on "Use VST3 Plug-In Custom Folder"** and point it to that folder (or run `build-plugin.ps1 -SystemVst3`
+to copy to the system folder). Then **Rescan**. Sonidus appears under *Plug-Ins → Sonidus*.
 
-Uso: coloque o Sonidus em qualquer faixa, arraste uma música do navegador do Live (ou do Explorer) para dentro do
-plugin, processe, e arraste os resultados de volta para as faixas do Live (o chip "Todos" cria uma faixa por arquivo).
-Os resultados ficam salvos no set e em `Documentos\Sonidus\<música>`.
+Usage: put Sonidus on any track, drag a song from Live's browser (or from Explorer) into the
+plugin, process it, and drag the results back to Live's tracks (the "All" chip creates one track per file).
+The results are saved in the set and in `Documentos\Sonidus\<song>`.
 
-## Desenvolvimento
+## Development
 
 ```powershell
 cd engine
@@ -166,36 +173,36 @@ cd engine
 .venv\Scripts\python -m sonidus_engine.cli drums2midi bateria.wav --opt bpm=120
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Piano.wav" --opt instrument=keys --opt model=piano
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Bass.wav" --opt instrument=bass
-.venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Guitar.wav" --opt instrument=guitar   # ou other
+.venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Guitar.wav" --opt instrument=guitar   # or other
 .venv\Scripts\python -m sonidus_engine.cli notes2midi "Musica - Lead Vocals.wav" --opt instrument=vocals
-.venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt title="Minha música"
+.venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt title="My song"
 .venv\Scripts\python -m sonidus_engine.cli midi2sheet "Musica - Piano.mid" --opt "parts=Musica - Drums.mid;Musica - Bass.mid"
-.venv\Scripts\python -m sonidus_engine.cli analyze musica.mp3                     # BPM, batidas, compasso, tom
-.venv\Scripts\python -m sonidus_engine.cli chords "Musica - Bass.wav" --opt simplify=true   # + acordes (usa os stems irmãos)
+.venv\Scripts\python -m sonidus_engine.cli analyze musica.mp3                     # BPM, beats, time signature, key
+.venv\Scripts\python -m sonidus_engine.cli chords "Musica - Bass.wav" --opt simplify=true   # + chords (uses the sibling stems)
 .venv\Scripts\python -m sonidus_engine.cli click "Musica - Drums.wav" --opt count_in=2 --opt voice=daniel
 .venv\Scripts\python -m sonidus_engine.cli vsexport "Musica - Drums.wav" --opt targets='["folder","lr","playback"]' --opt count_in=1
 .venv\Scripts\python -m sonidus_engine.cli enhance "Musica - Vocals.wav" --opt denoise=true --opt debleed=true --opt strength=0.65
-# denoise_engine: auto (IA em arquivos de voz), ai (DeepFilterNet) ou dsp (espectral)
-.venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # precisão com gabarito
-.venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterar nas heurísticas
-.venv\Scripts\python tests\notes_eval.py synth                                # voz: melodia sintética com gabarito
-.venv\Scripts\python tests\notes_eval.py stems "C:\...\Sonidus\Musica"        # notas: métricas aproximadas em stems reais
+# denoise_engine: auto (AI on vocal files), ai (DeepFilterNet) or dsp (spectral)
+.venv\Scripts\python tests\drum_benchmark.py --kit blueroom --out C:\tmp\bench   # accuracy against ground truth
+.venv\Scripts\python tests\drum_tune.py --cache C:\tmp\tune                       # iterate on the heuristics
+.venv\Scripts\python tests\notes_eval.py synth                                # vocals: synthetic melody with ground truth
+.venv\Scripts\python tests\notes_eval.py stems "C:\...\Sonidus\Musica"        # notes: approximate metrics on real stems
 ```
 
-Opções do `midi2sheet`: `instrument` (`auto`, `piano`, `keys`, `bass`, `guitar`, `acoustic`, `vocals`, `drums`),
-`quantize` (`auto`, `16`, `8`), `time_signature` (`auto`, `4/4`, `3/4`, `6/8`, `12/8`...), `bpm`, `key` (ex.: `Em`, `Bb major`),
-`title`, `pedal` e `parts` (outros MIDIs para a partitura da banda). Sem `key`, o tom vem de `<música> - Analise.json`
-(ferramenta BPM e tom), senão da análise do stem harmônico, senão das notas. Os MIDIs irmãos da mesma música
-("Musica - X.mid") são usados para o grid, o compasso 1 e o tom, para que partituras feitas em separado batam.
-O resultado é `<midi>.musicxml` (ou `<música> - Partitura.musicxml` para a banda) ao lado do MIDI.
+`midi2sheet` options: `instrument` (`auto`, `piano`, `keys`, `bass`, `guitar`, `acoustic`, `vocals`, `drums`),
+`quantize` (`auto`, `16`, `8`), `time_signature` (`auto`, `4/4`, `3/4`, `6/8`, `12/8`...), `bpm`, `key` (e.g. `Em`, `Bb major`),
+`title`, `pedal` and `parts` (other MIDIs for the band score). Without `key`, the key comes from `<song> - Analise.json`
+(BPM and key tool), otherwise from the analysis of the harmonic stem, otherwise from the notes. The sibling MIDIs of the same song
+("Musica - X.mid") are used for the grid, measure 1 and the key, so that scores made separately line up.
+The result is `<midi>.musicxml` (or `<song> - Partitura.musicxml` for the band) next to the MIDI.
 
-Log da engine iniciada pelo plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
+Log of the engine started by the plugin: `%LOCALAPPDATA%\Sonidus\engine.log`.
 
-`SONIDUS_DATA_DIR` troca a pasta de dados (modelos, histórico, cache de voz) da engine **e** do plugin, útil para
-testar com uma biblioteca de rascunho. O renderizador de UI aceita `ui:<chave>=<valor>` para qualquer configuração
-lembrada, por exemplo `SonidusSnapshot.exe out.png page=tool:export_vs ui:vsSong=<id>` (Exportar VS com uma música escolhida).
-Engine de teste ao lado da do usuário (sem tocar em `Documentos\Sonidus` nem no histórico) e a fila de ponta a ponta
-pelo plugin real (a ferramenta de snapshot fecha a janela durante a primeira música e grava o estado no fim):
+`SONIDUS_DATA_DIR` changes the data folder (models, history, voice cache) of the engine **and** the plugin, useful for
+testing with a scratch library. The UI renderer accepts `ui:<key>=<value>` for any remembered setting,
+for example `SonidusSnapshot.exe out.png page=tool:export_vs ui:vsSong=<id>` (Export VS with a chosen song).
+A test engine alongside the user's (without touching `Documentos\Sonidus` or the history) and the end-to-end queue
+through the real plugin (the snapshot tool closes the window during the first song and writes the state at the end):
 
 ```powershell
 $env:SONIDUS_OUTPUT_DIR = "C:\tmp\out"; $env:SONIDUS_HISTORY_FILE = "C:\tmp\history.json"
@@ -203,69 +210,69 @@ $env:SONIDUS_OUTPUT_DIR = "C:\tmp\out"; $env:SONIDUS_HISTORY_FILE = "C:\tmp\hist
 $env:SONIDUS_ENGINE_PORT = "47911"
 ..\plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\fila.png page=queue "queue=a.wav|b.mp3|c.wav" steps=drums,keys,bass model=full6 closeeditor
 ```
-Com `-DSONIDUS_BUILD_TOOLS=ON`, `SonidusFxRender.exe <in.wav> <out.wav> <preset> [--live]` renderiza um arquivo com um
-preset de FX e mostra pico/RMS antes e depois (`--live` compara com o processamento em tempo real em blocos);
-`SonidusSnapshot.exe ... fx=<preset>` põe um preset em todas as pistas do Estúdio (só em memória).
-Instrumentos das pistas MIDI, sem host (renderiza o que o Estúdio tocaria e mede a CPU por bloco):
+With `-DSONIDUS_BUILD_TOOLS=ON`, `SonidusFxRender.exe <in.wav> <out.wav> <preset> [--live]` renders a file with an
+FX preset and shows peak/RMS before and after (`--live` compares with real-time processing in blocks);
+`SonidusSnapshot.exe ... fx=<preset>` puts a preset on all the Studio's tracks (in memory only).
+MIDI track instruments, without a host (renders what the Studio would play and measures CPU per block):
 
 ```powershell
 plugin\build\SonidusSnapshot_artefacts\Release\SonidusSnapshot.exe C:\tmp\pt.png playtest `
     "midi=Musica - Drums.mid" "midi=Musica - Piano.mid|gm:4" "audio=Musica - Drums.wav" mutestems `
-    from=30 seconds=20 wav=C:\tmp\drums.wav       # seconds=all = música inteira; log em C:\tmp\pt.log
+    from=30 seconds=20 wav=C:\tmp\drums.wav       # seconds=all = whole song; log at C:\tmp\pt.log
 ```
 
-## Licença
+## License
 
 Copyright (C) 2026 DiasDoVini.
 
-O Sonidus é software livre e de código aberto, sob a [GNU Affero General Public License v3.0](LICENSE)
-(AGPLv3): qualquer pessoa pode usar, estudar, modificar e redistribuir, inclusive comercialmente, desde que mantenha
-os avisos de copyright e os créditos do autor, indique o que mudou e distribua as versões modificadas sob a
-mesma licença, com o código-fonte (também quando oferecidas como serviço pela rede). O JUCE e o VST3 SDK são usados
-sob as licenças abertas deles (AGPLv3 e GPLv3), compatíveis com a AGPLv3.
+Sonidus is free and open-source software, under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPLv3): anyone may use, study, modify and redistribute it, including commercially, as long as they keep
+the copyright notices and the author's credits, state what was changed and distribute modified versions under the
+same license, with the source code (also when offered as a service over the network). JUCE and the VST3 SDK are used
+under their open licenses (AGPLv3 and GPLv3), compatible with the AGPLv3.
 
-## Licenças dos modelos
+## Model licenses
 
-A lista completa, com a licença de cada pacote e de cada peso de modelo, está em
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Os pesos de separação são baixados pelo `audio-separator` dos
-repositórios dos autores, na máquina de quem usa: o Sonidus não os redistribui. Quatro deles (BS-Roformer SW,
-BS-Roformer voz, Mel-Roformer Karaoke e MDX23C DrumSep) não têm licença declarada pelos autores; o Sonidus,
-gratuito e aberto, continua usando esses modelos e avisa isso na primeira execução. Quem quiser redistribuir os
-pesos ou vender algo baseado neles deve conferir com os autores. O ADTOF (transcrição de bateria) foi avaliado e **não** foi incluído por ser CC BY-NC-SA.
+The full list, with the license of each package and each model weight, is in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The separation weights are downloaded by `audio-separator` from the
+authors' repositories, on the user's machine: Sonidus does not redistribute them. Four of them (BS-Roformer SW,
+BS-Roformer vocals, Mel-Roformer Karaoke and MDX23C DrumSep) have no license declared by their authors; Sonidus,
+free and open, keeps using these models and warns about it on first run. Anyone who wants to redistribute the
+weights or sell something based on them should check with the authors. ADTOF (drum transcription) was evaluated and was **not** included because it is CC BY-NC-SA.
 
-- **Transkun** (piano → MIDI): MIT, instalado como dependência Python com o próprio checkpoint.
-- **Basic Pitch** (Spotify, genérico/baixo/guitarra/outros → MIDI, e confirmação das notas da voz): Apache-2.0. O modelo ONNX e a decodificação de notas estão
-  embutidos em `engine/sonidus_engine/vendor/basic_pitch/` (com `LICENSE` e `NOTICE`), porque o pacote oficial
-  não instala no Python 3.12 por depender do TensorFlow.
-- **pYIN** (altura da voz): implementação do librosa (ISC), sem pesos para baixar.
-- MuScriptor foi avaliado e **não** foi incluído por ter licença não comercial. Para a voz, CREPE (`torchcrepe`, MIT,
-  ~72 MB) e FCPE (`torchfcpe`, MIT, ~40 MB) ficaram para uma avaliação futura (exigem baixar pesos); PESTO é LGPL-3.0.
-- **MIDI → Partitura** não usa bibliotecas externas. music21 (BSD) e partitura (Apache-2.0) foram avaliados, mas
-  a quantização/notação de MIDI transcrito (sem grid) e a pauta de bateria precisavam de lógica própria de qualquer jeito.
-  Uma prévia da partitura dentro do plugin **não** foi incluída: o Verovio (renderizador) é **LGPL-3.0** e o SVG dele
-  usa recursos que o parser do JUCE não desenha; MuseScore e LilyPond são GPL. O MusicXML abre no app associado.
-- **BPM, tom e acordes** (`engine/sonidus_engine/analysis.py`): método próprio sobre as notas do Basic Pitch (croma de
-  graves e agudos, perfis de tonalidade, templates de acordes, Viterbi). Batidas e compassos: **Beat This!** (CPJKU,
-  código e pesos MIT, dependência `beat-this`); o checkpoint `final0` (~81 MB) é baixado pela engine na primeira análise
-  para `%LOCALAPPDATA%\Sonidus\models` (aparece como etapa do job). Sem internet ou sem o pacote, usa o librosa (ISC).
-  Os modelos do madmom e o Chordino (NNLS) foram descartados (não comercial / GPL).
-- Funções para outras ferramentas: `analysis.analyze_rhythm(path)` → `{bpm, beats, downbeats, time_signature}` e
+- **Transkun** (piano → MIDI): MIT, installed as a Python dependency with its own checkpoint.
+- **Basic Pitch** (Spotify, generic/bass/guitar/others → MIDI, and confirmation of the vocal notes): Apache-2.0. The ONNX model and the note decoding are
+  embedded in `engine/sonidus_engine/vendor/basic_pitch/` (with `LICENSE` and `NOTICE`), because the official package
+  doesn't install on Python 3.12 since it depends on TensorFlow.
+- **pYIN** (vocal pitch): librosa implementation (ISC), no weights to download.
+- MuScriptor was evaluated and was **not** included because it has a non-commercial license. For vocals, CREPE (`torchcrepe`, MIT,
+  ~72 MB) and FCPE (`torchfcpe`, MIT, ~40 MB) were left for a future evaluation (they require downloading weights); PESTO is LGPL-3.0.
+- **MIDI → Sheet music** uses no external libraries. music21 (BSD) and partitura (Apache-2.0) were evaluated, but
+  the quantization/notation of transcribed MIDI (with no grid) and the drum staff needed custom logic anyway.
+  A preview of the score inside the plugin was **not** included: Verovio (the renderer) is **LGPL-3.0** and its SVG
+  uses features that JUCE's parser doesn't draw; MuseScore and LilyPond are GPL. The MusicXML opens in the associated app.
+- **BPM, key and chords** (`engine/sonidus_engine/analysis.py`): own method over the Basic Pitch notes (bass and treble
+  chroma, key profiles, chord templates, Viterbi). Beats and measures: **Beat This!** (CPJKU,
+  code and weights MIT, `beat-this` dependency); the `final0` checkpoint (~81 MB) is downloaded by the engine on the first analysis
+  to `%LOCALAPPDATA%\Sonidus\models` (it appears as a job step). Without internet or without the package, it uses librosa (ISC).
+  The madmom models and Chordino (NNLS) were discarded (non-commercial / GPL).
+- Functions for other tools: `analysis.analyze_rhythm(path)` → `{bpm, beats, downbeats, time_signature}` and
   `analysis.analyze_key(path)` → `{key, mode, confidence}`.
-- **Tratamento de áudio**: os modelos de restauração que o `audio-separator` baixa foram avaliados e **não** são usados:
-  de-reverb do anvuew (GPL-3.0), de-reverb/eco do Sucial (CC BY-NC-SA), e denoise do aufr33, modelos VR do FoxJoy
-  (UVR-DeNoise/De-Echo) e de vazamento (Gabox, unwa) publicados sem licença. Por isso de-reverb, vazamento,
-  cliques e loudness são DSP próprio.
+- **Audio cleanup**: the restoration models that `audio-separator` downloads were evaluated and are **not** used:
+  anvuew's de-reverb (GPL-3.0), Sucial's de-reverb/echo (CC BY-NC-SA), and aufr33's denoise, FoxJoy's VR models
+  (UVR-DeNoise/De-Echo) and the bleed ones (Gabox, unwa) published without a license. That's why de-reverb, bleed reduction,
+  click removal and loudness are own DSP.
 - **DeepFilterNet3** (Hendrik Schröter et al., [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet)),
-  MIT **ou** Apache-2.0, à escolha (código e pesos): remove ruído em vozes. O export ONNX oficial
-  (`models/DeepFilterNet3_onnx.tar.gz`, 8 MB, conferido por SHA-256) é baixado para `%LOCALAPPDATA%\Sonidus\models\DeepFilterNet3`
-  no primeiro uso; o pré/pós-processamento do libDF foi reimplementado em numpy (`engine/sonidus_engine/dfn.py`) porque
-  o pacote `deepfilternet` não instala no Python 3.12. Sem internet, o denoise usa o método espectral.
-  Copyright Hendrik Schröter; textos das licenças em
-  [LICENSE-MIT](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-MIT) e
+  MIT **or** Apache-2.0, at your choice (code and weights): removes noise on vocals. The official ONNX export
+  (`models/DeepFilterNet3_onnx.tar.gz`, 8 MB, checked by SHA-256) is downloaded to `%LOCALAPPDATA%\Sonidus\models\DeepFilterNet3`
+  on first use; libDF's pre/post-processing was reimplemented in numpy (`engine/sonidus_engine/dfn.py`) because
+  the `deepfilternet` package doesn't install on Python 3.12. Without internet, denoise uses the spectral method.
+  Copyright Hendrik Schröter; license texts at
+  [LICENSE-MIT](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-MIT) and
   [LICENSE-APACHE](https://github.com/Rikorose/DeepFilterNet/blob/main/LICENSE-APACHE).
-- **Signalsmith Stretch** (Geraint Luff / Signalsmith Audio, transposição de áudio): MIT, pelo wrapper `python-stretch`
-  (MIT, dependência da engine, wheel de ~100 KB). Rubber Band (usado pelo `pedalboard`) foi descartado por ser GPL.
-- **TinySoundFont** (toca as pistas MIDI do Estúdio): MIT, embutido em `plugin/Source/third_party/tsf/` (com `LICENSE`).
-- **GeneralUser GS** v2.0.3 (S. Christian Collins, banco GM das pistas MIDI): uso livre, inclusive comercial e em
-  software; não vai no git, é baixado por `scripts\get-soundfont.ps1` junto com a licença. O autor pede que sites não
-  apontem direto para os arquivos dele: um instalador público deve levar ou hospedar a própria cópia.
+- **Signalsmith Stretch** (Geraint Luff / Signalsmith Audio, audio transposition): MIT, through the `python-stretch` wrapper
+  (MIT, engine dependency, ~100 KB wheel). Rubber Band (used by `pedalboard`) was discarded because it is GPL.
+- **TinySoundFont** (plays the Studio's MIDI tracks): MIT, embedded in `plugin/Source/third_party/tsf/` (with `LICENSE`).
+- **GeneralUser GS** v2.0.3 (S. Christian Collins, GM bank for the MIDI tracks): free to use, including commercially and in
+  software; it is not in git, it is downloaded by `scripts\get-soundfont.ps1` together with the license. The author asks that sites not
+  link directly to his files: a public installer should ship or host its own copy.

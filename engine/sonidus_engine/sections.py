@@ -3,8 +3,14 @@
 Works per bar of the beat grid. Boundaries come from changes in instrumentation, energy and harmony, segmented
 with a preference for 4/8/16-bar phrases. Labels come from simple musical rules: no voice at the start is the
 intro, the loudest repeated vocal part (with backing vocals) is the chorus, the part right before it is the
-pre-chorus, a vocal part heard once late in the song is the bridge... The user corrects the rest in the Estúdio.
+pre-chorus, a vocal part heard once late in the song is the bridge... The user corrects the rest in the Studio.
+
+Labels: the detector works with canonical Portuguese labels (CANONICAL, the names older libraries stored); the
+labels written to the grid JSON follow the language (see i18n.py): the English set in "en", the canonical
+Portuguese set in "pt-BR". `localize_label` converts any known label (either language) to the current one.
 """
+
+import re
 
 import logging
 from dataclasses import dataclass
@@ -15,13 +21,44 @@ import numpy as np
 
 from . import audio_utils
 from .beatgrid import Grid
+from .i18n import lang
 
 log = logging.getLogger("sonidus.sections")
 
 SR = 22050
 HOP = 512
 
+# Canonical (Portuguese) labels, used internally by the detector and stored as-is in pt-BR.
 LABELS = ["Intro", "Verso", "Pré-refrão", "Refrão", "Ponte", "Solo", "Interlúdio", "Final"]
+# The same labels as stored/spoken in English.
+LABELS_EN = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Solo", "Interlude", "Outro"]
+_TO_EN = dict(zip(LABELS, LABELS_EN))
+_TO_PT = dict(zip(LABELS_EN, LABELS))
+
+
+def _key(text: str) -> str:
+    return text.strip().lower()
+
+
+_PT_BY_KEY = {_key(k): k for k in LABELS} | {_key(k): v for k, v in _TO_PT.items()} | {"pre-refrão": "Pré-refrão"}
+_EN_BY_KEY = {_key(k): v for k, v in _TO_EN.items()} | {_key(k): k for k in LABELS_EN} | {"pre-chorus": "Pre-chorus"}
+_SUFFIX = re.compile(r"^(.*?)(\s+\d+)?$")
+
+
+def localize_label(label: str, to: str | None = None) -> str:
+    """A known section label (Portuguese or English, optionally numbered: "Verse 2") in the current language
+    (or `to`: "en" / "pt-BR"). Labels the user typed themselves are returned untouched."""
+    to = to or lang()
+    m = _SUFFIX.match(label.strip())
+    base, num = (m.group(1), m.group(2) or "") if m else (label, "")
+    table = _EN_BY_KEY if to == "en" else _PT_BY_KEY
+    new = table.get(_key(base))
+    return label if new is None else new + num
+
+
+def available_labels(to: str | None = None) -> list[str]:
+    """Every label the engine can emit in a language."""
+    return list(LABELS_EN if (to or lang()) == "en" else LABELS)
 
 
 @dataclass
@@ -95,7 +132,7 @@ def _level_db(y: np.ndarray | None, edges: np.ndarray, n_frames: int) -> np.ndar
 
 def detect(grid: Grid, stems: dict[str, Path]) -> list[Section]:
     if len(grid.downbeats) < 8:
-        return [Section(0, grid.downbeats[0] if grid.downbeats else 0.0, "Intro")]
+        return [Section(0, grid.downbeats[0] if grid.downbeats else 0.0, localize_label("Intro"))]
     groups = _group(stems)
     mix = _sum(groups["all"] or list(stems.values()))
     n_frames = 1 + len(mix) // HOP
@@ -122,15 +159,17 @@ def detect(grid: Grid, stems: dict[str, Path]) -> list[Section]:
     novelty = _novelty(feats, 4) + 0.5 * _novelty(feats, 2)
     novelty += 1.0 * np.abs(np.diff(has_voice.astype(float), prepend=has_voice[0]))  # the voice comes in / drops out
     bounds = _segment(novelty, n_bars)
-    log.info("Fronteiras (compassos): %s", bounds)
+    log.info("Boundaries (bars): %s", bounds)
 
     segs = list(zip(bounds[:-1], bounds[1:]))
     labels = _label(segs, has_voice, backing, energy, chroma, mfcc)
     out: list[Section] = []
+    prev = ""  # canonical label of the last kept section
     for (a, b), lab in zip(segs, labels):
-        if out and (out[-1].label == lab and lab != "Refrão" or b - a < 2 and lab != "Final"):
+        if out and (prev == lab and lab != "Refrão" or b - a < 2 and lab != "Final"):
             continue  # a 16-bar verse found as 8 + 8, or a one-bar blip: not worth a cue
-        out.append(Section(int(a), float(grid.downbeats[a]), lab))
+        out.append(Section(int(a), float(grid.downbeats[a]), localize_label(lab)))
+        prev = lab
     return out
 
 
@@ -189,9 +228,9 @@ def _label(segs, has_voice, backing, energy, chroma, mfcc) -> list[str]:
         return 0.7 * hs + 0.3 * ts
     mfcc_n = mfcc[1:8] / (np.linalg.norm(mfcc[1:8], axis=0, keepdims=True) + 1e-9)
     sim = np.array([[seq_sim(k, m) for m in range(n)] for k in range(n)])
-    log.debug("Segmentos: %s", [(a, b, bool(v), round(float(e), 1), round(float(bk), 1))
+    log.debug("Segments: %s", [(a, b, bool(v), round(float(e), 1), round(float(bk), 1))
                                 for (a, b), v, e, bk in zip(segs, voiced, seg_energy, seg_backing)])
-    log.debug("Similaridade:\n%s", np.array2string(sim, precision=2, max_line_width=250))
+    log.debug("Similarity:\n%s", np.array2string(sim, precision=2, max_line_width=250))
 
     labels = [""] * n
     # Instrumental edges.

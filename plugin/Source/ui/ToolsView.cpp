@@ -1,4 +1,5 @@
 #include "ToolsView.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -14,7 +15,7 @@ public:
     explicit Card (const Action& a) : juce::Button (a.label), action (a)
     {
         setEnabled (! a.comingSoon);
-        setTooltip (a.comingSoon ? "Em breve" : a.description);
+        setTooltip (a.comingSoon ? tr ("Coming soon") : a.description);
         setMouseCursor (a.comingSoon ? juce::MouseCursor::NormalCursor : juce::MouseCursor::PointingHandCursor);
     }
 
@@ -29,7 +30,7 @@ public:
         area.removeFromLeft (Space::md);
         auto top = area.removeFromTop (area.getHeight() / 2);
         if (action.comingSoon)
-            top.removeFromRight (Paint::badge (g, "Em breve", top.withTrimmedBottom (2), Colours::panelHi, Colours::textDim) + Space::sm);
+            top.removeFromRight (Paint::badge (g, tr ("Coming soon"), top.withTrimmedBottom (2), Colours::panelHi, Colours::textDim) + Space::sm);
         g.setColour (Colours::text.withMultipliedAlpha (alpha));
         g.setFont (Type::subtitle());
         g.drawText (action.label, top, juce::Justification::bottomLeft, true);
@@ -76,10 +77,10 @@ void ToolsView::paint (juce::Graphics& g)
     auto r = getLocalBounds().reduced (Space::xxl - 4, 0);
     g.setColour (Colours::text);
     g.setFont (Type::headline());
-    g.drawText ("Ferramentas", r.removeFromTop (Space::xl + 40).withTrimmedTop (Space::xl), juce::Justification::centredLeft);
+    g.drawText (tr ("Tools"), r.removeFromTop (Space::xl + 40).withTrimmedTop (Space::xl), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (Type::body());
-    g.drawText ("Cada ferramenta também aparece no Estúdio, aplicada à música aberta ou à pista selecionada."_u,
+    g.drawText (tr ("Each tool also shows up in the Studio, applied to the open song or the selected track."),
                 r.removeFromTop (24), juce::Justification::centredLeft, true);
 }
 
@@ -99,7 +100,7 @@ void ToolsView::resized()
     juce::String group = "\x01";
     for (auto* c : cards)
     {
-        auto g = c->action.group.isEmpty() ? juce::String ("Outros") : c->action.group;
+        auto g = c->action.group.isEmpty() ? juce::String (tr ("Other")) : c->action.group;
         if (g != group)
         {
             if (col != 0)

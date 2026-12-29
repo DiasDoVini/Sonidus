@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DropZone.h"
+#include "I18n.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
 
@@ -15,7 +16,7 @@ public:
     EnhancePanel (juce::var& settings, HistoryStore& history);
 
     std::function<void (const juce::File&, const juce::var&)> onProcess;
-    /** Preselects a file (opened from a lane in the Estúdio). */
+    /** Preselects a file (opened from a lane in the Studio). */
     void setFile (const juce::File& f) { if (picker.onPick) picker.onPick (f); }
 
     static constexpr int preferredHeight = 484;
@@ -29,16 +30,16 @@ private:
 
     juce::var& settings;
 
-    DropZone drop { "Arraste um stem ou uma música aqui\nou clique para escolher"_u };
+    DropZone drop { tr ("Drag a stem or a song here\nor click to choose") };
     HistoryPicker picker;
-    juce::ToggleButton denoise { "Remover ruído (chiado, hum, ar-condicionado, ruído de fundo)"_u },
-        dereverb { "Reduzir reverb e eco da sala"_u },
-        debleed { "Reduzir vazamento (outros instrumentos sobrando no stem)"_u },
-        declick { "Remover cliques e estalos"_u },
-        normalize { "Normalizar loudness"_u };
+    juce::ToggleButton denoise { tr ("Remove noise (hiss, hum, air conditioning, background noise)") },
+        dereverb { tr ("Reduce room reverb and echo") },
+        debleed { tr ("Reduce bleed (other instruments left over in the stem)") },
+        declick { tr ("Remove clicks and pops") },
+        normalize { tr ("Normalise loudness") };
     juce::Label strengthLabel, targetLabel, engineLabel, note;
     juce::ComboBox strength, target, denoiseEngine;
-    juce::TextButton process { "Tratar áudio"_u };
+    juce::TextButton process { tr ("Treat audio") };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnhancePanel)
 };

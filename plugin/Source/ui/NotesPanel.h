@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DropZone.h"
+#include "I18n.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
 
@@ -37,14 +38,13 @@ private:
     juce::var& settings;
     std::function<double()> hostBpm;
 
-    DropZone drop { "Arraste a faixa (teclado, baixo, guitarra, outros ou voz) ou a música inteira aqui\n"
-                    "ou clique para escolher"_u };
+    DropZone drop { tr ("Drag the track (keys, bass, guitar, other or vocals) or the whole song here\nor click to choose") };
     HistoryPicker picker;
     juce::Label instrumentLabel, modelLabel, modelHint, sourceLabel, sensLabel, sensValue, bpmLabel;
     juce::ComboBox instrument, model, source;
     juce::Slider sensitivity { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
-    juce::ToggleButton useHostBpm, pedal { "Incluir o pedal de sustain (CC64)" };
-    juce::TextButton process { "Converter para MIDI" };
+    juce::ToggleButton useHostBpm, pedal { tr ("Include the sustain pedal (CC64)") };
+    juce::TextButton process { tr ("Convert to MIDI") };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NotesPanel)
 };

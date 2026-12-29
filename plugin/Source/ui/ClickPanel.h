@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DropZone.h"
+#include "I18n.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
 
@@ -43,14 +44,14 @@ private:
     juce::var& settings;
     HistoryStore& history;
 
-    DropZone drop { "Arraste um stem da música (ou a música inteira) aqui\nou clique para escolher"_u };
+    DropZone drop { tr ("Drag a stem of the song (or the whole song) here\nor click to choose") };
     HistoryPicker picker;
     juce::Label countLabel, clickLabel, pulseLabel, voiceLabel, recordingsInfo;
     juce::ComboBox countIn, pulse, voice;
-    juce::ToggleButton speakCount { "Falar a contagem (um, dois, três, quatro)"_u },
-        accent { "Acentuar o 1 do compasso" }, subdivide { "Colcheias entre os tempos" };
-    juce::TextButton recordingsButton { "Gravações próprias…"_u }, clearRecordings { "x" };
-    juce::TextButton process { "Gerar click e guias" };
+    juce::ToggleButton speakCount { tr ("Speak the count-in (one, two, three, four)") },
+        accent { tr ("Accent beat 1 of the bar") }, subdivide { tr ("Eighth notes between the beats") };
+    juce::TextButton recordingsButton { tr ("Own recordings…") }, clearRecordings { "x" };
+    juce::TextButton process { tr ("Generate click and guides") };
     std::unique_ptr<juce::FileChooser> chooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ClickPanel)

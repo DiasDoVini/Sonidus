@@ -1,4 +1,5 @@
 #include "History.h"
+#include "I18n.h"
 #include "NoteInstruments.h"
 
 namespace sonidus
@@ -9,28 +10,28 @@ juce::String HistoryEntry::typeLabel() const
     if (type == "separate")
         return "Stems";
     if (type == "drums2midi")
-        return "Bateria → MIDI"_u;
+        return tr ("Drums → MIDI");
     if (type == "notes2midi")
         return noteinstruments::toolLabel (options.getProperty ("instrument", "keys").toString(),
                                            juce::File (source).getFileNameWithoutExtension());
     if (type == "midi2sheet")
-        return "Partitura";
+        return tr ("Sheet music");
     if (type == "analyze")
-        return "BPM e tom";
+        return tr ("BPM and key");
     if (type == "chords")
-        return "BPM, tom e acordes";
+        return tr ("BPM, key and chords");
     if (type == "click")
-        return "Click e guias";
+        return tr ("Click and guides");
     if (type == "vsexport")
-        return "Exportar VS";
+        return tr ("Export VS");
     if (type == "enhance")
-        return "Tratamento de áudio"_u;
+        return tr ("Audio treatment");
     if (type == "fx")
-        return "Efeitos"_u;
+        return tr ("Effects");
     if (type == "transpose")
     {
         const int n = (int) options.getProperty ("semitones", 0);
-        return "Transposta ("_u + (n > 0 ? "+" : "") + juce::String (n) + ")";
+        return tr ("Transposed (") + (n > 0 ? "+" : "") + juce::String (n) + ")";
     }
     return type;
 }

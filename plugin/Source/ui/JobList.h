@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Session.h"
+#include "I18n.h"
 #include "SonidusLookAndFeel.h"
 
 namespace sonidus
@@ -51,8 +52,8 @@ private:
     Session& session;
     JobState job;
     std::function<void (const juce::String&, const juce::File&)> openStudio;
-    juce::TextButton cancelButton { "Cancelar" }, folderButton { "Abrir pasta" }, removeButton { "X" },
-        studioButton { "Estúdio"_u };
+    juce::TextButton cancelButton { tr ("Cancel") }, folderButton { tr ("Open folder") }, removeButton { "X" },
+        studioButton { tr ("Studio") };
     juce::OwnedArray<OutputChip> chips;
 };
 
@@ -81,7 +82,7 @@ private:
     juce::Viewport viewport;
     juce::Component content;
     juce::OwnedArray<JobRow> rows;
-    juce::TextButton clearButton { "Limpar concluídos"_u };
+    juce::TextButton clearButton { tr ("Clear finished") };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (JobList)
 };

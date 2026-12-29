@@ -1,4 +1,5 @@
 #include "StandaloneAudio.h"
+#include "I18n.h"
 #include "Utf8.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
@@ -64,7 +65,7 @@ namespace
         error = dm.setAudioDeviceSetup (setup, true);
         log ("open '" + choice.label() + "' -> " + (error.isEmpty() ? juce::String ("ok") : error) + "  " + describe (dm));
         if (error.isEmpty() && ! hasOutput (dm))
-            error = "O dispositivo abriu sem canais de saída"_u;
+            error = tr ("The device opened without output channels");
         return error.isEmpty();
     }
 }
@@ -152,7 +153,7 @@ juce::String ensureStandaloneAudioOutput (juce::String& problem)
     if (hasOutput (*dm))
         return dm->getCurrentAudioDevice()->getName();
 
-    problem = "Nenhuma saída de áudio abriu. Escolha uma em \"Saída de áudio\" na barra lateral."_u;
+    problem = tr ("No audio output opened. Choose one under Settings → Studio audio output.");
     return {};
 }
 

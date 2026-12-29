@@ -19,3 +19,7 @@ Thumbs.db
 
 # Downloaded data (scripts\get-soundfont.ps1)
 engine/data/
+
+# Local assistant / project-tracking files
+.claude/
+CLAUDE.md

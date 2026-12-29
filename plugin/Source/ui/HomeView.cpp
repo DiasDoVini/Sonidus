@@ -1,4 +1,5 @@
 #include "HomeView.h"
+#include "I18n.h"
 #include "../NoteInstruments.h"
 #include "DropZone.h"
 #include "SeparatePanel.h"
@@ -46,12 +47,12 @@ namespace
 
     juce::String midiChipLabel (const HistoryEntry& child)
     {
-        if (child.type == "drums2midi") return "MIDI bateria";
+        if (child.type == "drums2midi") return tr ("MIDI drums");
         if (child.type == "notes2midi")
         {
             auto instrument = child.options.getProperty ("instrument", "keys").toString();
-            return instrument == "bass" ? "MIDI baixo" : instrument == "guitar" ? "MIDI guitarra"
-                 : instrument == "other" ? "MIDI outros" : instrument == "vocals" ? "MIDI voz" : "MIDI teclado";
+            return instrument == "bass" ? tr ("MIDI bass") : instrument == "guitar" ? tr ("MIDI guitar")
+                 : instrument == "other" ? tr ("MIDI other") : instrument == "vocals" ? tr ("MIDI vocals") : tr ("MIDI keys");
         }
         return child.typeLabel();
     }
@@ -61,10 +62,10 @@ namespace
 class HomeView::SearchBox : public juce::Button
 {
 public:
-    SearchBox() : juce::Button ("Buscar música ou ação…"_u)
+    SearchBox() : juce::Button (tr ("Search a song or action…"))
     {
         setMouseCursor (juce::MouseCursor::IBeamCursor);
-        setTooltip ("Ctrl+K: abrir músicas, ferramentas e ações pelo teclado"_u);
+        setTooltip (tr ("Ctrl+K: open songs, tools and actions from the keyboard"));
     }
 
     void paintButton (juce::Graphics& g, bool over, bool) override
@@ -97,7 +98,7 @@ public:
         }
         auto saved = home.settings.getProperty ("separatePreset", "full6").toString();
         preset.setSelectedItemIndex (juce::jmax (0, presetIds.indexOf (saved)), juce::dontSendNotification);
-        preset.setTooltip ("Modelo usado para separar a música que você soltar aqui"_u);
+        preset.setTooltip (tr ("Model used to separate the song you drop here"));
         preset.onChange = [this]
         {
             if (auto* o = home.settings.getDynamicObject())
@@ -124,7 +125,7 @@ public:
         for (auto& p : chainPresets())
         {
             auto* c = chainChips.add (new Chip (p.shortName, Chip::Style::outline));
-            c->setTooltip (p.name + (p.steps.isEmpty() ? juce::String() : juce::String ("  ·  roda em cada música depois de separar"_u)));
+            c->setTooltip (p.name + (p.steps.isEmpty() ? juce::String() : juce::String (tr ("  ·  runs on each song after separating"))));
             c->onClick = [this, steps = p.steps]
             {
                 saveChainSteps (home.settings, steps);
@@ -133,9 +134,9 @@ public:
             addAndMakeVisible (c);
         }
         refreshChainChips();
-        moreChip.setTooltip ("Abrir a ferramenta de separação com todas as opções"_u);
-        drumsChip.setTooltip ("Já tem a faixa de bateria? Converta direto para MIDI");
-        notesChip.setTooltip ("Já tem a faixa de teclado, baixo, guitarra ou voz? Converta direto para MIDI");
+        moreChip.setTooltip (tr ("Open the separation tool with all its options"));
+        drumsChip.setTooltip (tr ("Already have the drum track? Convert it straight to MIDI"));
+        notesChip.setTooltip (tr ("Already have the keys, bass, guitar or vocal track? Convert it straight to MIDI"));
     }
 
     juce::String getPreset() const { return presetIds[juce::jmax (0, preset.getSelectedItemIndex())]; }
@@ -192,12 +193,12 @@ public:
 
         g.setColour (Colours::text);
         g.setFont (Type::headline());
-        g.drawText (dragOver ? juce::String ("Pode soltar!") : "Solte músicas para começar"_u, titleArea, juce::Justification::bottomLeft, true);
+        g.drawText (dragOver ? juce::String (tr ("Drop it!")) : tr ("Drop songs to start"), titleArea, juce::Justification::bottomLeft, true);
         g.setColour (Colours::textDim);
         g.setFont (Type::body());
-        g.drawFittedText ("Uma, várias ou uma pasta, do Explorer ou do navegador do Live. A IA separa os stems e cada música aparece aqui embaixo."_u,
+        g.drawFittedText (tr ("One, several or a folder, from Explorer or Live's browser. The AI separates the stems and each song shows up below."),
                           subtitleArea, juce::Justification::centredLeft, subtitleArea.getHeight() > 30 ? 2 : 1, 1.0f);
-        Paint::caption (g, "Depois", chainCaption);
+        Paint::caption (g, tr ("Then"), chainCaption);
     }
 
     void resized() override
@@ -245,10 +246,10 @@ private:
     HomeView& home;
     juce::ComboBox preset;
     juce::StringArray presetIds;
-    juce::TextButton choose { "Escolher arquivo…"_u };
-    Chip moreChip { "Mais opções"_u, Chip::Style::outline, "settings" },
-         drumsChip { "Bateria → MIDI"_u, Chip::Style::outline, "drums" },
-         notesChip { "Notas → MIDI"_u, Chip::Style::outline, "keys" };
+    juce::TextButton choose { tr ("Choose file…") };
+    Chip moreChip { tr ("More options"), Chip::Style::outline, "settings" },
+         drumsChip { tr ("Drums → MIDI"), Chip::Style::outline, "drums" },
+         notesChip { tr ("Notes → MIDI"), Chip::Style::outline, "keys" };
     juce::OwnedArray<Chip> chainChips;
     juce::Rectangle<int> tile, titleArea, subtitleArea, chainCaption;
     bool dragOver = false;
@@ -278,10 +279,10 @@ public:
         {
             more.getProperties().set ("icon", "more");
             more.getProperties().set ("variant", "subtle");
-            more.setTooltip ("Mais opções desta música"_u);
+            more.setTooltip (tr ("More options for this song"));
             more.onClick = [this] { if (home.onSongMenu) home.onSongMenu (data.entryId, &more); };
             addAndMakeVisible (more);
-            setTooltip (data.versions > 1 ? "Abrir no Estúdio (a versão mais recente)"_u : "Abrir no Estúdio"_u);
+            setTooltip (data.versions > 1 ? tr ("Open in Studio (latest version)") : tr ("Open in Studio"));
         }
         if (data.thumbFile.existsAsFile())
         {
@@ -337,7 +338,7 @@ public:
         juce::StringArray meta;
         if (data.artist.isNotEmpty()) meta.add (data.artist);
         if (data.date.isNotEmpty()) meta.add (data.date);
-        if (data.versions > 1) meta.add (juce::String (data.versions) + " versões"_u);
+        if (data.versions > 1) meta.add (juce::String (data.versions) + tr (" versions"));
         g.setColour (Colours::textDim);
         g.setFont (Type::small());
         g.drawText (meta.joinIntoString ("  ·  "_u), head, juce::Justification::topLeft, true);
@@ -430,9 +431,9 @@ namespace
         auto p = songProgress (song, jobs, speeds);
         d.progress = p.fraction;
         if (p.state == "waiting")
-            d.status = "Na fila"_u + (p.remaining >= 1 ? "  ·  "_u + formatEta (p.remaining) : juce::String());
+            d.status = tr ("Queued") + (p.remaining >= 1 ? "  ·  "_u + formatEta (p.remaining) : juce::String());
         else
-            d.status = "Etapa "_u + juce::String (juce::jmin (p.totalSteps, p.finishedSteps + 1)) + " de " + juce::String (p.totalSteps)
+            d.status = tr ("Step ") + juce::String (juce::jmin (p.totalSteps, p.finishedSteps + 1)) + " de " + juce::String (p.totalSteps)
                        + (p.activeLabel.isNotEmpty() ? "  ·  "_u + p.activeLabel + ": " + p.activeMessage : juce::String())
                        + (p.remaining >= 1 ? "  ·  "_u + formatEta (p.remaining) : juce::String());
         d.chips.clear();
@@ -443,9 +444,9 @@ namespace
             else if (st.status == "active")
                 d.chips.push_back ({ st.label, Chip::Style::accent });
             else if (st.status == "skipped")
-                d.chips.push_back ({ st.label + " · pulada"_u, Chip::Style::neutral });
+                d.chips.push_back ({ st.label + tr (" · skipped"), Chip::Style::neutral });
             else if (st.status == "error")
-                d.chips.push_back ({ st.label + " · erro"_u, Chip::Style::warn });
+                d.chips.push_back ({ st.label + tr (" · error"), Chip::Style::warn });
             else
                 d.chips.push_back ({ st.label, Chip::Style::outline });
         }
@@ -502,7 +503,7 @@ HomeView::~HomeView()
 
 void HomeView::chooseFile()
 {
-    auto chooser = std::make_shared<juce::FileChooser> ("Escolha uma ou mais músicas"_u, juce::File(), "*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a");
+    auto chooser = std::make_shared<juce::FileChooser> (tr ("Choose one or more songs"), juce::File(), "*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a");
     juce::Component::SafePointer<HomeView> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::canSelectMultipleItems,
@@ -557,15 +558,15 @@ void HomeView::timerCallback()
                 CardInfo d;
                 fillQueueCard (d, s, jobs, speeds);
                 if (&s == &queued.back() && hidden > 0)
-                    d.chips.push_back ({ "+" + juce::String (hidden) + " na fila", Chip::Style::neutral });
+                    d.chips.push_back ({ "+" + juce::String (hidden) + tr (" queued"), Chip::Style::neutral });
                 c->setProgress (d.progress, d.status);
                 c->setChips (std::move (d.chips));
             }
     for (auto* c : cards)
         for (auto& j : jobs)
             if (c->getData().processing && j.localId == c->getData().localJobId)
-                c->setProgress (j.progress, j.status == "running" ? (j.message.isNotEmpty() ? j.message : juce::String ("Processando…"_u))
-                                                                  : juce::String ("Aguardando a IA…"_u));
+                c->setProgress (j.progress, j.status == "running" ? (j.message.isNotEmpty() ? j.message : juce::String (tr ("Processing…")))
+                                                                  : juce::String (tr ("Waiting for the AI…")));
 }
 
 void HomeView::rebuild()
@@ -589,7 +590,7 @@ void HomeView::rebuild()
         CardInfo info;
         fillQueueCard (info, s, jobs, speeds);
         if (&s == &queued.back() && hidden > 0)
-            info.chips.push_back ({ "+" + juce::String (hidden) + " na fila", Chip::Style::neutral });
+            info.chips.push_back ({ "+" + juce::String (hidden) + tr (" queued"), Chip::Style::neutral });
         d.progress = info.progress;
         d.status = info.status;
         d.chips = std::move (info.chips);
@@ -607,7 +608,7 @@ void HomeView::rebuild()
         d.title = t;
         d.artist = artist;
         d.progress = j.progress;
-        d.status = j.status == "running" ? (j.message.isNotEmpty() ? j.message : juce::String ("Processando…"_u)) : juce::String ("Aguardando a IA…"_u);
+        d.status = j.status == "running" ? (j.message.isNotEmpty() ? j.message : juce::String (tr ("Processing…"))) : juce::String (tr ("Waiting for the AI…"));
         d.chips.push_back ({ j.title.fromFirstOccurrenceOf ("  ·  "_u, false, false), Chip::Style::accent });
         grid.addAndMakeVisible (cards.add (new SongCard (*this, std::move (d))));
     }
@@ -647,7 +648,7 @@ void HomeView::rebuild()
         for (auto& o : e->outputs)
             audio += o.kind == "audio" ? 1 : 0;
         if (e->type == "separate")
-            d.chips.push_back ({ juce::String::fromUTF8 ("✓ ") + juce::String (audio) + " stems", Chip::Style::ok });
+            d.chips.push_back ({ juce::String::fromUTF8 ("✓ ") + juce::String (audio) + tr (" stems"), Chip::Style::ok });
         else
             d.chips.push_back ({ e->typeLabel(), e->isTranscription() ? Chip::Style::midi : Chip::Style::neutral });
         juce::StringArray seen;
@@ -665,7 +666,7 @@ void HomeView::rebuild()
             break;
     }
 
-    libraryLink.setButtonText ("Ver biblioteca (" + juce::String (songCount) + ")  " + juce::String::fromUTF8 ("→"));
+    libraryLink.setButtonText (tr ("View library (") + juce::String (songCount) + ")  " + juce::String::fromUTF8 ("→"));
     libraryLink.setVisible (songCount > 0);
     resized();
     repaint();
@@ -687,15 +688,15 @@ void HomeView::paint (juce::Graphics& g)
     auto r = getLocalBounds().reduced (Space::xxl - 4, 0);
     g.setColour (Colours::text);
     g.setFont (Type::headline());
-    g.drawText (juce::String ("Início"_u), r.removeFromTop (Space::xl + 40).withTrimmedTop (Space::xl), juce::Justification::centredLeft);
+    g.drawText (juce::String (tr ("Home")), r.removeFromTop (Space::xl + 40).withTrimmedTop (Space::xl), juce::Justification::centredLeft);
 
     g.setColour (Colours::text);
     g.setFont (Type::title());
-    g.drawText (cards.isEmpty() ? juce::String() : juce::String ("Músicas recentes"_u), recentHeader, juce::Justification::centredLeft);
+    g.drawText (cards.isEmpty() ? juce::String() : juce::String (tr ("Recent songs")), recentHeader, juce::Justification::centredLeft);
 
     if (cards.isEmpty())
-        Paint::emptyState (g, viewport.getBounds(), "library", "Nenhuma música ainda"_u,
-                           "Solte uma música acima. Em poucos minutos os stems estão prontos e ela aparece aqui."_u);
+        Paint::emptyState (g, viewport.getBounds(), "library", tr ("No songs yet"),
+                           tr ("Drop a song above. In a few minutes the stems are ready and it shows up here."));
 }
 
 void HomeView::resized()

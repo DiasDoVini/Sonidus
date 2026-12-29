@@ -12,7 +12,7 @@ class CommandPalette : public juce::Component, private juce::KeyListener
 public:
     struct Item
     {
-        juce::String section;  // "Ações", "Músicas", "Ir para", "Ferramentas"
+        juce::String section;  // "Actions", "Songs", "Go to", "Tools"
         juce::String label, detail, icon, shortcut;
         juce::Colour colour = Colours::textDim;
         bool enabled = true;

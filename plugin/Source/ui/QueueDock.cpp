@@ -1,4 +1,5 @@
 #include "QueueDock.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -11,18 +12,18 @@ QueueDock::QueueDock (Session& s) : session (s)
         if (onOpenResult)
             onOpenResult (lastDone.engineId, lastDone.outputs.empty() ? juce::File() : lastDone.outputs.front().file);
     };
-    lastChip.setTooltip ("Abrir o resultado no Estúdio"_u);
+    lastChip.setTooltip (tr ("Open the result in the Studio"));
     addChildComponent (lastChip);
 
     queueButton.getProperties().set ("icon", "up");
     queueButton.getProperties().set ("variant", "subtle");
-    queueButton.setTooltip ("Ver a fila e todos os resultados (Ctrl+4)");
+    queueButton.setTooltip (tr ("View the queue and all results (Ctrl+4)"));
     queueButton.onClick = [this] { if (onOpenQueue) onOpenQueue(); };
     addAndMakeVisible (queueButton);
 
     cancelSongButton.getProperties().set ("icon", "stop");
     cancelSongButton.getProperties().set ("variant", "subtle");
-    cancelSongButton.setTooltip ("Cancelar o que falta desta música (as outras da fila continuam)"_u);
+    cancelSongButton.setTooltip (tr ("Cancel what is left of this song (the others in the queue continue)"));
     cancelSongButton.onClick = [this] { if (current.group.isNotEmpty()) session.cancelSong (current.group); };
     addChildComponent (cancelSongButton);
 
@@ -86,7 +87,7 @@ void QueueDock::refresh()
             {
                 position = left;
                 songTitle = s.file.getFileNameWithoutExtension();
-                songStep = "Música "_u + juce::String (position) + " de {n}  ·  "_u + p.activeLabel;
+                songStep = tr ("Song ") + juce::String (position) + " de {n}  ·  "_u + p.activeLabel;
             }
         }
         songStep = songStep.replace ("{n}", juce::String (left));
@@ -141,23 +142,23 @@ void QueueDock::timerCallback()
     {
         case EngineManager::Status::online:
             text = info.device == "cuda" ? info.deviceName.replace ("NVIDIA GeForce ", "") : juce::String ("CPU");
-            detail = "IA local pronta · engine "_u + info.version + " em 127.0.0.1:" + juce::String (engine.getClient().getPort());
+            detail = tr ("Local AI ready · engine ") + info.version + " em 127.0.0.1:" + juce::String (engine.getClient().getPort());
             colour = Colours::ok;
             break;
         case EngineManager::Status::starting:
-            text = "Iniciando IA…"_u;
-            detail = "Carregando PyTorch/CUDA (alguns segundos)";
+            text = tr ("Starting AI…");
+            detail = tr ("Loading PyTorch/CUDA (a few seconds)");
             colour = Colours::warn;
             break;
         case EngineManager::Status::failed:
-            text = "IA com erro";
-            detail = "Clique para tentar de novo. " + engine.getLastError();
+            text = tr ("AI error");
+            detail = tr ("Click to try again. ") + engine.getLastError();
             colour = Colours::error;
             break;
         case EngineManager::Status::idle:
         default:
-            text = "IA em espera";
-            detail = "Inicia sozinha ao processar";
+            text = tr ("AI on standby");
+            detail = tr ("Starts by itself when processing");
             colour = Colours::textFaint;
             break;
     }
@@ -208,13 +209,13 @@ void QueueDock::paint (juce::Graphics& g)
     g.fillRect (0, 0, getWidth(), 1);
 
     auto r = currentArea;
-    Paint::caption (g, "Fila", r.removeFromLeft (40));
+    Paint::caption (g, tr ("Queue"), r.removeFromLeft (40));
 
     if (! hasCurrent)
     {
         g.setColour (Colours::textFaint);
         g.setFont (Type::small());
-        g.drawText (lastChip.isVisible() ? "Nada processando agora" : "Nada na fila  ·  solte uma música no Início para começar"_u,
+        g.drawText (lastChip.isVisible() ? tr ("Nothing processing right now") : tr ("Nothing queued  ·  drop a song on Home to start"),
                     r, juce::Justification::centredLeft, true);
     }
     else
@@ -222,7 +223,7 @@ void QueueDock::paint (juce::Graphics& g)
         auto pct = juce::String (juce::roundToInt (shownProgress.current * 100.0f)) + "%";
         auto title = current.title.upToFirstOccurrenceOf ("  ·  "_u, false, false);
         auto what = current.status == "running" && current.message.isNotEmpty() ? current.message
-                    : current.status == "running" ? juce::String ("Processando…"_u) : juce::String ("Aguardando a IA…"_u);
+                    : current.status == "running" ? juce::String (tr ("Processing…")) : juce::String (tr ("Waiting for the AI…"));
         if (songTitle.isNotEmpty())
         {
             title = songTitle;
@@ -242,7 +243,7 @@ void QueueDock::paint (juce::Graphics& g)
         g.setFont (Type::small());
         g.drawText ("  ·  "_u + what, r, juce::Justification::centredLeft, true);
 
-        auto waitText = waitingCount > 0 ? "+" + juce::String (waitingCount) + " na fila" : juce::String();
+        auto waitText = waitingCount > 0 ? "+" + juce::String (waitingCount) + tr (" queued") : juce::String();
         if (songTitle.isNotEmpty() && queueEta.isNotEmpty())
             waitText = (waitText.isNotEmpty() ? waitText + "  ·  "_u : juce::String()) + queueEta;
         if (waitText.isNotEmpty())
@@ -285,9 +286,9 @@ void QueueDock::mouseMove (const juce::MouseEvent& e)
                                                                        : juce::MouseCursor::NormalCursor);
     // Tooltip follows what's under the mouse (this component has a single tooltip).
     juce::String tip = overEngine ? engineDetail
-                     : overLive ? (liveStatus == LiveBridge::Status::connected ? juce::String ("Ableton Live conectado")
-                                   : "Ableton não encontrado. Ative o Control Surface \"Sonidus\" em Preferências → Link, Tempo & MIDI"_u)
-                     : currentArea.contains (e.getPosition()) ? juce::String ("Ver a fila") : juce::String();
+                     : overLive ? (liveStatus == LiveBridge::Status::connected ? juce::String (tr ("Ableton Live connected"))
+                                   : tr ("Ableton not found. Activate the \"Sonidus\" Control Surface in Preferences → Link, Tempo & MIDI"))
+                     : currentArea.contains (e.getPosition()) ? juce::String (tr ("View the queue")) : juce::String();
     setTooltip (tip);
 }
 

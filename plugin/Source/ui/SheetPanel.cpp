@@ -1,4 +1,5 @@
 #include "SheetPanel.h"
+#include "I18n.h"
 #include <map>
 
 namespace sonidus
@@ -101,7 +102,7 @@ void SheetPanel::openScore (const juce::File& score)
 
 SheetPanel::SheetPanel (juce::var& s, HistoryStore& history)
     : settings (s),
-      picker (history, "Do histórico"_u, [] (const HistoryStore& h)
+      picker (history, tr ("From history"), [] (const HistoryStore& h)
       {
           std::vector<HistoryPicker::Item> items;
           for (auto* entry : h.getEntries())
@@ -114,7 +115,7 @@ SheetPanel::SheetPanel (juce::var& s, HistoryStore& history)
           return items;
       })
 {
-    drop.setFileTypes ("*.mid;*.midi", ".mid;.midi", "Escolha um arquivo MIDI");
+    drop.setFileTypes ("*.mid;*.midi", ".mid;.midi", tr ("Choose a MIDI file"));
     addAndMakeVisible (drop);
     drop.onFileChosen = [this] (const juce::File& f)
     {
@@ -133,38 +134,37 @@ SheetPanel::SheetPanel (juce::var& s, HistoryStore& history)
     };
     addAndMakeVisible (picker);
 
-    styleCaption (titleLabel, "Título"_u);
+    styleCaption (titleLabel, tr ("Title"));
     addAndMakeVisible (titleLabel);
-    title.setTextToShowWhenEmpty ("Do nome do arquivo"_u, Colours::textDim);
+    title.setTextToShowWhenEmpty (tr ("From the file name"), Colours::textDim);
     title.setFont (juce::FontOptions (14.0f));
     title.setIndents (8, 7);
     addAndMakeVisible (title);
 
-    styleCaption (instrumentLabel, "Instrumento");
+    styleCaption (instrumentLabel, tr ("Instrument"));
     addAndMakeVisible (instrumentLabel);
-    juce::StringArray instNames { "Automático (pelo arquivo)"_u, "Piano (pauta dupla)", "Teclado / synth / órgão"_u,
-                                  "Baixo (clave de fá)"_u, "Guitarra (sol 8vb)", "Violão (sol 8vb)"_u, "Voz / melodia",
-                                  "Bateria (pauta de percussão)"_u };
+    juce::StringArray instNames { tr ("Automatic (from the file)"), tr ("Piano (grand staff)"), tr ("Keys / synth / organ"),
+                                  tr ("Bass (bass clef)"), tr ("Guitar (treble 8vb)"), tr ("Acoustic guitar (treble 8vb)"), tr ("Vocals / melody"),
+                                  tr ("Drums (percussion staff)") };
     instrument.addItemList (instNames, 1);
     instrument.setSelectedItemIndex (indexOf (instrumentIds, 8, settings.getProperty ("sheetInstrument", "auto")),
                                      juce::dontSendNotification);
     instrument.onChange = [this] { save ("sheetInstrument", instrumentId()); };
     addAndMakeVisible (instrument);
 
-    styleCaption (rhythmLabel, "Ritmo");
+    styleCaption (rhythmLabel, tr ("Rhythm"));
     addAndMakeVisible (rhythmLabel);
-    rhythm.addItemList ({ "Automático: semicolcheias e tercinas onde existem"_u, "Semicolcheias, sem tercinas",
-                          "Colcheias (mais simples de ler)" }, 1);
+    rhythm.addItemList ({ tr ("Automatic: sixteenths and triplets where they exist"), tr ("Sixteenths, no triplets"),
+                          tr ("Eighths (simpler to read)") }, 1);
     rhythm.setSelectedItemIndex (indexOf (rhythmIds, 3, settings.getProperty ("sheetRhythm", "auto")),
                                  juce::dontSendNotification);
     rhythm.onChange = [this] { save ("sheetRhythm", rhythmIds[juce::jmax (0, rhythm.getSelectedItemIndex())]); };
-    rhythm.setTooltip ("Quantização: o grid em que as notas são encaixadas. O automático escolhe por tempo e mantém "
-                       "tercinas e swing só onde eles existem de verdade."_u);
+    rhythm.setTooltip (tr ("Quantisation: the grid the notes snap to. Automatic picks per beat and keeps triplets and swing only where they really exist."));
     addAndMakeVisible (rhythm);
 
-    styleCaption (meterLabel, "Compasso");
+    styleCaption (meterLabel, tr ("Time signature"));
     addAndMakeVisible (meterLabel);
-    meter.addItemList ({ "Automático (detecta)"_u, "4/4", "3/4", "6/8", "12/8" }, 1);
+    meter.addItemList ({ tr ("Automatic (detect)"), "4/4", "3/4", "6/8", "12/8" }, 1);
     meter.setSelectedItemIndex (indexOf (meterIds, 5, settings.getProperty ("sheetMeter", "auto")),
                                 juce::dontSendNotification);
     meter.onChange = [this] { save ("sheetMeter", meterIds[juce::jmax (0, meter.getSelectedItemIndex())]); };
@@ -172,7 +172,7 @@ SheetPanel::SheetPanel (juce::var& s, HistoryStore& history)
 
     band.setToggleState ((bool) settings.getProperty ("sheetBand", false), juce::dontSendNotification);
     band.onClick = [this] { save ("sheetBand", band.getToggleState()); updateState(); };
-    band.setTooltip ("Uma partitura só, com uma pauta por instrumento (bateria, baixo, teclado...) e os mesmos compassos."_u);
+    band.setTooltip (tr ("A single score, with one staff per instrument (drums, bass, keys...) and the same bars."));
     addAndMakeVisible (band);
     styleCaption (bandHint, {});
     addAndMakeVisible (bandHint);
@@ -216,7 +216,7 @@ void SheetPanel::updateState()
     for (auto& o : others)
         names.add (o.getFileNameWithoutExtension().fromLastOccurrenceOf (" - ", false, false));
     band.setEnabled (! others.isEmpty());
-    bandHint.setText (others.isEmpty() ? (ok ? "Nenhuma outra parte desta música na pasta"_u : juce::String())
+    bandHint.setText (others.isEmpty() ? (ok ? tr ("No other part of this song in the folder") : juce::String())
                                        : "+ " + names.joinIntoString (", "),
                       juce::dontSendNotification);
 }
@@ -226,11 +226,10 @@ void SheetPanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("MIDI → Partitura"_u, r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("MIDI → Sheet music"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Gera partitura em MusicXML (MuseScore, Finale, Sibelius, Dorico): compassos, tom, pauta de cada "
-                "instrumento e ritmo legível."_u,
+    g.drawText (tr ("Generates MusicXML sheet music (MuseScore, Finale, Sibelius, Dorico): bars, key, a staff for each instrument and readable rhythm."),
                 r.removeFromTop (20), juce::Justification::centredLeft);
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DropZone.h"
+#include "I18n.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
 #include "Widgets.h"
@@ -9,7 +10,7 @@ namespace sonidus
 {
 
 /** Tool: moves a whole song (stems, MIDI, chords; drums, click and guide copied as they are) or one stem / MIDI
-    to another key. A song becomes a new song in the library ("<música> (Tom D)"); a lane becomes a derived lane. */
+    to another key. A song becomes a new song in the library ("<song> (Key D)"); a lane becomes a derived lane. */
 class TransposePanel : public juce::Component, private juce::ChangeListener
 {
 public:
@@ -21,7 +22,7 @@ public:
 
     /** Whole song mode with this library song selected. */
     void setSong (const juce::String& entryId);
-    /** One file (a lane opened from the Estúdio, or a dropped file). */
+    /** One file (a lane opened from the Studio, or a dropped file). */
     void setFile (const juce::File&);
 
     static constexpr int preferredHeight = 470;
@@ -57,15 +58,15 @@ private:
     bool keyFromAnalysis = false;
     int semitones = 0;
 
-    Chip songChip { "Música inteira"_u, Chip::Style::accent }, fileChip { "Uma pista ou arquivo"_u, Chip::Style::outline };
+    Chip songChip { tr ("Whole song"), Chip::Style::accent }, fileChip { tr ("One track or file"), Chip::Style::outline };
     HistoryPicker songPicker, filePicker;
-    DropZone drop { "Arraste um stem (áudio) ou um MIDI aqui\nou clique para escolher"_u };
+    DropZone drop { tr ("Drag a stem (audio) or a MIDI here\nor click to choose") };
     juce::Label songInfo, keyLabel, targetLabel, shiftLabel, note;
     juce::ComboBox fromKey;
     juce::OwnedArray<Chip> keyChips;
     juce::TextButton down { "-" }, up { "+" };
-    juce::ToggleButton includeDrums { "Afinar a bateria junto (normalmente fica igual)"_u };
-    juce::TextButton process { "Transpor" };
+    juce::ToggleButton includeDrums { tr ("Tune the drums too (usually left as is)") };
+    juce::TextButton process { tr ("Transpose") };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TransposePanel)
 };

@@ -1,4 +1,5 @@
 #include "EngineClient.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -147,12 +148,12 @@ std::optional<juce::var> EngineClient::submit (const JobState& job, juce::String
     auto r = request ("/jobs", &json, 5000, &code);
     if (! r)
     {
-        error = "Sem resposta da engine";
+        error = tr ("No response from the engine");
         return std::nullopt;
     }
     if (code != 200)
     {
-        error = r->getProperty ("detail", "Erro " + juce::String (code)).toString();
+        error = r->getProperty ("detail", tr ("Error ") + juce::String (code)).toString();
         return std::nullopt;
     }
     return r;
@@ -277,7 +278,7 @@ bool EngineManager::launch (juce::String& error)
 {
     if (! launchAllowed)
     {
-        error = "Engine desativada nesta ferramenta de desenvolvimento";
+        error = tr ("Engine disabled in this development tool");
         return false;
     }
     auto dir = getEngineDir();
@@ -288,8 +289,8 @@ bool EngineManager::launch (juce::String& error)
    #endif
     if (! python.existsAsFile())
     {
-        error = "Engine não encontrada em "_u + dir.getFullPathName()
-                + " (reinstale o Sonidus, ou rode scripts\\install-engine.ps1)";
+        error = tr ("Engine not found in ") + dir.getFullPathName()
+                + tr (" (reinstall Sonidus, or run scripts\\install-engine.ps1)");
         return false;
     }
 
@@ -308,8 +309,8 @@ bool EngineManager::launch (juce::String& error)
        #endif
         if (! basePython.existsAsFile())
         {
-            error = "O Python da engine não existe em "_u + home.getFullPathName()
-                    + " (reinstale o Sonidus, ou rode scripts\\install-engine.ps1)";
+            error = tr ("The engine's Python does not exist in ") + home.getFullPathName()
+                    + tr (" (reinstall Sonidus, or run scripts\\install-engine.ps1)");
             return false;
         }
         break;
@@ -394,7 +395,7 @@ void EngineManager::run()
             }
             // Don't start a second engine next to one that is still alive: it would only fight over the port.
             // The health check above still flips us to online if this one answers later.
-            setError ("A engine não respondeu em 2 minutos (log: "_u + getStartupLogFile().getFullPathName() + ")");
+            setError (tr ("The engine did not respond within 2 minutes (log: ") + getStartupLogFile().getFullPathName() + ")");
             status = Status::failed;
             wanted = false;
             continue;
@@ -409,8 +410,8 @@ void EngineManager::run()
             juce::StringArray tail;
             for (int i = juce::jmax (0, lines.size() - 3); i < lines.size(); ++i)
                 tail.add (lines[i].trim());
-            setError ("A engine encerrou ao iniciar: "_u + tail.joinIntoString (" | ")
-                      + "  (log: " + getStartupLogFile().getFullPathName() + ")");
+            setError (tr ("The engine exited on startup: ") + tail.joinIntoString (" | ")
+                      + tr ("  (log: ") + getStartupLogFile().getFullPathName() + ")");
             status = Status::failed;
             wanted = false;
             continue;

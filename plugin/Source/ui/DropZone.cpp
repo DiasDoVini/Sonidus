@@ -1,4 +1,5 @@
 #include "DropZone.h"
+#include "I18n.h"
 #include "SonidusLookAndFeel.h"
 #include "../Batch.h"
 
@@ -67,7 +68,7 @@ void DropZone::paint (juce::Graphics& g)
     g.drawFittedText (file.getFileName(), top, juce::Justification::centredBottom, 1);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (12.5f));
-    g.drawFittedText (file.getParentDirectory().getFullPathName() + "   ·   clique para trocar"_u,
+    g.drawFittedText (file.getParentDirectory().getFullPathName() + tr ("   ·   click to change"),
                       content.withTrimmedTop (4), juce::Justification::centredTop, 1);
 }
 
@@ -75,7 +76,7 @@ void DropZone::mouseUp (const juce::MouseEvent& e)
 {
     if (! e.mouseWasClicked())
         return;
-    chooser = std::make_unique<juce::FileChooser> (title.isNotEmpty() ? title : "Escolha um arquivo de áudio"_u,
+    chooser = std::make_unique<juce::FileChooser> (title.isNotEmpty() ? title : tr ("Choose an audio file"),
                                                    file.existsAsFile() ? file.getParentDirectory() : juce::File(),
                                                    patterns.isNotEmpty() ? patterns : juce::String (audioPatterns));
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,

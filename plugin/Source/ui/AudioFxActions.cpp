@@ -1,7 +1,8 @@
-// "Tratar áudio": the AI/DSP cleanup tool page (placeholder id audio_fx) and the lane FX editor in the Estúdio.
+// "Treat audio": the AI/DSP cleanup tool page (placeholder id audio_fx) and the lane FX editor in the Studio.
 // Registered from here so the editor needs no changes (see docs/ui-redesign/README.md).
 
 #include "Actions.h"
+#include "I18n.h"
 #include "EnhancePanel.h"
 
 namespace sonidus
@@ -17,13 +18,13 @@ static ActionRegistry::Registration audioFxRegistration ([] (ActionRegistry& r, 
     {
         Action a;
         a.id = "audio_fx";
-        a.label = "Tratar áudio"_u;
-        a.description = "Ruído (IA em vozes), reverb da sala, vazamento, cliques e loudness"_u;
+        a.label = tr ("Treat audio");
+        a.description = tr ("Noise (AI on vocals), room reverb, bleed, clicks and loudness");
         a.icon = "spark";
         a.colour = Colours::ok;
-        a.group = "Montar o VS";
+        a.group = tr ("Build the VS");
         a.order = 30;
-        a.contextLabel = "Limpar áudio: ruído, reverb, vazamento"_u;
+        a.contextLabel = tr ("Clean audio: noise, reverb, bleed");
         a.forLane = [] (const ActionContext& c) { return c.isAudioLane(); };
         a.run = [h] (const ActionContext& c)
         {
@@ -40,13 +41,13 @@ static ActionRegistry::Registration audioFxRegistration ([] (ActionRegistry& r, 
     {
         Action a;
         a.id = "lane_fx";
-        a.label = "Efeitos da pista"_u;
-        a.description = "EQ, compressor, reverb, delay e presets, ouvidos na hora; \"Aplicar\" cria uma nova pista"_u;
+        a.label = tr ("Track effects");
+        a.description = tr ("EQ, compressor, reverb, delay and presets, heard instantly; \"Apply\" creates a new track");
         a.icon = "wave";
         a.colour = Colours::ok;
-        a.group = "Montar o VS";
+        a.group = tr ("Build the VS");
         a.order = 31;
-        a.contextLabel = "Tratar áudio: EQ, compressor, reverb"_u;
+        a.contextLabel = tr ("Treat audio: EQ, compressor, reverb");
         a.key = juce::KeyPress ('f');
         a.forLane = [] (const ActionContext& c) { return c.isAudioLane(); };
         a.run = [h] (const ActionContext& c)

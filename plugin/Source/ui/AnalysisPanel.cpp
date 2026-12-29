@@ -1,4 +1,5 @@
 #include "AnalysisPanel.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -23,7 +24,7 @@ void AnalysisPanel::analyzeEntry (ActionHost& host, const HistoryEntry& e)
 
 AnalysisPanel::AnalysisPanel (ActionHost& h)
     : host (h), settings (h.getSettings()), history (h.getHistory()), session (h.getSession()),
-      picker (h.getHistory(), "Do histórico"_u, [] (const HistoryStore& store)
+      picker (h.getHistory(), tr ("From history"), [] (const HistoryStore& store)
       {
           // Songs already separated: their stems help (the Bass stem gives the chord roots).
           std::vector<HistoryPicker::Item> items;
@@ -56,11 +57,10 @@ AnalysisPanel::AnalysisPanel (ActionHost& h)
     simplify.setToggleState ((bool) settings.getProperty ("analysisSimplify", false), juce::dontSendNotification);
     simplify.onClick = [this] { save ("analysisSimplify", simplify.getToggleState()); };
     simplify.setEnabled (withChords.getToggleState());
-    simplify.setTooltip ("Troca C7M, Am7, G7, Bm7(b5)… por C, Am, G, B° — mais fácil de ler no palco."_u);
+    simplify.setTooltip (tr ("Turns C7M, Am7, G7, Bm7(b5)… into C, Am, G, B° — easier to read on stage."));
     autoAfterSeparation.setToggleState (autoAnalyzeEnabled (settings), juce::dontSendNotification);
     autoAfterSeparation.onClick = [this] { save ("analysisAuto", autoAfterSeparation.getToggleState()); };
-    autoAfterSeparation.setTooltip ("Quando uma separação termina, descobre BPM, tom e acordes dela (leva alguns segundos). "
-                                    "Aparece no Estúdio, numa faixa acima das pistas."_u);
+    autoAfterSeparation.setTooltip (tr ("When a separation finishes, finds its BPM, key and chords (takes a few seconds). Shown in the Studio, in a lane above the tracks."));
     for (auto* b : { &withChords, &simplify, &autoAfterSeparation })
         addAndMakeVisible (b);
 
@@ -307,13 +307,13 @@ void AnalysisPanel::updateStatus()
         if (j.isActive())
         {
             running = true;
-            text = (j.message.isNotEmpty() ? j.message : juce::String ("Analisando")) + "…  "_u
+            text = (j.message.isNotEmpty() ? j.message : juce::String (tr ("Analysing"))) + "…  "_u
                    + juce::String (juce::roundToInt (j.progress * 100.0f)) + "%";
             colour = Colours::warn;
         }
         else if (j.status == "error")
         {
-            text = "Erro: " + (j.error.isNotEmpty() ? j.error : j.message);
+            text = tr ("Error: ") + (j.error.isNotEmpty() ? j.error : j.message);
             colour = Colours::error;
         }
         break;
@@ -332,10 +332,10 @@ void AnalysisPanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("BPM, tom e acordes", r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("BPM, key and chords"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Descobre o andamento, a grade de compassos, o tom e os acordes — para o click, os guias e a cifra da banda."_u,
+    g.drawText (tr ("Finds the tempo, the bar grid, the key and the chords — for the click, the guides and the band's chart."),
                 r.removeFromTop (20), juce::Justification::centredLeft);
 
     if (status.isNotEmpty())
@@ -355,8 +355,8 @@ void AnalysisPanel::paint (juce::Graphics& g)
         g.setColour (Colours::textDim);
         g.setFont (juce::FontOptions (14.0f));
         g.drawFittedText (drop.getFile() == juce::File()
-                              ? "Escolha uma música para ver o BPM, o tom, o compasso e os acordes."_u
-                              : "Esta música ainda não foi analisada. Clique em Analisar (leva alguns segundos)."_u,
+                              ? tr ("Choose a song to see its BPM, key, time signature and chords.")
+                              : tr ("This song has not been analysed yet. Click Analyse (takes a few seconds)."),
                           resultArea.reduced (30), juce::Justification::centred, 3);
         return;
     }
@@ -383,22 +383,22 @@ void AnalysisPanel::paint (juce::Graphics& g)
     if (result.hasRhythm())
     {
         auto bpmText = juce::String (result.bpm, result.bpm == std::round (result.bpm) ? 0 : 1);
-        tile (tiles.removeFromTop (th), "BPM", bpmText, juce::String ((int) result.downbeats.size()) + " compassos");
+        tile (tiles.removeFromTop (th), "BPM", bpmText, juce::String ((int) result.downbeats.size()) + tr (" bars"));
         tiles.removeFromTop (10);
-        auto conf = result.keyConfidence >= 0.75 ? "certeza alta" : result.keyConfidence >= 0.5 ? "certeza média"_u
-                                                                                               : "certeza baixa — confira"_u;
-        tile (tiles.removeFromTop (th), "TOM", result.keyShort(),
+        auto conf = result.keyConfidence >= 0.75 ? tr ("high confidence") : result.keyConfidence >= 0.5 ? tr ("medium confidence")
+                                                                                               : tr ("low confidence — double-check");
+        tile (tiles.removeFromTop (th), tr ("KEY"), result.keyShort(),
               result.key + " " + result.modeText() + "  ·  " + juce::String (conf));
         tiles.removeFromTop (10);
-        tile (tiles.removeFromTop (th), "COMPASSO", juce::String (result.beatsPerBar) + "/" + juce::String (result.beatUnit),
-              result.beatsPerBar == 3 ? "ternário" : result.beatsPerBar == 4 ? "quaternário"_u : juce::String());
+        tile (tiles.removeFromTop (th), tr ("TIME SIG"), juce::String (result.beatsPerBar) + "/" + juce::String (result.beatUnit),
+              result.beatsPerBar == 3 ? tr ("ternary") : result.beatsPerBar == 4 ? tr ("quaternary") : juce::String());
     }
 
     if (! chart.isVisible())
     {
         g.setColour (Colours::textDim);
         g.setFont (juce::FontOptions (13.5f));
-        g.drawFittedText ("Acordes não analisados — marque \"Descobrir os acordes\" e analise de novo."_u,
+        g.drawFittedText (tr ("Chords not analysed — tick \"Find the chords\" and analyse again."),
                           resultArea.withTrimmedLeft (tilesArea.getRight() - resultArea.getX()).reduced (24),
                           juce::Justification::centred, 2);
     }

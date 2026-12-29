@@ -1,4 +1,5 @@
 #include "ExportPanel.h"
+#include "I18n.h"
 #include "Actions.h"
 #include <map>
 
@@ -19,9 +20,9 @@ namespace
     juce::String displayName (const juce::String& label)
     {
         static const std::map<juce::String, juce::String> names {
-            { "Click", "Click" }, { "Guia", "Guia (voz)" }, { "Drums", "Bateria" }, { "Bass", "Baixo" },
-            { "Guitar", "Guitarra" }, { "Piano", "Teclado" }, { "Other", "Outros" }, { "Instrumental", "Playback" },
-            { "Vocals", "Voz" }, { "Lead Vocals", "Voz principal" }, { "Backing Vocals", "Vozes de apoio" } };
+            { "Click", "Click" }, { "Guia", tr ("Guide (voice)") }, { "Drums", tr ("Drums") }, { "Bass", tr ("Bass") },
+            { "Guitar", tr ("Guitar") }, { "Piano", tr ("Keys") }, { "Other", tr ("Other") }, { "Instrumental", "Playback" },
+            { "Vocals", tr ("Vocals") }, { "Lead Vocals", tr ("Lead vocal") }, { "Backing Vocals", tr ("Backing vocals") } };
         auto it = names.find (label);
         return it != names.end() ? it->second : label;
     }
@@ -35,11 +36,10 @@ ExportPanel::TrackRow::TrackRow (ExportPanel& o, const juce::String& l, const ju
     name.setColour (juce::Label::textColourId, Colours::text);
     addAndMakeVisible (name);
 
-    mode.addItem ("Incluir", 1);
-    mode.addItem ("Mudo", 2);
-    mode.addItem ("Fora", 3);
-    mode.setTooltip ("Mudo: o arquivo é exportado, mas não toca no L/R e entra mutado no Live (ex.: baixista ao vivo). "
-                     "Fora: não é exportado."_u);
+    mode.addItem (tr ("Include"), 1);
+    mode.addItem (tr ("Muted"), 2);
+    mode.addItem (tr ("Out"), 3);
+    mode.setTooltip (tr ("Muted: the file is exported but does not play in the L/R file and arrives muted in Live (e.g. a live bassist). Out: not exported."));
     auto s = owner.trackSettings (label);
     auto m = s.getProperty ("mode", "on").toString();
     mode.setSelectedId (m == "mute" ? 2 : m == "off" ? 3 : 1, juce::dontSendNotification);
@@ -49,7 +49,7 @@ ExportPanel::TrackRow::TrackRow (ExportPanel& o, const juce::String& l, const ju
     gain.setRange (-24.0, 6.0, 0.5);
     gain.setValue ((double) s.getProperty ("gain_db", 0.0), juce::dontSendNotification);
     gain.setDoubleClickReturnValue (true, 0.0);
-    gain.setTooltip ("Ganho desta pista na exportação (duplo clique volta a 0 dB)"_u);
+    gain.setTooltip (tr ("This track's gain in the export (double-click resets to 0 dB)"));
     gain.onValueChange = [this] { store(); };
     addAndMakeVisible (gain);
     gainValue.setFont (juce::FontOptions (12.5f));
@@ -95,7 +95,7 @@ void ExportPanel::TrackRow::resized()
 //==============================================================================
 ExportPanel::ExportPanel (juce::var& s, HistoryStore& h, Session& se)
     : settings (s), history (h), session (se),
-      picker (h, "Música"_u, [] (const HistoryStore& hs) { return librarySongs (hs); })
+      picker (h, tr ("Song"), [] (const HistoryStore& hs) { return librarySongs (hs); })
 {
     picker.onPick = [this] (const juce::File& f)
     {
@@ -107,14 +107,14 @@ ExportPanel::ExportPanel (juce::var& s, HistoryStore& h, Session& se)
     songInfo.setColour (juce::Label::textColourId, Colours::text);
     addAndMakeVisible (songInfo);
 
-    styleCaption (tracksLabel, "Pistas");
-    styleCaption (formatsLabel, "Formatos");
-    styleCaption (optionsLabel, "Opções"_u);
-    styleCaption (destLabel, "Salvar em");
+    styleCaption (tracksLabel, tr ("Tracks"));
+    styleCaption (formatsLabel, tr ("Formats"));
+    styleCaption (optionsLabel, tr ("Options"));
+    styleCaption (destLabel, tr ("Save to"));
     styleCaption (destInfo, {});
-    styleCaption (countLabel, "Contagem");
-    styleCaption (rateLabel, "Taxa");
-    styleCaption (sideLabel, "Click no");
+    styleCaption (countLabel, tr ("Count-in"));
+    styleCaption (rateLabel, tr ("Rate"));
+    styleCaption (sideLabel, tr ("Click on"));
 
     trackView.setViewedComponent (&trackList, false);
     trackView.setScrollBarsShown (true, false);
@@ -138,33 +138,31 @@ ExportPanel::ExportPanel (juce::var& s, HistoryStore& h, Session& se)
             updateState();
         };
     }
-    liveTarget.setTooltip ("Exporta a pasta de WAVs e cria no Live aberto uma faixa por pista (sem warp, no compasso 1), "
-                           "o tempo e um marcador por seção. Precisa do Control Surface \"Sonidus\" ativo."_u);
-    playbackTarget.setTooltip ("WAV 48 kHz / 24-bit com nomes em inglês (Click, Guide, Drums…), mapa de tempo em MIDI e "
-                               "marcadores em CSV, como os apps de playback multipista esperam."_u);
+    liveTarget.setTooltip (tr ("Exports the WAV folder and creates one track per track in the open Live (no warp, at bar 1), the tempo and a marker per section. Needs the \"Sonidus\" Control Surface active."));
+    playbackTarget.setTooltip (tr ("WAV 48 kHz / 24-bit with English names (Click, Guide, Drums…), tempo map in MIDI and markers in CSV, as multitrack playback apps expect."));
 
-    countIn.addItem ("Sem contagem", 1);
-    countIn.addItem ("1 compasso", 2);
-    countIn.addItem ("2 compassos", 3);
+    countIn.addItem (tr ("No count-in"), 1);
+    countIn.addItem (tr ("1 bar"), 2);
+    countIn.addItem (tr ("2 bars"), 3);
     countIn.setSelectedId ((int) settings.getProperty ("vsCountIn", 1) + 1, juce::dontSendNotification);
     countIn.onChange = [this] { save ("vsCountIn", countIn.getSelectedId() - 1); };
-    countIn.setTooltip ("Compassos de click antes da música. O silêncio necessário é adicionado no começo de todas as pistas."_u);
-    rate.addItem ("Original", 1);
-    rate.addItem ("44,1 kHz", 2);
-    rate.addItem ("48 kHz", 3);
+    countIn.setTooltip (tr ("Bars of click before the song. The silence needed is added at the start of all tracks."));
+    rate.addItem (tr ("Original"), 1);
+    rate.addItem (tr ("44.1 kHz"), 2);
+    rate.addItem (tr ("48 kHz"), 3);
     auto sr = (int) settings.getProperty ("vsRate", 0);
     rate.setSelectedId (sr == 44100 ? 2 : sr == 48000 ? 3 : 1, juce::dontSendNotification);
     rate.onChange = [this] { save ("vsRate", rate.getSelectedId() == 2 ? 44100 : rate.getSelectedId() == 3 ? 48000 : 0); };
-    side.addItem ("Esquerdo (L)", 1);
-    side.addItem ("Direito (R)", 2);
+    side.addItem (tr ("Left (L)"), 1);
+    side.addItem (tr ("Right (R)"), 2);
     side.setSelectedId (settings.getProperty ("vsSide", "left").toString() == "right" ? 2 : 1, juce::dontSendNotification);
     side.onChange = [this] { save ("vsSide", side.getSelectedId() == 2 ? "right" : "left"); };
-    side.setTooltip ("Em qual lado do arquivo L/R ficam o click e a guia (a banda vai no outro)"_u);
+    side.setTooltip (tr ("Which side of the L/R file carries the click and the guide (the band goes on the other)"));
 
     destButton.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
     destButton.onClick = [this] { chooseFolder(); };
     destReset.setColour (juce::TextButton::buttonColourId, Colours::panelHi);
-    destReset.setTooltip ("Voltar para a pasta da música"_u);
+    destReset.setTooltip (tr ("Back to the song folder"));
     destReset.onClick = [this] { save ("vsFolder", ""); updateState(); };
 
     process.setColour (juce::TextButton::buttonColourId, Colours::accent);
@@ -255,7 +253,7 @@ void ExportPanel::sendToLive (const JobState& job)
         return;
     if (live->getStatus() == LiveBridge::Status::unavailable)
     {
-        showStatus ("Arquivos exportados, mas o Live não respondeu: ative o Control Surface \"Sonidus\""_u, true);
+        showStatus (tr ("Files exported, but Live did not respond: activate the \"Sonidus\" Control Surface"), true);
         return;
     }
     juce::Component::SafePointer<ExportPanel> safe (this);
@@ -271,11 +269,11 @@ void ExportPanel::sendToLive (const JobState& job)
             return;
         ++*done;
         if (failed->isNotEmpty())
-            safe->showStatus ("Live: " + *failed, true);
+            safe->showStatus (tr ("Live: ") + *failed, true);
         else if (*done > total)
-            safe->showStatus ("No Live: " + juce::String (total) + " faixas, tempo e marcadores");
+            safe->showStatus (tr ("In Live: ") + juce::String (total) + tr (" tracks, tempo and markers"));
         else
-            safe->showStatus ("Enviando para o Live… "_u + juce::String (*done) + "/" + juce::String (total + 1));
+            safe->showStatus (tr ("Sending to Live… ") + juce::String (*done) + "/" + juce::String (total + 1));
     };
     live->setSong ((double) m.getProperty ("tempo", 120.0), (int) m.getProperty ("signature", 4), m.getProperty ("locators", {}), report);
     for (int i = 0; i < total; ++i)
@@ -347,7 +345,7 @@ juce::File ExportPanel::destination() const
 
 void ExportPanel::chooseFolder()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Onde salvar as exportações"_u, destination());
+    chooser = std::make_unique<juce::FileChooser> (tr ("Where to save the exports"), destination());
     juce::Component::SafePointer<ExportPanel> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
                           [safe] (const juce::FileChooser& fc)
@@ -370,13 +368,13 @@ void ExportPanel::updateState()
     auto* e = history.find (songId);
     juce::String info;
     if (e == nullptr)
-        info = "Escolha uma música separada em stems"_u;
+        info = tr ("Choose a song separated into stems");
     else
     {
         auto* click = clickEntryOf (history, songId);
         info = e->title + "  ·  "_u
-               + (click != nullptr ? "click e seções do Click e guias"_u
-                                   : "sem Click e guias ainda: tempo e seções detectados na exportação"_u);
+               + (click != nullptr ? tr ("click and sections from Click and guides")
+                                   : tr ("no Click and guides yet: tempo and sections detected on export"));
     }
     songInfo.setText (info, juce::dontSendNotification);
     destInfo.setText (e != nullptr ? destination().getFullPathName() : juce::String(), juce::dontSendNotification);
@@ -400,15 +398,15 @@ void ExportPanel::paint (juce::Graphics& g)
     auto r = getLocalBounds();
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (20.0f).withStyle ("Bold"));
-    g.drawText ("Exportar VS", r.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText (tr ("Export VS"), r.removeFromTop (28), juce::Justification::centredLeft);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (13.5f));
-    g.drawText ("Stems, click e guia alinhados na mesma amostra, com a mesma duração e taxa: prontos para o palco."_u,
+    g.drawText (tr ("Stems, click and guide aligned to the same sample, with the same length and rate: ready for the stage."),
                 r.removeFromTop (20), juce::Justification::centredLeft, true);
     if (rows.isEmpty())
     {
         g.setFont (juce::FontOptions (13.0f));
-        g.drawText ("As pistas da música aparecem aqui."_u, trackView.getBounds(), juce::Justification::centredLeft);
+        g.drawText (tr ("The song's tracks appear here."), trackView.getBounds(), juce::Justification::centredLeft);
     }
     else
     {
@@ -479,7 +477,7 @@ void ExportPanel::resized()
 }
 
 //==============================================================================
-// "Exportar VS" in the action registry: tool page, Estúdio (Música) and the suggestion once the click exists.
+// "Export VS" in the action registry: tool page, Studio (Song) and the suggestion once the click exists.
 static ActionRegistry::Registration registration ([] (ActionRegistry& registry, ActionHost& host)
 {
     auto page = std::make_unique<ExportPanel> (host.getSettings(), host.getHistory(), host.getSession());
@@ -494,11 +492,11 @@ static ActionRegistry::Registration registration ([] (ActionRegistry& registry, 
 
     Action a;
     a.id = "export_vs";
-    a.label = "Exportar VS";
-    a.description = "Stems, click e guia alinhados: pasta de WAVs, arquivo L/R, apps de playback ou Live"_u;
+    a.label = tr ("Export VS");
+    a.description = tr ("Stems, click and guide aligned: WAV folder, L/R file, playback apps or Live");
     a.icon = "export";
     a.colour = Colours::accent;
-    a.group = "Montar o VS";
+    a.group = tr ("Build the VS");
     a.order = 140;
     a.pageHeight = ExportPanel::preferredHeight;
     a.setPageFile = [panel] (const juce::File& f) { panel->setSongFile (f); };
@@ -507,7 +505,7 @@ static ActionRegistry::Registration registration ([] (ActionRegistry& registry, 
     a.suggest = [] (const ActionContext& c) -> juce::String
     {
         if (c.hasDerived ("click") && ! c.hasDerived ("vsexport") && preferredStem (*c.song).existsAsFile())
-            return "Click e guias prontos. Exportar o VS com stems, click e guia alinhados?"_u;
+            return tr ("Click and guides ready. Export the VS with stems, click and guide aligned?");
         return {};
     };
     registry.add (std::move (a), std::move (page));

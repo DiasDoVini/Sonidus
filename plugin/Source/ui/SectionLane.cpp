@@ -1,4 +1,5 @@
 #include "SectionLane.h"
+#include "I18n.h"
 
 namespace sonidus
 {
@@ -51,7 +52,7 @@ bool GuideGrid::save()
         dbs.add (std::round (d * 10000.0) / 10000.0);
     o->setProperty ("sections", secs);
     o->setProperty ("downbeats", dbs);
-    // Remembered across sessions: the Estúdio still offers to re-render after reopening.
+    // Remembered across sessions: the Studio still offers to re-render after reopening.
     o->setProperty ("edited", dirty);
     auto tmp = file.getSiblingFile (file.getFileName() + ".tmp");
     if (! tmp.replaceWithText (juce::JSON::toString (json), false, false, "\n"))
@@ -86,7 +87,7 @@ void GuideGrid::setDownbeat (double t)
 
 juce::StringArray GuideGrid::standardLabels()
 {
-    return { "Intro", "Verso", "Pré-refrão"_u, "Refrão"_u, "Ponte", "Solo", "Interlúdio"_u, "Final" };
+    return { "Intro", tr ("Verse"), tr ("Pre-chorus"), tr ("Chorus"), tr ("Bridge"), "Solo", tr ("Interlude"), tr ("Outro") };
 }
 
 //==============================================================================
@@ -97,11 +98,11 @@ namespace
         auto l = label.toLowerCase();
         if (l.startsWith ("intro"))        return juce::Colour (0xff5b6b82);
         if (l.startsWith ("pré"_u) || l.startsWith ("pre")) return juce::Colour (0xffb08a2e);
-        if (l.startsWith ("refr"))         return juce::Colour (0xffc2416b);
-        if (l.startsWith ("verso"))        return juce::Colour (0xff3d7fb8);
-        if (l.startsWith ("ponte"))        return juce::Colour (0xff7a54c7);
+        if (l.startsWith ("refr") || l.startsWith ("chorus"))         return juce::Colour (0xffc2416b);
+        if (l.startsWith ("verso") || l.startsWith ("verse"))        return juce::Colour (0xff3d7fb8);
+        if (l.startsWith ("ponte") || l.startsWith ("bridge"))        return juce::Colour (0xff7a54c7);
         if (l.startsWith ("solo") || l.startsWith ("interl")) return juce::Colour (0xff2f9e7a);
-        if (l.startsWith ("final"))        return juce::Colour (0xff6b5b82);
+        if (l.startsWith ("final") || l.startsWith ("outro"))        return juce::Colour (0xff6b5b82);
         return juce::Colour (0xff59657a);
     }
 }
@@ -109,7 +110,7 @@ namespace
 SectionLane::SectionLane (Mapping m, int header) : map (std::move (m)), headerWidth (header)
 {
     renderButton.setColour (juce::TextButton::buttonColourId, Colours::accent);
-    renderButton.setTooltip ("Gera de novo o Click e a Guia com as seções como estão aqui"_u);
+    renderButton.setTooltip (tr ("Generates the Click and the Guide again with the sections as they are here"));
     renderButton.onClick = [this] { if (onRender) onRender(); };
     addAndMakeVisible (renderButton);
     setRepaintsOnMouseActivity (false);
@@ -125,7 +126,7 @@ void SectionLane::setGrid (GuideGrid* g)
 void SectionLane::refreshState()
 {
     renderButton.setEnabled (grid != nullptr && grid->dirty);
-    renderButton.setButtonText (grid != nullptr && grid->dirty ? "Renderizar guias" : "Guias em dia");
+    renderButton.setButtonText (grid != nullptr && grid->dirty ? tr ("Render guides") : tr ("Guides up to date"));
     repaint();
 }
 
@@ -141,7 +142,7 @@ void SectionLane::paint (juce::Graphics& g)
     g.fillRect (header);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (11.5f).withStyle ("Bold"));
-    g.drawText (grid != nullptr ? "SEÇÕES  ·  "_u + juce::String (juce::roundToInt (grid->bpm)) + " BPM" : juce::String ("SEÇÕES"_u),
+    g.drawText (grid != nullptr ? tr ("SECTIONS  ·  ") + juce::String (juce::roundToInt (grid->bpm)) + " BPM" : juce::String (tr ("SECTIONS")),
                 header.withTrimmedLeft (10).withTrimmedRight (140), juce::Justification::centredLeft, true);
 
     auto lane = getLocalBounds().withTrimmedLeft (headerWidth);
@@ -267,7 +268,7 @@ void SectionLane::mouseUp (const juce::MouseEvent& e)
                 grid->sections.erase (grid->sections.begin() + (long) k);
                 break;
             }
-        changed ("\"" + label + "\" movida");
+        changed ("\"" + label + tr ("\" moved"));
     }
     else if (dragging >= 0 && ! e.mods.isPopupMenu() && e.getNumberOfClicks() == 1 && ! moved)
     {
@@ -300,19 +301,19 @@ void SectionLane::showMenu (int index, double time)
         addMenu.addItem (200 + k, labels[k]);
     }
     renameMenu.addSeparator();
-    renameMenu.addItem (99, "Outro nome…"_u);
+    renameMenu.addItem (99, tr ("Other name…"));
     addMenu.addSeparator();
-    addMenu.addItem (199, "Outro nome…"_u);
+    addMenu.addItem (199, tr ("Other name…"));
 
     if (index >= 0)
     {
         m.addSectionHeader (grid->sections[(size_t) index].label);
-        m.addSubMenu ("Renomear", renameMenu);
-        m.addItem (3, "Apagar esta seção"_u, grid->sections.size() > 1);
+        m.addSubMenu (tr ("Rename"), renameMenu);
+        m.addItem (3, tr ("Delete this section"), grid->sections.size() > 1);
         m.addSeparator();
     }
-    m.addSubMenu ("Nova seção neste compasso"_u, addMenu);
-    m.addItem (4, "Este tempo é o 1 do compasso"_u);
+    m.addSubMenu (tr ("New section at this bar"), addMenu);
+    m.addItem (4, tr ("This beat is the 1 of the bar"));
 
     juce::Component::SafePointer<SectionLane> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
@@ -324,7 +325,7 @@ void SectionLane::showMenu (int index, double time)
         if (r >= 100 && r < 100 + labels.size() && index >= 0)
         {
             g->sections[(size_t) index].label = labels[r - 100];
-            safe->changed ("Seção renomeada para \""_u + labels[r - 100] + "\"");
+            safe->changed (tr ("Section renamed to \"") + labels[r - 100] + "\"");
         }
         else if (r == 99 && index >= 0)
         {
@@ -335,7 +336,7 @@ void SectionLane::showMenu (int index, double time)
             auto label = g->sections[(size_t) index].label;
             g->sections.erase (g->sections.begin() + index);
             safe->selected = -1;
-            safe->changed ("\"" + label + "\" apagada");
+            safe->changed ("\"" + label + tr ("\" deleted"));
         }
         else if (r >= 200 || r == 199)
         {
@@ -358,13 +359,13 @@ void SectionLane::showMenu (int index, double time)
             else
             {
                 g->sections[(size_t) existing].label = labels[r - 200];
-                safe->changed ("Nova seção: "_u + labels[r - 200]);
+                safe->changed (tr ("New section: ") + labels[r - 200]);
             }
         }
         else if (r == 4)
         {
             g->setDownbeat (time);
-            safe->changed ("Compassos recontados a partir deste tempo");
+            safe->changed (tr ("Bars recounted from this beat"));
         }
     });
 }
@@ -373,10 +374,10 @@ void SectionLane::rename (int index)
 {
     if (grid == nullptr || ! juce::isPositiveAndBelow (index, (int) grid->sections.size()))
         return;
-    auto* w = new juce::AlertWindow ("Nome da seção"_u, "Como a guia deve chamar esta parte?"_u, juce::MessageBoxIconType::NoIcon, this);
+    auto* w = new juce::AlertWindow (tr ("Section name"), tr ("What should the guide call this part?"), juce::MessageBoxIconType::NoIcon, this);
     w->addTextEditor ("name", grid->sections[(size_t) index].label);
     w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancelar", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     juce::Component::SafePointer<SectionLane> safe (this);
     w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w, index] (int r)
     {
@@ -385,7 +386,7 @@ void SectionLane::rename (int index)
             || ! juce::isPositiveAndBelow (index, (int) safe->grid->sections.size()))
             return;
         safe->grid->sections[(size_t) index].label = name.substring (0, 40);
-        safe->changed ("Seção renomeada para \""_u + name + "\"");
+        safe->changed (tr ("Section renamed to \"") + name + "\"");
     }), true);
 }
 
@@ -397,8 +398,8 @@ void SectionLane::changed (const juce::String& message)
     const bool ok = grid->save();
     refreshState();
     if (onMessage)
-        onMessage (ok ? message + " — clique em Renderizar guias para ouvir"_u
-                      : "Não consegui salvar as seções em "_u + grid->file.getFileName(), ! ok);
+        onMessage (ok ? message + tr (" — click Render guides to hear it")
+                      : tr ("Could not save the sections in ") + grid->file.getFileName(), ! ok);
 }
 
 } // namespace sonidus

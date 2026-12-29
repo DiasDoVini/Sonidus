@@ -3,9 +3,10 @@
 - Audio: pitch shift without changing the length (Signalsmith Stretch, MIT, via `python-stretch`). The output is
   sample-aligned with the input, so transposed stems stay in sync with each other and with the click.
 - MIDI: every note moves by the interval (drum tracks and channel 10 stay put); the key signature follows.
-- Song: every pitched stem and MIDI goes to a new folder "<música> (Tom D)", drums / click / guide are copied
-  unchanged, and the BPM/key/chords analysis is rewritten in the new key (chords respelled: in D the bVI is Bb,
-  not A#), so the new song is complete on its own in the library and the Estúdio.
+- Song: every pitched stem and MIDI goes to a new folder "<song> (Key D)" ("<song> (Tom D)" in pt-BR), drums /
+  click / guide are copied unchanged, and the BPM/key/chords analysis is rewritten in the new key (chords
+  respelled: in D the bVI is Bb, not A#), so the new song is complete on its own in the library and the Studio.
+  Kept for compatibility: the "Analise" / "Acordes" / "Guias" file names and the "Acordes" prefix read back here.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import soundfile as sf
 
 from . import audio_utils
 from .config import DEFAULT_OUTPUT_DIR
+from .i18n import t
 from .jobs import JobContext
 
 log = logging.getLogger(__name__)
@@ -184,10 +186,10 @@ def transpose(ctx: JobContext) -> None:
     o = job.options
     src = Path(job.input)
     if not src.exists():
-        raise FileNotFoundError(f"Arquivo não encontrado: {src}")
+        raise FileNotFoundError(t("File not found: {src}", src=src))
     semitones = int(round(float(o.get("semitones", 0) or 0)))
     if semitones == 0 or abs(semitones) > 12:
-        raise ValueError("Escolha uma transposição entre -12 e +12 semitons (diferente de zero)")
+        raise ValueError(t("Choose a transposition between -12 and +12 semitones (not zero)"))
     if o.get("song"):
         _transpose_song(ctx, src, semitones)
     else:
@@ -195,17 +197,17 @@ def transpose(ctx: JobContext) -> None:
 
 
 def _tag(o: dict, semitones: int) -> tuple[str, str]:
-    """("Tom D", "D") when the original key is known, else ("+2", "")."""
+    """("Key D", "D") when the original key is known, else ("+2", "")."""
     key, mode = o.get("from_key") or "", o.get("mode") or "major"
     new = shifted_key(key, mode, semitones) if key else None
     if new:
         label = key_label(new[0], mode)
-        return f"Tom {label}", label
+        return t("Key {key}", key=label), label
     return f"{semitones:+d}", ""
 
 
 def _transpose_one(ctx: JobContext, src: Path, semitones: int) -> None:
-    """A lane: the new file sits next to the original and shows up in the Estúdio as a derived lane."""
+    """A lane: the new file sits next to the original and shows up in the Studio as a derived lane."""
     from .analysis import stem_label
     from .tasks import output_folder
 
@@ -216,18 +218,19 @@ def _transpose_one(ctx: JobContext, src: Path, semitones: int) -> None:
     suffix = f" ({semitones:+d})"
     if src.suffix.lower() in (".mid", ".midi"):
         if is_drum_midi(src, label):
-            raise ValueError("Bateria não tem tom: escolha uma pista com notas")
-        ctx.stage("Transpondo as notas", 0.1, 0.9)
+            raise ValueError(t("Drums have no pitch: choose a track with notes"))
+        ctx.stage(t("Transposing the notes"), 0.1, 0.9)
         dst = audio_utils.unique_path(out_dir / f"{src.stem}{suffix}.mid")
         moved = transpose_midi_file(src, dst, semitones)
         ctx.add_output("midi", f"{label} MIDI [{tag}]", str(dst))
-        ctx.note = f"{moved} notas, {semitones:+d} semitons"
+        ctx.note = t("{n} notes, {st:+d} semitones", n=moved, st=semitones)
         return
-    ctx.stage("Mudando o tom do áudio", 0.05, 0.95)
+    ctx.stage(t("Changing the pitch of the audio"), 0.05, 0.95)
     dst = audio_utils.unique_path(out_dir / f"{audio_utils.safe_name(src.stem)}{suffix}.wav")
     transpose_audio_file(src, dst, semitones, label)
     ctx.add_output("audio", f"{label} [{tag}]", str(dst))
-    ctx.note = f"{tag} ({semitones:+d} semitons)" if tag.startswith("Tom") else f"{semitones:+d} semitons"
+    ctx.note = (t("{tag} ({st:+d} semitones)", tag=tag, st=semitones) if _tag(o, semitones)[1]
+                else t("{st:+d} semitones", st=semitones))
 
 
 def _song_folder(job, name: str) -> Path:
@@ -249,7 +252,7 @@ def _transpose_song(ctx: JobContext, src: Path, semitones: int) -> None:
     o = job.options
     files = [f for f in o.get("files", []) if f.get("path") and Path(f["path"]).exists()]
     if not files:
-        raise ValueError("Nenhum arquivo da música para transpor")
+        raise ValueError(t("No song files to transpose"))
     include_drums = bool(o.get("include_drums", False))
     base = (o.get("base") or stem_label(src)[0] or src.stem).strip()
 
@@ -283,7 +286,7 @@ def _transpose_song(ctx: JobContext, src: Path, semitones: int) -> None:
         dst = target(label, ".wav" if f in shifted_audio else path.suffix)
         if f in shifted_audio:
             start = 0.05 + 0.85 * done / total
-            ctx.stage(f"Mudando o tom: {label}", start, start + 0.85 / total)
+            ctx.stage(t("Changing the pitch: {label}", label=label), start, start + 0.85 / total)
             transpose_audio_file(path, dst, semitones, label)
             done += 1
         else:
@@ -292,7 +295,7 @@ def _transpose_song(ctx: JobContext, src: Path, semitones: int) -> None:
         renamed[str(path)] = str(dst)
         ctx.add_output("audio", label, str(dst))
 
-    ctx.stage("Transpondo MIDI e acordes", 0.9, 1.0)
+    ctx.stage(t("Transposing MIDI and chords"), 0.9, 1.0)
     has_chords = bool(chords_data.get("chords"))
     for f in files:
         if f.get("kind") != "midi":
@@ -333,7 +336,7 @@ def _transpose_song(ctx: JobContext, src: Path, semitones: int) -> None:
         c_path = target("Acordes", ".json")
         _write_json(c_path, cdata)
         n = sum(1 for c in chords if c.get("label") != "N")
-        ctx.add_output("chords", f"Acordes ({n})", str(c_path))
+        ctx.add_output("chords", t("Chords ({n})", n=n), str(c_path))
         rhythm = {k: analysis.get(k, cdata.get(k)) for k in ("bpm", "beats", "downbeats", "time_signature")}
         if rhythm.get("bpm") and rhythm.get("beats") is not None:
             rhythm["time_signature"] = rhythm.get("time_signature") or [4, 4]
@@ -343,8 +346,8 @@ def _transpose_song(ctx: JobContext, src: Path, semitones: int) -> None:
             t_path.write_text(chord_sheet(new_base, result), encoding="utf-8")
             ctx.add_output("text", "Cifra (.txt)", str(t_path))
             m_path = target("Acordes", ".mid")
-            write_chord_midi(m_path, result, f"{new_base} Acordes")
-            ctx.add_output("midi", "Acordes", str(m_path))
+            write_chord_midi(m_path, result, f"{new_base} Chords")
+            ctx.add_output("midi", t("Chords"), str(m_path))
 
     # Click e guias grid: same beats and sections, pointing at the new files.
     for f in files:
@@ -365,6 +368,7 @@ def _transpose_song(ctx: JobContext, src: Path, semitones: int) -> None:
         ctx.add_output("grid", f["name"], str(g_path))
         break
 
-    what = f"{done} stems transpostos" + (f", {copied} copiados sem mudar (bateria, click, guia)" if copied else "")
+    what = t("{done} stems transposed", done=done) + (t(", {copied} copied unchanged (drums, click, guide)", copied=copied)
+                                                      if copied else "")
     origin = key_label(o["from_key"], o.get("mode", "major")) if o.get("from_key") else ""
-    ctx.note = (f"{origin} → {new_key} " if origin and new_key else "") + f"({semitones:+d} semitons) · {what}"
+    ctx.note = (f"{origin} → {new_key} " if origin and new_key else "") + t("({st:+d} semitones) · {what}", st=semitones, what=what)

@@ -36,14 +36,31 @@ UninstallDisplayIcon={app}\Sonidus.exe
 LicenseFile={#Stage}\LICENSE
 #endif
 
+; English first = the default (also the fallback when the user's Windows language isn't offered).
 [Languages]
-Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+[CustomMessages]
+english.TaskEngine=Download and install the AI engine now (about 5 GB; needs internet)
+brazilianportuguese.TaskEngine=Baixar e instalar a engine de IA agora (cerca de 5 GB; precisa de internet)
+english.TaskLiveScript=Install the Ableton Live Remote Script
+brazilianportuguese.TaskLiveScript=Instalar o Remote Script do Ableton Live
+english.TaskDesktopIcon=Desktop shortcut
+brazilianportuguese.TaskDesktopIcon=Atalho na área de trabalho
+english.IconEngine=Sonidus - install or update the engine
+brazilianportuguese.IconEngine=Sonidus - instalar ou atualizar a engine
+english.StatusLiveScript=Installing the Live Remote Script...
+brazilianportuguese.StatusLiveScript=Instalando o Remote Script do Live...
+english.StatusEngine=Installing the AI engine (this can take several minutes)...
+brazilianportuguese.StatusEngine=Instalando a engine de IA (pode levar vários minutos)...
+english.RunSonidus=Open Sonidus
+brazilianportuguese.RunSonidus=Abrir o Sonidus
 
 [Tasks]
-Name: "engine"; Description: "Baixar e instalar a engine de IA agora (cerca de 5 GB; precisa de internet)"
-Name: "livescript"; Description: "Instalar o Remote Script do Ableton Live"
-Name: "desktopicon"; Description: "Atalho na área de trabalho"; Flags: unchecked
+Name: "engine"; Description: "{cm:TaskEngine}"
+Name: "livescript"; Description: "{cm:TaskLiveScript}"
+Name: "desktopicon"; Description: "{cm:TaskDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "{#Stage}\Sonidus.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -59,17 +76,17 @@ Source: "{#Stage}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\Sonidus"; Filename: "{app}\Sonidus.exe"
 Name: "{autodesktop}\Sonidus"; Filename: "{app}\Sonidus.exe"; Tasks: desktopicon
-Name: "{autoprograms}\Sonidus - instalar ou atualizar a engine"; Filename: "powershell.exe"; \
+Name: "{autoprograms}\{cm:IconEngine}"; Filename: "powershell.exe"; \
     Parameters: "-NoProfile -ExecutionPolicy Bypass -NoExit -File ""{app}\scripts\install-engine.ps1"""
 
 [Run]
 ; As the user who started the setup, not the elevated admin: the engine and the Remote Script belong in that user's
 ; %LOCALAPPDATA% and Documents. The engine's window stays visible so the download progress shows.
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\install-live-script.ps1"""; \
-    Flags: runasoriginaluser runhidden waituntilterminated; Tasks: livescript; StatusMsg: "Instalando o Remote Script do Live..."
+    Flags: runasoriginaluser runhidden waituntilterminated; Tasks: livescript; StatusMsg: "{cm:StatusLiveScript}"
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\install-engine.ps1"""; \
-    Flags: runasoriginaluser waituntilterminated; Tasks: engine; StatusMsg: "Instalando a engine de IA (pode levar vários minutos)..."
-Filename: "{app}\Sonidus.exe"; Description: "Abrir o Sonidus"; Flags: postinstall nowait skipifsilent runasoriginaluser
+    Flags: runasoriginaluser waituntilterminated; Tasks: engine; StatusMsg: "{cm:StatusEngine}"
+Filename: "{app}\Sonidus.exe"; Description: "{cm:RunSonidus}"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallDelete]
 ; The engine's environment (code, Python, packages). Downloaded models and the Library stay in

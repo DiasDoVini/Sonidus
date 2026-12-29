@@ -9,6 +9,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from .i18n import t
+
 log = logging.getLogger("sonidus.jobs")
 
 
@@ -25,12 +27,16 @@ class Job:
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     status: str = "queued"  # queued | running | done | error | cancelled
     progress: float = 0.0
-    message: str = "Na fila"
+    message: str = ""  # set to the translated "Queued" when the job is created
     outputs: list[dict[str, str]] = field(default_factory=list)
     error: str | None = None
     created: float = field(default_factory=time.time)
     finished: float | None = None
     cancel_requested: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.message:
+            self.message = t("Queued")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -54,7 +60,7 @@ class JobContext:
         self.job = job
         self._base = 0.0
         self._span = 1.0
-        self.note = ""  # appended to the final "Concluído" message
+        self.note = ""  # appended to the final "Done" message
 
     def stage(self, message: str, start: float, end: float) -> None:
         self.check_cancel()
@@ -90,7 +96,7 @@ class JobManager:
 
     def submit(self, job: Job) -> Job:
         if job.type not in self.tasks:
-            raise ValueError(f"Tipo de job desconhecido: {job.type}")
+            raise ValueError(t("Unknown job type: {type}", type=job.type))
         with self._lock:
             self.jobs[job.id] = job
         self._queue.put(job)
@@ -104,7 +110,7 @@ class JobManager:
         if job and job.status in ("queued", "running"):
             job.cancel_requested = True
             if job.status == "queued":
-                job.status, job.message = "cancelled", "Cancelado"
+                job.status, job.message = "cancelled", t("Cancelled")
         return job
 
     def busy(self) -> bool:
@@ -116,23 +122,23 @@ class JobManager:
             if job.status == "cancelled":
                 continue
             self.current = job
-            job.status, job.message = "running", "Iniciando"
+            job.status, job.message = "running", t("Starting")
             ctx = JobContext(job)
             try:
                 self.tasks[job.type](ctx)
                 job.status, job.progress = "done", 1.0
-                job.message = "Concluído" + (f" · {ctx.note}" if ctx.note else "")
+                job.message = t("Done") + (f" · {ctx.note}" if ctx.note else "")
                 job.finished = time.time()
                 if self.on_done:
                     try:
                         self.on_done(job)
                     except Exception:
-                        log.exception("Falha ao registrar o job %s no histórico", job.id)
+                        log.exception("Failed to record job %s in the history", job.id)
             except JobCancelled:
-                job.status, job.message = "cancelled", "Cancelado"
+                job.status, job.message = "cancelled", t("Cancelled")
             except Exception as e:  # report any failure back to the plugin instead of killing the worker
-                log.error("Job %s falhou:\n%s", job.id, traceback.format_exc())
-                job.status, job.error, job.message = "error", str(e), "Erro"
+                log.error("Job %s failed:\n%s", job.id, traceback.format_exc())
+                job.status, job.error, job.message = "error", str(e), t("Error")
             finally:
                 job.finished = time.time()
                 self.current = None

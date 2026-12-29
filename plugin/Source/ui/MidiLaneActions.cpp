@@ -1,5 +1,6 @@
-// Estúdio actions for MIDI lanes: pick the instrument a lane plays with, and hear / silence it.
+// Studio actions for MIDI lanes: pick the instrument a lane plays with, and hear / silence it.
 #include "Actions.h"
+#include "I18n.h"
 #include "MidiInstruments.h"
 #include "Utf8.h"
 
@@ -16,8 +17,8 @@ static sonidus::ActionRegistry::Registration midiLaneActions ([] (sonidus::Actio
     {
         sonidus::Action a;
         a.id = "midi_instrument";
-        a.label = "Instrumento…"_u;
-        a.description = "Escolhe o instrumento que toca esta pista MIDI no Estúdio (pianos, guitarras, synths, baterias…)"_u;
+        a.label = sonidus::tr ("Instrument…");
+        a.description = sonidus::tr ("Chooses the instrument that plays this MIDI track in the Studio (pianos, guitars, synths, drums…)");
         a.icon = "keys";
         a.colour = sonidus::Colours::midi;
         a.order = 20;
@@ -39,8 +40,8 @@ static sonidus::ActionRegistry::Registration midiLaneActions ([] (sonidus::Actio
     {
         sonidus::Action a;
         a.id = "midi_listen";
-        a.label = "Ouvir o MIDI";
-        a.description = "Tira o mudo desta pista MIDI para ouvi-la junto com os stems"_u;
+        a.label = sonidus::tr ("Listen to the MIDI");
+        a.description = sonidus::tr ("Unmutes this MIDI track so you hear it with the stems");
         a.icon = "play";
         a.colour = sonidus::Colours::midi;
         a.order = 21;
@@ -51,8 +52,8 @@ static sonidus::ActionRegistry::Registration midiLaneActions ([] (sonidus::Actio
     {
         sonidus::Action a;
         a.id = "midi_silence";
-        a.label = "Silenciar o MIDI";
-        a.description = "Muta esta pista MIDI (ela dobra o stem de onde veio)"_u;
+        a.label = sonidus::tr ("Mute the MIDI");
+        a.description = sonidus::tr ("Mutes this MIDI track (it doubles the stem it came from)");
         a.icon = "minus";
         a.colour = sonidus::Colours::textDim;
         a.order = 21;

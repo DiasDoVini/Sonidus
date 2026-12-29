@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../LaneFx.h"
+#include "I18n.h"
 #include "SonidusLookAndFeel.h"
 
 namespace sonidus
@@ -48,8 +49,8 @@ private:
     FxSettings settings;
 
     juce::ComboBox preset;
-    juce::ToggleButton bypass { "Ouvir original (A/B)" }, matchLoudness { "Igualar volume ao original" };
-    juce::TextButton closeButton { "Fechar" }, renderButton { "Aplicar e criar nova pista" }, resetButton { "Zerar" };
+    juce::ToggleButton bypass { tr ("Hear original (A/B)") }, matchLoudness { tr ("Match level to the original") };
+    juce::TextButton closeButton { tr ("Close") }, renderButton { tr ("Apply and create new track") }, resetButton { tr ("Reset") };
     juce::OwnedArray<Section> sections;
     juce::OwnedArray<Param> params;
     juce::Label status;

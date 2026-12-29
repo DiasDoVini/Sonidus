@@ -4,7 +4,7 @@
 
 namespace sonidus
 {
-/** juce::String (const char*) assumes ASCII; UI text is Portuguese, so literals with accents go through this:
+/** juce::String (const char*) assumes ASCII; the Portuguese translations in I18n.cpp (and a few symbols) contain accents, so literals with non-ASCII text go through this:
     "Música"_u. Sources are compiled with /utf-8, so the literal bytes are UTF-8. */
 inline juce::String operator""_u (const char* text, size_t length)
 {

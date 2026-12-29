@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Actions.h"
+#include "I18n.h"
 #include "DropZone.h"
 #include "HistoryPicker.h"
 #include "SonidusLookAndFeel.h"
@@ -17,7 +18,7 @@ public:
     explicit AnalysisPanel (ActionHost&);
     ~AnalysisPanel() override;
 
-    /** Preselects a song (a mix or one of a separation's stems), e.g. when opened from the Estúdio. */
+    /** Preselects a song (a mix or one of a separation's stems), e.g. when opened from the Studio. */
     void setFile (const juce::File&);
     /** Starts the analysis of a library entry (a separation) with the settings last used here. */
     static void analyzeEntry (ActionHost&, const HistoryEntry&);
@@ -39,7 +40,7 @@ private:
     void reloadResult();
     void updateStatus();
     void updateChart();
-    /** "Analisar automaticamente cada música separada": a separation that finishes while the window is open
+    /** "Analyse each separated song automatically": a separation that finishes while the window is open
         gets its BPM, key and chords right away (separations finished before are left alone). */
     void autoAnalyzeSeparations();
     /** Bar-by-bar chord chart ("| D7M . . . | Am7 . . . |") as wide as `columns` characters allow. */
@@ -50,13 +51,13 @@ private:
     HistoryStore& history;
     Session& session;
 
-    DropZone drop { "Arraste a música (ou um stem dela) aqui\nou clique para escolher"_u };
+    DropZone drop { tr ("Drag the song (or one of its stems) here\nor click to choose") };
     HistoryPicker picker;
-    juce::ToggleButton withChords { "Descobrir os acordes" },
-        simplify { "Simplificar acordes (só maiores e menores)"_u },
-        autoAfterSeparation { "Analisar automaticamente cada música separada"_u };
-    juce::TextButton process { "Analisar" }, openStudio { "Abrir no Estúdio"_u }, openChart { "Abrir cifra (.txt)" },
-        revealButton { "Mostrar arquivos" };
+    juce::ToggleButton withChords { tr ("Find the chords") },
+        simplify { tr ("Simplify chords (major and minor only)") },
+        autoAfterSeparation { tr ("Analyse each separated song automatically") };
+    juce::TextButton process { tr ("Analyse") }, openStudio { tr ("Open in Studio") }, openChart { tr ("Open chart (.txt)") },
+        revealButton { tr ("Show files") };
     juce::TextEditor chart;
 
     std::set<juce::String> separationsSeen;
